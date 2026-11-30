@@ -1,4 +1,3 @@
-import ParticleHero from "./components/ParticleHero";
 "use client";
 
 import { useEffect } from "react";
@@ -36,7 +35,6 @@ export default function Home() {
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] text-white/20 tracking-widest uppercase">
         AetherPulse · Knowledge has physics
       </div>
-      <ParticleHero />
     </main>
   );
 }

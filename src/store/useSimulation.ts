@@ -62,7 +62,7 @@ export const useSimulation = create<SimulationStore>()(
           title: title.trim() || "Untitled Idea",
           content: content.trim() || title.trim(),
           mass: 1.5 + Math.random() * 3.5,
-          charge: Math.random() * 2 - 1, // -1 to +1
+          charge: Math.random() * 2 - 1,
           x: s.width * 0.3 + Math.random() * s.width * 0.4,
           y: s.height * 0.3 + Math.random() * s.height * 0.4,
           vx: Math.cos(angle) * speed,
@@ -86,7 +86,6 @@ export const useSimulation = create<SimulationStore>()(
 
     reset: () =>
       set((s) => {
-        // Keep particles but reset velocities and lightly scatter
         s.particles.forEach((p) => {
           p.vx = (Math.random() - 0.5) * 1.2;
           p.vy = (Math.random() - 0.5) * 1.2;
@@ -111,40 +110,91 @@ export const useSimulation = create<SimulationStore>()(
         time
       );
 
-      // Handle high-energy collisions → birth new ideas
+      // --- PRODUCTION RULES v0.1 ---
+      const count = get().particles.length;
+
+      // 1. DYNAMIC THRESHOLD: harder to birth when crowded
+      // 10 particles = 2.0, 30 = 3.6, 50 = 5.2, 70 = 6.8
+      const dynamicThreshold = 1.2 + count * 0.08;
+
+      // 2. DYNAMIC COOLDOWN
+      const cooldown = count < 20 ? 2500 : count < 40 ? 5000 : 8000;
+
+      // 3. SOFT MAX: 80 particles
+      if (count >= 80) return;
+
       for (const { a, b, energy } of collisions) {
-        if (energy < 4.5) continue; // threshold
-        if (Date.now() - get().lastCollisionAt < 2500) continue;
+        if (energy < dynamicThreshold) continue;
+        if (Date.now() - get().lastCollisionAt < cooldown) break;
 
-        // Prevent too many children
-        if (state.particles.length >= 55) continue;
-
-        // Async synthesis
-        synthesizeIdea(a, b).then((result) => {
-          set((s) => {
-            const child: Particle = {
-              id: uuid(),
-              title: result.title,
-              content: result.content,
-              mass: (a.mass + b.mass) / 2 + 0.8,
-              charge: (a.charge + b.charge) / 2 + (Math.random() - 0.5) * 0.4,
-              x: (a.x + b.x) / 2,
-              y: (a.y + b.y) / 2,
-              vx: (a.vx + b.vx) * 0.3,
-              vy: (a.vy + b.vy) * 0.3,
-              radius: 12 + Math.random() * 8,
-              color: COLORS[Math.floor(Math.random() * COLORS.length)],
-              bornAt: Date.now(),
-              parentIds: [a.id, b.id],
-              noveltyScore: result.noveltyScore,
-            };
-
-            s.particles.push(child);
-            s.lastMessage = `✦ New idea born: "${child.title}" (novelty ${(result.noveltyScore * 100).toFixed(0)}%)`;
-            s.lastCollisionAt = Date.now();
-            saveState(s.particles);
-          });
+        // Lock cooldown immediately
+        set((s) => {
+          s.lastCollisionAt = Date.now();
         });
+
+        synthesizeIdea(a, b)
+          .then((result) => {
+            // 4. NOVELTY FILTER: Reject boring ideas
+            if (result.noveltyScore < 0.6) {
+              set((s) => {
+                s.lastMessage = `Collision too similar — no new idea`;
+              });
+              return;
+            }
+
+            set((s) => {
+              if (s.particles.length >= 80) return;
+
+              const child: Particle = {
+                id: uuid(),
+                title: result.title,
+                content: result.content,
+                mass: (a.mass + b.mass) / 2 + 0.8,
+                charge: (a.charge + b.charge) / 2 + (Math.random() - 0.5) * 0.4,
+                x: (a.x + b.x) / 2 + (Math.random() - 0.5) * 24,
+                y: (a.y + b.y) / 2 + (Math.random() - 0.5) * 24,
+                vx: (a.vx + b.vx) * 0.5,
+                vy: (a.vy + b.vy) * 0.5,
+                radius: 12 + Math.random() * 8,
+                color: result.noveltyScore > 0.85 ? "#f472b6" : "#fbbf24",
+                // PINK = breakthrough (>85%), GOLD = normal new idea
+                bornAt: Date.now(),
+                parentIds: [a.id, b.id],
+                noveltyScore: result.noveltyScore,
+              };
+
+              s.particles.push(child);
+              s.lastMessage = `✦ New idea born: "${child.title}" (novelty ${(
+                result.noveltyScore * 100
+              ).toFixed(0)}%)`;
+              saveState(s.particles);
+            });
+          })
+          .catch(() => {
+            // Fallback only if AI fails AND universe is still small
+            if (get().particles.length > 40) return;
+            set((s) => {
+              const child: Particle = {
+                id: uuid(),
+                title: `${a.title} × ${b.title}`,
+                content: `What if ${a.title} and ${b.title} combined?`,
+                mass: 2,
+                charge: 0,
+                x: (a.x + b.x) / 2,
+                y: (a.y + b.y) / 2,
+                vx: 0.5,
+                vy: -0.5,
+                radius: 12,
+                color: "#fbbf24",
+                bornAt: Date.now(),
+                parentIds: [a.id, b.id],
+                noveltyScore: 0.65,
+              };
+              s.particles.push(child);
+              s.lastMessage = `✦ New idea born: "${child.title}"`;
+              saveState(s.particles);
+            });
+          });
       }
 
       // Persist occasionally

@@ -2,22 +2,22 @@ import { Particle, SynthesisResult } from "@/types";
 
 const MOCK_TEMPLATES = [
   {
-    title: (a: string, b: string) => `Fusion of ${a} × ${b}`,
+    title: (a: string, b: string) => `Fusion of ${a} x ${b}`,
     content: (a: string, b: string) =>
-      `A novel synthesis that combines the core essence of "\( {a}" with the dynamics of " \){b}". This creates an emergent concept that neither parent fully contains.`,
+      `A novel synthesis that combines the core essence of "${a}" with the dynamics of "${b}". This creates an emergent concept that neither parent fully contains.`,
   },
   {
-    title: (a: string, b: string) => `The \( {a}– \){b} Bridge`,
+    title: (a: string, b: string) => `The ${a} - ${b} Bridge`,
     content: (a: string, b: string) =>
-      `An unexpected connection discovered between "\( {a}" and " \){b}". The collision revealed a hidden pathway that opens new possibilities.`,
+      `An unexpected connection discovered between "${a}" and "${b}". The collision revealed a hidden pathway that opens new possibilities.`,
   },
   {
     title: (a: string, b: string) => `${a} Reimagined through ${b}`,
     content: (a: string, b: string) =>
-      `Taking the foundation of "\( {a}" and refracting it through the lens of " \){b}" produces a completely fresh perspective and potential application.`,
+      `Taking the foundation of "${a}" and refracting it through the lens of "${b}" produces a completely fresh perspective and potential application.`,
   },
   {
-    title: (a: string, b: string) => `Emergent: ${a.slice(0, 12)}… + ${b.slice(0, 12)}…`,
+    title: (a: string, b: string) => `Emergent: ${a.slice(0, 12)} + ${b.slice(0, 12)}`,
     content: (a: string, b: string) =>
       `High-energy collision between these two ideas generated a higher-order concept. The result feels both inevitable and surprising.`,
   },
@@ -30,11 +30,12 @@ function mockSynthesize(a: Particle, b: Particle): SynthesisResult {
   const title = template.title(a.title, b.title);
   const content = template.content(a.title, b.title);
 
-  // Simple novelty heuristic
-  const noveltyScore = Math.min(
-    0.95,
-    0.55 + Math.random() * 0.35 + Math.abs(a.charge - b.charge) * 0.1
-  );
+  // PRODUCTION novelty: stricter, based on difference
+  // Similar titles = low novelty, Different charges = high novelty
+  const titleDiff = a.title.toLowerCase() === b.title.toLowerCase() ? 0 : 0.15;
+  const chargeDiff = Math.abs(a.charge - b.charge) * 0.15;
+  const randomPart = Math.random() * 0.3;
+  const noveltyScore = Math.min(0.95, 0.45 + titleDiff + chargeDiff + randomPart);
 
   return { title, content, noveltyScore };
 }
@@ -48,7 +49,6 @@ export async function synthesizeIdea(
     process.env.NEXT_PUBLIC_AI_BASE_URL || "https://api.openai.com/v1";
   const model = process.env.NEXT_PUBLIC_AI_MODEL || "gpt-4o-mini";
 
-  // Use real AI if key is present
   if (apiKey) {
     try {
       const prompt = `You are an idea synthesis engine. Two concepts just collided in a knowledge physics simulation.
@@ -99,6 +99,5 @@ Respond ONLY with valid JSON in this exact shape:
     }
   }
 
-  // Default: smart mock
   return mockSynthesize(a, b);
-}
+          }

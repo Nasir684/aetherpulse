@@ -1,3 +1,4 @@
+import ParticleHero from "./components/ParticleHero";
 "use client";
 
 import { useEffect } from "react";

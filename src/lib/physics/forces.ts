@@ -2,10 +2,10 @@ import { Particle } from "@/types";
 import { ForceConfig, Vec2 } from "./types";
 
 const DEFAULT_CONFIG: ForceConfig = {
-  gravityStrength: 0.08,
-  electrostaticStrength: 120,
-  damping: 0.992,
-  collisionRestitution: 0.75,
+  gravityStrength: 1.8, // was 0.08 - 22x stronger, so they actually pull
+  electrostaticStrength: 220, // was 120
+  damping: 0.985, // was 0.992 - less friction, they keep sliding
+  collisionRestitution: 0.9, // was 0.75 - bouncier
   minDistance: 8,
 };
 
@@ -27,17 +27,13 @@ export function computeForces(
 
       if (dist < config.minDistance) continue;
 
-      // Gravitational attraction (always attractive)
       const gravForce =
         (config.gravityStrength * a.mass * b.mass) / (distSq + 100);
 
-      // Electrostatic (attract if opposite charge, repel if same)
       const chargeProduct = a.charge * b.charge;
       const electroForce =
         (config.electrostaticStrength * chargeProduct) / (distSq + 50);
 
-      // Net force along the line connecting them
-      // Positive electroForce = repulsion
       const netForce = gravForce - electroForce;
 
       const fx = (dx / dist) * netForce;
@@ -48,6 +44,12 @@ export function computeForces(
       forces[j].x -= fx;
       forces[j].y -= fy;
     }
+  }
+
+  // NEW: thermal jitter - keeps them wiggling forever, never freezes
+  for (let i = 0; i < particles.length; i++) {
+    forces[i].x += (Math.random() - 0.5) * 0.6;
+    forces[i].y += (Math.random() - 0.5) * 0.6;
   }
 
   return forces;
@@ -63,15 +65,28 @@ export function applyForces(
     const p = particles[i];
     const f = forces[i];
 
-    // a = F / m
     p.vx += (f.x / p.mass) * dt;
     p.vy += (f.y / p.mass) * dt;
 
-    // damping
     p.vx *= config.damping;
     p.vy *= config.damping;
 
-    // integrate
+    // NEW: minimum speed - if too slow, give a random kick
+    const speedSq = p.vx * p.vx + p.vy * p.vy;
+    if (speedSq < 0.04) {
+      const angle = Math.random() * Math.PI * 2;
+      p.vx += Math.cos(angle) * 0.4;
+      p.vy += Math.sin(angle) * 0.4;
+    }
+
+    // NEW: cap max speed so they don't fly off
+    const maxSpeed = 6;
+    if (speedSq > maxSpeed * maxSpeed) {
+      const s = maxSpeed / Math.sqrt(speedSq);
+      p.vx *= s;
+      p.vy *= s;
+    }
+
     p.x += p.vx * dt;
     p.y += p.vy * dt;
   }
@@ -119,7 +134,6 @@ export function detectCollisions(
       const minDist = a.radius + b.radius;
 
       if (dist < minDist && dist > 0) {
-        // Separate them
         const overlap = minDist - dist;
         const nx = dx / dist;
         const ny = dy / dist;
@@ -129,12 +143,11 @@ export function detectCollisions(
         b.x += (nx * overlap) / 2;
         b.y += (ny * overlap) / 2;
 
-        // Simple velocity exchange along normal
         const dvx = a.vx - b.vx;
         const dvy = a.vy - b.vy;
         const dvn = dvx * nx + dvy * ny;
 
-        if (dvn > 0) continue; // already separating
+        if (dvn > 0) continue;
 
         const impulse = ((1 + restitution) * dvn) / (a.mass + b.mass);
 
@@ -150,4 +163,4 @@ export function detectCollisions(
   }
 
   return collisions;
-  }
+}

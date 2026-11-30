@@ -29,6 +29,7 @@ interface SimulationStore {
   addParticle: (title: string, content?: string) => void;
   toggleRunning: () => void;
   reset: () => void;
+  resetVelocities: () => void;
   selectParticle: (id: string | null) => void;
   tick: (time: number) => void;
   loadFromStorage: () => void;
@@ -87,12 +88,25 @@ export const useSimulation = create<SimulationStore>()(
     reset: () =>
       set((s) => {
         s.particles.forEach((p) => {
-          p.vx = (Math.random() - 0.5) * 1.2;
-          p.vy = (Math.random() - 0.5) * 1.2;
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2.5 + Math.random() * 2.5;
+          p.vx = Math.cos(angle) * speed;
+          p.vy = Math.sin(angle) * speed;
+          // Break the clump apart
+          p.x += (Math.random() - 0.5) * 40;
+          p.y += (Math.random() - 0.5) * 40;
+          // Keep inside bounds
+          p.x = Math.max(p.radius, Math.min(s.width - p.radius, p.x));
+          p.y = Math.max(p.radius, Math.min(s.height - p.radius, p.y));
         });
         engine.reset();
         s.lastMessage = "Velocities reset";
       }),
+
+    // Alias so button calling resetVelocities works too
+    resetVelocities: () => {
+      get().reset();
+    },
 
     selectParticle: (id) =>
       set((s) => {
@@ -110,31 +124,21 @@ export const useSimulation = create<SimulationStore>()(
         time
       );
 
-      // --- PRODUCTION RULES v0.1 ---
       const count = get().particles.length;
-
-      // 1. DYNAMIC THRESHOLD: harder to birth when crowded
-      // 10 particles = 2.0, 30 = 3.6, 50 = 5.2, 70 = 6.8
       const dynamicThreshold = 1.2 + count * 0.08;
-
-      // 2. DYNAMIC COOLDOWN
       const cooldown = count < 20 ? 2500 : count < 40 ? 5000 : 8000;
-
-      // 3. SOFT MAX: 80 particles
       if (count >= 80) return;
 
       for (const { a, b, energy } of collisions) {
         if (energy < dynamicThreshold) continue;
         if (Date.now() - get().lastCollisionAt < cooldown) break;
 
-        // Lock cooldown immediately
         set((s) => {
           s.lastCollisionAt = Date.now();
         });
 
         synthesizeIdea(a, b)
           .then((result) => {
-            // 4. NOVELTY FILTER: Reject boring ideas
             if (result.noveltyScore < 0.6) {
               set((s) => {
                 s.lastMessage = `Collision too similar — no new idea`;
@@ -157,7 +161,6 @@ export const useSimulation = create<SimulationStore>()(
                 vy: (a.vy + b.vy) * 0.5,
                 radius: 12 + Math.random() * 8,
                 color: result.noveltyScore > 0.85 ? "#f472b6" : "#fbbf24",
-                // PINK = breakthrough (>85%), GOLD = normal new idea
                 bornAt: Date.now(),
                 parentIds: [a.id, b.id],
                 noveltyScore: result.noveltyScore,
@@ -171,7 +174,6 @@ export const useSimulation = create<SimulationStore>()(
             });
           })
           .catch(() => {
-            // Fallback only if AI fails AND universe is still small
             if (get().particles.length > 40) return;
             set((s) => {
               const child: Particle = {
@@ -197,7 +199,6 @@ export const useSimulation = create<SimulationStore>()(
           });
       }
 
-      // Persist occasionally
       if (Math.random() < 0.02) {
         saveState(get().particles);
       }

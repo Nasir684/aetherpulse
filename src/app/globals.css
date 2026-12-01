@@ -2,30 +2,71 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
+:root { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #080b12; }
+body {
+  color: #eef2f8;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-html,
-body {
-  height: 100%;
+.control-shell { position: absolute; z-index: 20; top: 24px; left: 24px; width: min(390px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: thin; }
+.control-panel {
   overflow: hidden;
-  background: #080c18;
+  border: 1px solid rgba(148, 163, 184, .17);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(17, 22, 32, .96), rgba(10, 14, 22, .94));
+  box-shadow: 0 24px 80px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.035);
+  backdrop-filter: blur(24px);
 }
+.panel-heading { display: flex; align-items: center; gap: 11px; padding: 18px 18px 16px; }
+.brand-mark { display: grid; width: 38px; height: 38px; place-items: center; color: #70d9ee; border: 1px solid rgba(103, 210, 230, .22); border-radius: 12px; background: rgba(42, 166, 192, .11); }
+.brand-copy h1 { margin: 0; color: #f3f6fb; font-size: 15px; font-weight: 650; letter-spacing: -.025em; }
+.brand-copy span, .panel-footer, .section-label { color: #778395; font-size: 9px; font-weight: 650; letter-spacing: .13em; }
+.brand-copy span { display: block; margin-top: 3px; font-size: 8px; }
+.particle-count { display: flex; align-items: baseline; gap: 5px; margin-left: auto; padding: 6px 9px; border: 1px solid rgba(148,163,184,.12); border-radius: 9px; color: #94a0b1; background: rgba(255,255,255,.025); font-size: 11px; }
+.particle-count strong { color: #e6edf6; font-size: 13px; font-weight: 650; }
+.icon-button { display: grid; flex: 0 0 auto; width: 38px; height: 38px; place-items: center; color: #a4afbf; border: 1px solid rgba(148,163,184,.16); border-radius: 11px; background: rgba(255,255,255,.035); cursor: pointer; transition: .18s ease; }
+.icon-button:hover { color: #fff; border-color: rgba(148,163,184,.3); background: rgba(255,255,255,.08); }
+.collapse-button { width: 32px; height: 32px; margin-left: 1px; border: 0; background: transparent; }
+.panel-content { padding: 0 18px 16px; }
+.section-label { display: flex; align-items: center; justify-content: space-between; padding: 13px 0 10px; border-top: 1px solid rgba(148,163,184,.1); }
+.live-indicator { display: flex; align-items: center; gap: 6px; color: #93a0b1; font-size: 9px; letter-spacing: .08em; }
+.live-indicator i { width: 6px; height: 6px; border-radius: 50%; background: #4fd1a1; box-shadow: 0 0 9px rgba(79,209,161,.65); }
+.idea-form { display: flex; gap: 8px; }
+.idea-form input { width: 100%; min-width: 0; height: 44px; padding: 0 13px; color: #eaf0f7; outline: none; border: 1px solid rgba(148,163,184,.17); border-radius: 11px; background: rgba(3,7,13,.48); font-size: 12px; transition: .18s ease; }
+.idea-form input::placeholder { color: #707b8b; }
+.idea-form input:focus { border-color: rgba(71,191,216,.65); box-shadow: 0 0 0 3px rgba(71,191,216,.1); }
+.add-button { display: grid; flex: 0 0 44px; place-items: center; color: #06121a; border: 0; border-radius: 11px; background: #68d3e8; cursor: pointer; transition: .18s ease; }
+.add-button:hover:not(:disabled) { background: #8be1f0; transform: translateY(-1px); }
+.add-button:disabled { cursor: default; opacity: .48; }
+.input-hint { margin: 8px 0 14px; color: #778395; font-size: 10px; line-height: 1.5; }
+.control-row { display: flex; gap: 8px; }
+.run-button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; height: 38px; color: #e2e8f0; border: 1px solid rgba(148,163,184,.15); border-radius: 10px; background: rgba(255,255,255,.055); font-size: 11px; font-weight: 550; cursor: pointer; transition: .18s ease; }
+.run-button:hover { background: rgba(255,255,255,.1); }
+.danger-button { color: #d98b91; }
+.danger-button:hover { color: #ffb5bb; border-color: rgba(239,93,105,.3); background: rgba(239,93,105,.1); }
+.status-message { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 11px; color: #8ed3df; border: 1px solid rgba(72,187,209,.17); border-radius: 10px; background: rgba(44,145,164,.08); font-size: 10px; line-height: 1.45; }
+.status-message svg { flex: 0 0 auto; margin-top: 1px; }
+.guidance-card { display: flex; gap: 10px; margin-top: 15px; padding: 12px; border: 1px solid rgba(148,163,184,.1); border-radius: 12px; background: rgba(255,255,255,.025); }
+.guidance-icon { display: grid; flex: 0 0 27px; height: 27px; place-items: center; color: #d4b77a; border-radius: 8px; background: rgba(212,183,122,.1); }
+.guidance-card strong { display: block; margin: 1px 0 4px; color: #d8dee8; font-size: 10px; font-weight: 600; }
+.guidance-card p { margin: 0; color: #8792a2; font-size: 10px; line-height: 1.55; }
+.panel-footer { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 11px; border-top: 1px solid rgba(148,163,184,.09); font-size: 8px; letter-spacing: .1em; }
 
-body {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, sans-serif;
-}
+/* Particle detail cards keep the visual language consistent with the workspace. */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(148,163,184,.2); }
+::selection { color: #071116; background: #75d8e9; }
 
-/* Subtle scrollbar if ever needed */
-::-webkit-scrollbar {
-  width: 6px;
+@media (max-width: 600px) {
+  .control-shell { top: 12px; left: 12px; width: min(370px, calc(100vw - 24px)); max-height: min(60vh, 570px); }
+  .panel-heading { padding: 13px 14px 12px; }
+  .panel-content { padding: 0 14px 13px; }
+  .brand-mark { width: 34px; height: 34px; }
+  .guidance-card { margin-top: 11px; }
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
-}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }

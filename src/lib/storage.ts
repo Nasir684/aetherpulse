@@ -1,36 +1,54 @@
-import { Particle } from "@/types";
+import { Galaxy, Mission, Particle, UserAction } from "@/types";
 
-const STORAGE_KEY = "aetherpulse-simulation-v1";
+// v1.8: New key — old data under "aetherpulse-simulation-v1" will NOT load.
+// This is intentional: old data has charge / no visibility / no galaxies.
+// If you want to keep old ideas, tell me and I will give you a migration.
+const STORAGE_KEY = "aetherpulse-mvp-v1";
 
 export interface StoredState {
   particles: Particle[];
+  galaxies: Galaxy[];
+  missions: Mission[];
+  actions: UserAction[];
+  rejectedDirections: string[];
   savedAt: number;
 }
 
-export function saveState(particles: Particle[]): void {
+export function saveState(state: Omit<StoredState, "savedAt">): void {
   try {
-    const data: StoredState = {
-      particles,
-      savedAt: Date.now(),
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch (e) {
-    console.warn("Failed to save state:", e);
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...state, savedAt: Date.now() })
+    );
+  } catch (error) {
+    console.warn("Failed to save AetherPulse state", error);
   }
 }
 
-export function loadState(): Particle[] | null {
+export function loadState(): StoredState | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const data: StoredState = JSON.parse(raw);
-    return data.particles || null;
-  } catch (e) {
-    console.warn("Failed to load state:", e);
+    const value = localStorage.getItem(STORAGE_KEY);
+    if (!value) return null;
+    const parsed = JSON.parse(value) as StoredState;
+    // Defensive: old / partial saves
+    return {
+      particles: parsed.particles ?? [],
+      galaxies: parsed.galaxies ?? [],
+      missions: parsed.missions ?? [],
+      actions: parsed.actions ?? [],
+      rejectedDirections: parsed.rejectedDirections ?? [],
+      savedAt: parsed.savedAt ?? Date.now(),
+    };
+  } catch (error) {
+    console.warn("Failed to load AetherPulse state", error);
     return null;
   }
 }
 
 export function clearState(): void {
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (error) {
+    console.warn("Failed to clear AetherPulse state", error);
+  }
 }

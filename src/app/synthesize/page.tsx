@@ -37,11 +37,7 @@ export default function SynthesizePage() {
 
   function handleSave() {
     if (!result || saved) return;
-    addParticle({
-      title: result.title,
-      content: result.content,
-      visibility: "Private",
-    } as any);
+    addParticle(result.title, result.content);
     setSaved(true);
     alert("Saved! Go back to homepage - you should now have 4 ideas.");
   }

@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AetherPulse – Living Knowledge Physics",
+  title: "AetherPulse – Private Idea Workspace",
   description:
-    "Ideas become particles. Forces act on them. Collisions birth entirely new concepts.",
+    "Private by default. Your ideas stay offline. KEEP, NEXT, DO IT, PUBLISH only when you choose.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

@@ -13,7 +13,7 @@ export default function Terms() {
         <div className="mt-8 space-y-6 text-[15px] leading-relaxed text-slate-300">
           <section>
             <h2 className="text-xl font-semibold text-white">1. What is AetherPulse?</h2>
-            <p className="mt-2">AetherPulse is a private-by-default, offline-first idea workspace. Your ideas are stored locally in your browser. You control what you share.</p>
+            <p className="mt-2">AetherPulse is a private-by-default, offline-first idea workspace by Nasir Khan / WanaLab. Your ideas are stored locally in your browser. You control what you share.</p>
           </section>
           <section>
             <h2 className="text-xl font-semibold text-white">2. Your Content</h2>
@@ -33,8 +33,24 @@ export default function Terms() {
           </section>
           <section>
             <h2 className="text-xl font-semibold text-white">6. Contact</h2>
-            <p className="mt-2">Questions? See <Link href="/contact" className="text-cyan-300 underline">Contact</Link> or <Link href="/privacy" className="text-cyan-300 underline">Privacy Policy</Link>.</p>
+            <p className="mt-2">
+              Questions about these terms? Contact Nasir Khan —{" "}
+              <a href="mailto:Nasir@wanalab.org" className="text-cyan-300 underline">
+                Nasir@wanalab.org
+              </a>
+            </p>
+            <p className="mt-2">
+              See also: <Link href="/contact" className="text-cyan-300 underline">Contact Page</Link> •{" "}
+              <Link href="/privacy" className="text-cyan-300 underline">Privacy Policy</Link>
+            </p>
           </section>
+        </div>
+
+        <div className="mt-10 border-t border-white/10 pt-6 text-center text-sm text-slate-500">
+          <p>AetherPulse by Nasir Khan — WanaLab</p>
+          <a href="mailto:Nasir@wanalab.org" className="text-cyan-300 hover:underline">
+            Nasir@wanalab.org
+          </a>
         </div>
       </div>
     </main>

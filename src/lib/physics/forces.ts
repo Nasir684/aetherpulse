@@ -30,7 +30,8 @@ export function computeForces(
       const gravForce =
         (config.gravityStrength * a.mass * b.mass) / (distSq + 100);
 
-      const chargeProduct = a.charge * b.charge;
+      // FIXED: Particle has no 'charge' in v1.8 - fallback to 1
+      const chargeProduct = ((a as any).charge ?? 1) * ((b as any).charge ?? 1);
       const electroForce =
         (config.electrostaticStrength * chargeProduct) / (distSq + 50);
 
@@ -163,4 +164,4 @@ export function detectCollisions(
   }
 
   return collisions;
-}
+          }

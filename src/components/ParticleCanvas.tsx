@@ -5,7 +5,7 @@ import { useSimulation } from "@/store/useSimulation";
 
 export default function ParticleCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { particles, isRunning, selectedId, setSize, tick, selectParticle } = useSimulation();
+  const { particles, galaxies, selectedId, setSize, selectParticle } = useSimulation();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -32,16 +32,11 @@ export default function ParticleCanvas() {
     };
   }, [setSize]);
 
+  // v1.8: NO tick(), NO physics loop. Just redraw when data changes.
   useEffect(() => {
-    let frameId = 0;
-    const loop = (time: number) => {
-      tick(time);
-      draw();
-      frameId = requestAnimationFrame(loop);
-    };
-    frameId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frameId);
-  }, [tick, particles, selectedId, isRunning]);
+    draw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [particles, galaxies, selectedId]);
 
   function draw() {
     const canvas = canvasRef.current;
@@ -61,6 +56,45 @@ export default function ParticleCanvas() {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, w, h);
 
+    // v1.8: Draw galaxy halos first (grouping, not physics)
+    for (const g of galaxies) {
+      const members = particles.filter((p) => p.galaxyId === g.id);
+      if (members.length === 0) continue;
+      const cx = members.reduce((sum, p) => sum + p.x, 0) / members.length;
+      const cy = members.reduce((sum, p) => sum + p.y, 0) / members.length;
+      const radius = Math.max(60, members.length * 18);
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(56, 189, 248, ${(g.brightness ?? 0.5) * 0.08})`;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Galaxy label
+      ctx.font = "600 11px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(180, 220, 255, 0.75)";
+      ctx.fillText(`${g.name} • ${g.label} • ${g.status}`, cx, cy - radius - 8);
+    }
+
+    // v1.8: Draw borderLinks (cross-galaxy links) BEFORE particles
+    for (const p of particles) {
+      for (const link of p.borderLinks ?? []) {
+        const target = particles.find((q) => q.id === link.toId);
+        if (!target) continue;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(target.x, target.y);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
     // Draw only a restrained number of labels to keep dense idea maps readable.
     const labelCandidates = particles.length <= 8
       ? particles
@@ -69,14 +103,20 @@ export default function ParticleCanvas() {
 
     for (const p of particles) {
       const isSelected = p.id === selectedId;
+      // v1.8: Hidden = dimmed, Private = normal, Public = brighter ring
+      const isHidden = p.visibility === "Hidden";
+      const isPublic = p.visibility === "Public";
+
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius * 1.9, 0, Math.PI * 2);
-      ctx.fillStyle = p.color + (isSelected ? "38" : "18");
+      ctx.fillStyle = p.color + (isSelected ? "38" : isHidden ? "08" : "18");
       ctx.fill();
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fillStyle = p.color;
+      ctx.globalAlpha = isHidden ? 0.35 : 1;
       ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(p.x - p.radius * .3, p.y - p.radius * .3, p.radius * .32, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255,255,255,.38)";
@@ -88,6 +128,24 @@ export default function ParticleCanvas() {
         ctx.strokeStyle = "rgba(240,249,255,.9)";
         ctx.lineWidth = 1.5;
         ctx.stroke();
+      }
+
+      if (isPublic) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius + 9, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.5)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // v1.8: Mass badge — bigger mass = bigger halo text
+      if (p.mass > 1) {
+        ctx.font = "600 9px Inter, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.fillText(`×${p.mass}`, p.x, p.y - p.radius - 4);
       }
 
       if (labelCandidates.some((candidate) => candidate.id === p.id)) {
@@ -130,4 +188,4 @@ export default function ParticleCanvas() {
   };
 
   return <canvas ref={canvasRef} onClick={handleClick} aria-label="Interactive idea map. Select a node to inspect it." className="absolute inset-0 h-full w-full cursor-crosshair" style={{ background: "#080b12" }} />;
-}
+          }

@@ -70,3 +70,7 @@ body {
   .guidance-card { margin-top: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+/* v1.8 additions — NEXT / KEEP / DO IT / PUBLISH / HIDE + Show More */
+.control-row { flex-wrap: wrap; }
+.control-row .icon-button { width: auto; min-width: 38px; padding: 0 10px; display: flex; gap: 6px; font-size: 11px; font-weight: 550; }
+.control-row .run-button { flex: 1 1 90px; }

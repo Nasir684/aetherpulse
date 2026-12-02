@@ -1,6 +1,12 @@
 export const AI_CONSENT_MESSAGE =
   "AI synthesis will send only these 2 parent idea texts to our AI provider to generate 1 child idea. Continue?";
 
+type Options = {
+  accepted?: boolean;
+  parents?: string[];
+  recentNexts?: any[];
+};
+
 function getText(v: any): string {
   if (!v) return "";
   if (typeof v === "string") return v;
@@ -19,22 +25,29 @@ function offlineCombine(a: string, b: string) {
   };
 }
 
-export async function synthesizeIdea(parentA: any, parentB: any) {
+export async function synthesizeIdea(parentA: any, parentB: any, options?: Options) {
   const a = getText(parentA);
   const b = getText(parentB);
 
-  // Try AI API if it exists, otherwise offline fallback
-  try {
-    const res = await fetch("/api/synthesize", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ parentA: a, parentB: b }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.title || data?.text || data?.content) return data;
-    }
-  } catch {}
+  // Only try AI if user accepted consent
+  if (options?.accepted) {
+    try {
+      const res = await fetch("/api/synthesize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parentA: a,
+          parentB: b,
+          parents: options.parents,
+          recentNexts: options.recentNexts,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.title || data?.text || data?.content) return data;
+      }
+    } catch {}
+  }
 
   return offlineCombine(a, b);
 }

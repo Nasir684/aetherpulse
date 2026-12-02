@@ -6,6 +6,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
     },
-    sitemap: "https://aetherpulse-s569.vercel.app/sitemap.xml",
+    sitemap: "https://aetherpulse.wanalab.org/sitemap.xml",
   };
 }

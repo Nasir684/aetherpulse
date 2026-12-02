@@ -49,7 +49,7 @@ export default function Home() {
         </button>
       </div>
 
-      {/* NEW: Synthesize button - goes to /synthesize */}
+      {/* NEW: Synthesize button */}
       <div className="absolute top-4 left-4 z-20">
         <Link
           href="/synthesize"
@@ -59,7 +59,7 @@ export default function Home() {
         </Link>
       </div>
 
-      {/* UPDATED: Bottom bar - now with clickable legal links for Google */}
+      {/* UPDATED: Bottom bar + Legal links for Google */}
       <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5">
         <div className="whitespace-nowrap rounded-full border border-white/[.07] bg-[#090d14]/60 px-3 py-1.5 text-[9px] tracking-[.16em] text-slate-500 backdrop-blur-md">
           AETHERPULSE <span className="mx-1.5 text-slate-700">/</span> PRIVATE BY DEFAULT • 100% OFFLINE

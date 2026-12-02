@@ -79,10 +79,11 @@ export default function ParticleCanvas() {
       ctx.fillText(`${g.name} • ${g.label} • ${g.status}`, cx, cy - radius - 8);
     }
 
-    // v1.8: Draw borderLinks (cross-galaxy links) BEFORE particles
+    // v1.8: Draw borderLinks (cross-galaxy links) BEFORE particles - FIXED
     for (const p of particles) {
       for (const link of p.borderLinks ?? []) {
-        const target = particles.find((q) => q.id === link.toId);
+        const targetId = typeof link === "string" ? link : (link as any).targetId ?? (link as any).to ?? (link as any).id;
+        const target = particles.find((q) => q.id === targetId);
         if (!target) continue;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);

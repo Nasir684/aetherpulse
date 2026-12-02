@@ -6,6 +6,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
     },
-    sitemap: "https://www.zarafim.com/sitemap.xml",
+    sitemap: "https://aetherpulse-s569.vercel.app/sitemap.xml",
   };
 }

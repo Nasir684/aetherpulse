@@ -10,9 +10,31 @@ export interface GenerationConsent {
   recentNexts: string[]; // to avoid repeating rejected directions
 }
 
+// ---- FIXED: strip old prefixes so they never stack ----
+function stripPrefixes(text: string): string {
+  let clean = text.trim();
+  // Keep stripping until no prefix left - handles 3x stacked case
+  let changed = true;
+  while (changed) {
+    const before = clean;
+    clean = clean
+      .replace(/^What is the smallest test for:\s*/i, "")
+      .replace(/^Who is affected by\s*/i, "")
+      .replace(/^Who benefits most if this works\?:\s*/i, "")
+      .replace(/^Which constraint could make\s*/i, "")
+      .replace(/^How might we make this 10x (cheaper| simpler)\?:\s*/i, "")
+      .trim();
+    changed = clean !== before;
+  }
+  // Also remove trailing ? added by previous generation
+  clean = clean.replace(/\?+$/, "").trim();
+  return clean;
+}
+
 // ---- v1.8 Offline templates (used in store nextParticle) ----
 export function offlineNext(parentText: string, rejectedText: string): string {
-  const clean = parentText.trim().slice(0, 200) || "this idea";
+  const raw = stripPrefixes(parentText).slice(0, 200) || "this idea";
+  const clean = raw;
   const candidates = [
     `What is the smallest test for: ${clean}?`,
     `Who is affected by ${clean}, and what could they try first?`,
@@ -23,8 +45,8 @@ export function offlineNext(parentText: string, rejectedText: string): string {
 
 // ---- Old practicalMock kept, but WITHOUT charge (charge removed in v1.8) ----
 function practicalMock(a: Particle, b: Particle): SynthesisResult {
-  const first = a.title.trim();
-  const second = b.title.trim();
+  const first = stripPrefixes(a.title.trim());
+  const second = stripPrefixes(b.title.trim());
   const title = `${first.slice(0, 27)} + ${second.slice(0, 27)}`;
   const content = `Practical experiment: apply ${second} to a small, specific challenge related to ${first}. Start with one low-cost 30-minute test: define the problem and a measurable outcome, make a simple prototype using what you already have, then ask one person affected by the problem to try it. Keep what works, note what fails, and decide the next step from that feedback.`;
   const titleDiff = first.toLowerCase() === second.toLowerCase() ? 0 : 0.18;

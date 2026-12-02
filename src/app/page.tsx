@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import ParticleCanvas from "@/components/ParticleCanvas";
 import ControlPanel from "@/components/ControlPanel";
 import IdeaCard from "@/components/IdeaCard";
@@ -48,8 +49,30 @@ export default function Home() {
         </button>
       </div>
 
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/[.07] bg-[#090d14]/60 px-3 py-1.5 text-[9px] tracking-[.16em] text-slate-500 backdrop-blur-md">
-        AETHERPULSE <span className="mx-1.5 text-slate-700">/</span> PRIVATE BY DEFAULT • 100% OFFLINE
+      {/* NEW: Synthesize button - goes to /synthesize */}
+      <div className="absolute top-4 left-4 z-20">
+        <Link
+          href="/synthesize"
+          className="rounded-full border border-white/10 bg-black/60 px-4 py-1.5 text-[11px] text-white/80 hover:bg-black/80 backdrop-blur-md"
+        >
+          ✨ Synthesize →
+        </Link>
+      </div>
+
+      {/* UPDATED: Bottom bar - now with clickable legal links for Google */}
+      <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5">
+        <div className="whitespace-nowrap rounded-full border border-white/[.07] bg-[#090d14]/60 px-3 py-1.5 text-[9px] tracking-[.16em] text-slate-500 backdrop-blur-md">
+          AETHERPULSE <span className="mx-1.5 text-slate-700">/</span> PRIVATE BY DEFAULT • 100% OFFLINE
+        </div>
+        <nav className="flex gap-3 rounded-full border border-white/[.07] bg-[#090d14]/60 px-4 py-1.5 text-[11px] text-slate-400 backdrop-blur-md">
+          <Link href="/about" className="hover:text-white">About</Link>
+          <span className="text-slate-700">•</span>
+          <Link href="/privacy" className="hover:text-white">Privacy</Link>
+          <span className="text-slate-700">•</span>
+          <Link href="/terms" className="hover:text-white">Terms</Link>
+          <span className="text-slate-700">•</span>
+          <Link href="/contact" className="hover:text-white">Contact</Link>
+        </nav>
       </div>
     </main>
   );

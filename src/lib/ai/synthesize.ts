@@ -58,7 +58,7 @@ function practicalMock(a: Particle, b: Particle): SynthesisResult {
   };
 }
 
-// ---- v1.8: synthesizeIdea now REQUIRES consent ----
+// ---- v1.8: synthesizeIdea now REQUIRES consent + calls SERVER ----
 export async function synthesizeIdea(
   a: Particle,
   b: Particle,
@@ -79,52 +79,21 @@ export async function synthesizeIdea(
     return practicalMock(a, b);
   }
 
-  const apiKey = process.env.NEXT_PUBLIC_AI_API_KEY;
-  const baseUrl = process.env.NEXT_PUBLIC_AI_BASE_URL || "https://api.openai.com/v1";
-  const model = process.env.NEXT_PUBLIC_AI_MODEL || "gpt-4o-mini";
-
-  // Even with consent, if no key → offline fallback, no error
-  if (!apiKey) {
-    return practicalMock(a, b);
-  }
-
   try {
-    const prompt = `You are a practical innovation facilitator. Two ideas have been connected. Produce a useful, grounded concept that a person or small team could act on—not a vague slogan or science-fiction speculation. Prefer low-cost, accessible experiments and state assumptions rather than inventing facts.
-
-Idea A: "${a.title}"\n${a.content || "No extra context supplied."}
-
-Idea B: "${b.title}"\n${b.content || "No extra context supplied."}
-
-Return only valid JSON with this shape:
-{
-  "title": "clear, specific concept title (max 60 characters)",
-  "content": "2-4 sentences: explain who it helps and how, then give a concrete first experiment with a measurable outcome and an immediate next step. Avoid generic advice.",
-  "noveltyScore": 0.0
-}
-The noveltyScore must be a number from 0 to 1; do not claim certainty or promise results.`;
-
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await fetch("/api/synthesize", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.65,
-        max_tokens: 350,
+        a: { title: a.title, content: a.content },
+        b: { title: b.title, content: b.content },
       }),
     });
-
-    if (!res.ok) throw new Error("AI request failed");
     const data = await res.json();
-    const text = data.choices?.[0]?.message?.content || "";
-    const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
+    if (!data.title || data.error) return practicalMock(a, b);
     return {
-      title: typeof parsed.title === "string" ? parsed.title.slice(0, 60) : "Practical idea",
-      content: typeof parsed.content === "string" ? parsed.content : practicalMock(a, b).content,
-      noveltyScore: Math.min(1, Math.max(0, Number(parsed.noveltyScore) || 0.7)),
+      title: data.title,
+      content: data.content,
+      noveltyScore: data.noveltyScore,
     };
   } catch (err) {
     console.warn("AI synthesis failed, using practical fallback:", err);

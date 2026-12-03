@@ -51,7 +51,6 @@ export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: st
           SINGULARITY<br />
           <span className="text-purple-300 text-[9px] font-normal">Drop 2 Ideas Here</span>
         </div>
-        {/* EVENT HORIZON GLOW */}
         <div className="absolute -inset-3 rounded-full border border-purple-500/30 animate-ping" />
       </div>
 
@@ -78,10 +77,10 @@ export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: st
             }}
             className={`text-[11px] px-3 py-1.5 rounded-full border truncate max-w-[140px] transition-all ${swallowed.includes(p.id) ? "bg-purple-600 text-white border-purple-400 scale-95 opacity-50 line-through" : "bg-white/10 text-white border-white/20 hover:bg-purple-600 hover:scale-105"}`}
           >
-            {swallowed.includes(p.id) ? "🕳️ " : "🌟 "}{p.text?.slice(0, 25) || p.title}
+            {swallowed.includes(p.id) ? "🕳️ " : "🌟 "}{(p.title || p.text || "Idea").slice(0, 25)}
           </button>
         ))}
       </div>
     </div>
   );
-}
+      }

@@ -3,12 +3,10 @@ import { canSpend, addSpend, getCached, setCached } from "@/lib/billing";
 import { localFallback } from "@/lib/localFallback";
 
 export async function POST(req: Request) {
-  // FIX: Accept BOTH formats - ideaA/ideaB AND parentA/parentB
   const body = await req.json();
   const ideaA = body.ideaA || body.parentA || "";
   const ideaB = body.ideaB || body.parentB || "";
 
-  // If empty -> local, never crash
   if (!ideaA || !ideaB) {
     return NextResponse.json(localFallback(ideaA || "Idea A", ideaB || "Idea B"));
   }
@@ -17,38 +15,36 @@ export async function POST(req: Request) {
   const cached = getCached(ideaA, ideaB);
   if (cached) return NextResponse.json({ ...cached, source: "cache", cost: 0 });
 
-  // 2. NO KEY = FREE MODE ONLY (never error)
-  if (!process.env.GROK_API_KEY) {
+  // 2. NO KEY = FREE MODE ONLY
+  const apiKey = process.env.GEMINI_API_KEY || process.env.FREE_AI_KEY;
+  if (!apiKey) {
     return NextResponse.json(localFallback(ideaA, ideaB));
   }
 
-  // 3. BILLING GUARD - 40% rule: $0.50 revenue -> $0.20 budget
-  const estimatedCost = 0.002; // grok-3-mini ~300 tokens
+  // 3. BILLING GUARD
+  const estimatedCost = 0.001;
   if (!canSpend(estimatedCost)) {
     return NextResponse.json(localFallback(ideaA, ideaB));
   }
 
-  // 4. CALL GROK - Cheap model only
+  // 4. CALL GEMINI
   try {
-    const res = await fetch("https://api.x.ai/v1/chat/completions", {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
       method: "POST",
-      headers: { "Authorization": `Bearer ${process.env.GROK_API_KEY}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "grok-3-mini",
-        max_tokens: 300,
-        messages: [{ role: "user", content: `Combine into 1 practical experiment: 1) ${ideaA} 2) ${ideaB}. Under 80 words.` }],
+        contents: [{ parts: [{ text: `Combine into 1 practical experiment: 1) ${ideaA} 2) ${ideaB}. Under 80 words. Give a clear title and a 7-day experiment.` }] }],
       }),
     });
 
-    // If Grok returns error (bad key, quota) -> Local, don't charge
     if (!res.ok) {
       return NextResponse.json(localFallback(ideaA, ideaB));
     }
 
     const data = await res.json();
-    const text = data.choices?.[0]?.message?.content || "Try combining them.";
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "Try combining them.";
     addSpend(estimatedCost);
-    const result = { title: `${ideaA} × ${ideaB}`, content: text, noveltyScore: 0.85, source: "grok", cost: estimatedCost };
+    const result = { title: `${ideaA} × ${ideaB}`, content: text, noveltyScore: 0.85, source: "gemini", cost: estimatedCost };
     setCached(ideaA, ideaB, result);
     return NextResponse.json(result);
   } catch {

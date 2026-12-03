@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import ParticleCanvas from "@/components/ParticleCanvas";
 import ControlPanel from "@/components/ControlPanel";
 import IdeaCard from "@/components/IdeaCard";
+import BlackHole from "@/components/BlackHole";
 import { useSimulation } from "@/store/useSimulation";
 
 export default function Home() {
   const { loadFromStorage, addParticle, forgetMe, missions, particles } = useSimulation();
+  const [showBlackHole, setShowBlackHole] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
     loadFromStorage();
     const timer = setTimeout(() => {
-      // v1.8: Seed ONLY if empty, and ONLY as Private
       if (useSimulation.getState().particles.length === 0) {
         addParticle("Reduce food waste at home", "A practical challenge: help a household use ingredients before they expire.");
         addParticle("Weekly meal planning", "A lightweight routine for planning meals around available ingredients.");
@@ -24,13 +26,26 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [loadFromStorage, addParticle]);
 
+  // When Black Hole swallows 2, go to Synthesize
+  const handleSwallow = (id: string) => {
+    const next = [...selectedIds, id];
+    setSelectedIds(next);
+    if (next.length >= 2) {
+      setTimeout(() => {
+        setShowBlackHole(false);
+        setSelectedIds([]);
+        window.location.href = "/synthesize";
+      }, 800);
+    }
+  };
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#080b12]">
       <ParticleCanvas />
       <ControlPanel />
       <IdeaCard />
 
-      {/* v1.8: Privacy + Missions bar */}
+      {/* TOP RIGHT: Privacy + Missions */}
       <div className="absolute top-4 right-4 z-20 flex gap-2">
         <span className="rounded-full border border-white/10 bg-black/60 px-3 py-1.5 text-[11px] text-white/80 backdrop-blur-md">
           {particles.filter((p) => p.visibility === "Private").length} Private •{" "}
@@ -49,17 +64,35 @@ export default function Home() {
         </button>
       </div>
 
-      {/* NEW: Synthesize button */}
-      <div className="absolute top-4 left-4 z-20">
+      {/* TOP LEFT: Synthesize + Black Hole Toggle */}
+      <div className="absolute top-4 left-4 z-20 flex gap-2">
         <Link
           href="/synthesize"
           className="rounded-full border border-white/10 bg-black/60 px-4 py-1.5 text-[11px] text-white/80 hover:bg-black/80 backdrop-blur-md"
         >
           ✨ Synthesize →
         </Link>
+        <button
+          onClick={() => setShowBlackHole(!showBlackHole)}
+          className="rounded-full border border-purple-500/50 bg-purple-900/60 px-4 py-1.5 text-[11px] text-white font-bold hover:bg-purple-800 backdrop-blur-md shadow-[0_0_20px_#a855f7]"
+        >
+          {showBlackHole ? "✖ Close Black Hole" : "🕳️ Open Black Hole"}
+        </button>
       </div>
 
-      {/* UPDATED: Bottom bar + Legal links for Google */}
+      {/* BLACK HOLE OVERLAY - Center of Universe */}
+      {showBlackHole && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-[520px]">
+            <BlackHole particles={particles} onSwallow={handleSwallow} />
+            <p className="text-center text-[11px] text-white/60 mt-2">
+              Click 2 stars below the Black Hole to feed it → It will take you to Synthesize
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM BAR */}
       <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5">
         <div className="whitespace-nowrap rounded-full border border-white/[.07] bg-[#090d14]/60 px-3 py-1.5 text-[9px] tracking-[.16em] text-slate-500 backdrop-blur-md">
           AETHERPULSE <span className="mx-1.5 text-slate-700">/</span> PRIVATE BY DEFAULT • 100% OFFLINE
@@ -76,4 +109,4 @@ export default function Home() {
       </div>
     </main>
   );
-}
+          }

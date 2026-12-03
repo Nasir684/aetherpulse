@@ -26,15 +26,22 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [loadFromStorage, addParticle]);
 
-  // When Black Hole swallows 2, go to Synthesize
+  // FIXED: Black Hole now carries the 2 ideas to Synthesize - NO MORE LOOP
   const handleSwallow = (id: string) => {
     const next = [...selectedIds, id];
     setSelectedIds(next);
     if (next.length >= 2) {
+      const p1: any = particles.find((p: any) => p.id === next[0]);
+      const p2: any = particles.find((p: any) => p.id === next[1]);
+      const title1 = p1?.title || p1?.text || "";
+      const title2 = p2?.title || p2?.text || "";
+      try {
+        localStorage.setItem("blackhole_parents", JSON.stringify([title1, title2]));
+      } catch {}
       setTimeout(() => {
         setShowBlackHole(false);
         setSelectedIds([]);
-        window.location.href = "/synthesize";
+        window.location.href = `/synthesize?parentA=${encodeURIComponent(title1)}&parentB=${encodeURIComponent(title2)}`;
       }, 800);
     }
   };

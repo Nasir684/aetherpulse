@@ -1,10 +1,16 @@
 "use client";
-import { useRef, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: string) => void; particles: any[] }) {
+type Particle = {
+  id: string;
+  title?: string;
+  content?: string;
+  text?: string;
+};
+
+export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: string) => void; particles: Particle[] }) {
   const [isHungry, setIsHungry] = useState(false);
   const [swallowed, setSwallowed] = useState<string[]>([]);
-  const ref = useRef<HTMLDivElement>(null);
 
   // Hawking Radiation - Spits random idea every 40s
   const [radiation, setRadiation] = useState("What if your idea could bend time?");
@@ -20,6 +26,8 @@ export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: st
     }, 40000);
     return () => clearInterval(t);
   }, []);
+
+  const getLabel = (p: Particle) => (p.content || p.title || p.text || "Idea").slice(0, 25);
 
   return (
     <div className="relative w-full h-[420px] flex items-center justify-center overflow-hidden bg-black rounded-[24px] border border-purple-900/50">
@@ -41,7 +49,6 @@ export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: st
 
       {/* BLACK HOLE CORE */}
       <div
-        ref={ref}
         onMouseEnter={() => setIsHungry(true)}
         onMouseLeave={() => setIsHungry(false)}
         className={`relative z-10 w-[120px] h-[120px] rounded-full bg-black border-4 transition-all duration-500 cursor-pointer flex items-center justify-center ${isHungry ? "border-purple-400 scale-110 shadow-[0_0_80px_#a855f7]" : "border-purple-900 shadow-[0_0_50px_#7c3aed]"}`}
@@ -64,6 +71,9 @@ export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: st
 
       {/* PARTICLES TO SWALLOW - Click to feed */}
       <div className="absolute bottom-10 left-0 right-0 flex justify-center gap-2 px-3 flex-wrap">
+        {particles.length === 0 && (
+          <p className="text-[11px] text-white/60">Add 2 ideas first from the workspace.</p>
+        )}
         {particles.map((p: any) => (
           <button
             key={p.id}
@@ -77,10 +87,10 @@ export default function BlackHole({ onSwallow, particles }: { onSwallow: (id: st
             }}
             className={`text-[11px] px-3 py-1.5 rounded-full border truncate max-w-[140px] transition-all ${swallowed.includes(p.id) ? "bg-purple-600 text-white border-purple-400 scale-95 opacity-50 line-through" : "bg-white/10 text-white border-white/20 hover:bg-purple-600 hover:scale-105"}`}
           >
-            {swallowed.includes(p.id) ? "🕳️ " : "🌟 "}{(p.title || p.text || "Idea").slice(0, 25)}
+            {swallowed.includes(p.id) ? "🕳️ " : "🌟 "}{getLabel(p)}
           </button>
         ))}
       </div>
     </div>
   );
-      }
+}

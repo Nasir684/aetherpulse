@@ -7,10 +7,10 @@ export type Intent = "student" | "fashion" | "business" | "learn" | "general";
 
 export function detectIntent(q: string): Intent {
   const t = q.toLowerCase();
-  if (/(shoe|kurti|dress|abaya|hijab|shirt|watch|bag|perfume|makeup|jewellery|fashion|clothes|chappal|sneaker)/.test(t)) return "fashion";
-  if (/(business|shop|earn|money|sell|profit|marketing|daraz|dukan)/.test(t)) return "business";
+  if (/(shoe|kurti|dress|abaya|hijab|shirt|watch|bag|perfume|makeup|jewellery|jewelry|fashion|clothes|chappal|sneaker)/.test(t)) return "fashion";
+  if (/(business|shop|earn|money|sell|profit|marketing|daraz|store)/.test(t)) return "business";
   if (/(exam|homework|study|school|matric|fsc|university|learn|what is|explain|define)/.test(t)) return "student";
-  if (/(how to|guide|learn|tips|tarika|kaise)/.test(t)) return "learn";
+  if (/(how to|guide|learn|tips)/.test(t)) return "learn";
   return "general";
 }
 
@@ -21,8 +21,8 @@ export function suggestForGenericQuestion(question: string) {
 
   // Find offer keyword for Fashion
   const lower = q.toLowerCase().replace(/[^a-z ]/g, "");
-  const fashionWords = ["shoes","kurti","dress","abaya","hijab","shirt","watch","bag","perfume","chappal","sneaker","makeup","jewellery"];
-  const offerKeyword = lower.split(" ").find(w => fashionWords.includes(w)) || lower.split(" ")[0] || q;
+  const fashionWords = ["shoes", "kurti", "dress", "abaya", "hijab", "shirt", "watch", "bag", "perfume", "chappal", "sneaker", "makeup", "jewellery", "jewelry"];
+  const offerKeyword = lower.split(" ").find((w) => fashionWords.includes(w)) || "";
 
   const baseStars = [
     { slug: "what-is", name: `What is ${q}?`, reason: "Start here - Simple definition" },
@@ -49,7 +49,7 @@ export function suggestForGenericQuestion(question: string) {
   return {
     originalQuestion: q,
     intent,
-    headline: `🌌 ${q} — Explore in Universe`,
+    headline: `${q} — Explore in Universe`,
     subHeadline: intent === "fashion"
       ? "Guide + Live Offers + Export"
       : intent === "student"
@@ -59,10 +59,10 @@ export function suggestForGenericQuestion(question: string) {
       : "Guide + Ideas + Export",
     advancedStars: baseStars.slice(0, 8),
     exportSuggestions: [
-      { format: "doc", label: "📄 Export Doc" },
-      { format: "ppt", label: "📊 Export PPT" },
-      { format: "sheet", label: "📗 Export Sheet" },
-      { format: "quiz", label: "📝 Export Quiz" },
+      { format: "doc", label: "Export Doc" },
+      { format: "ppt", label: "Export PPT" },
+      { format: "sheet", label: "Export Sheet" },
+      { format: "quiz", label: "Export Quiz" },
     ],
     showOffers,
     offerKeyword,

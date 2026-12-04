@@ -12,19 +12,35 @@ export default function SynthesizePage() {
   const [saved, setSaved] = useState(false);
   const [searchCount, setSearchCount] = useState(0);
 
-  useEffect(() => { setSearchCount(parseInt(localStorage.getItem("aether_search_count") || "0")); }, []);
-  const publics = particles.filter((p) => p.visibility === "Public");
-  const privates = particles.filter((p) => p.visibility === "Private");
+  useEffect(() => {
+    const stored = parseInt(localStorage.getItem("aether_search_count") || "0", 10);
+    setSearchCount(Number.isNaN(stored) ? 0 : stored);
+  }, []);
 
   async function handleSynthesize() {
-    if (privates.length < 2 && publics.length < 2) { alert("Add at least 2 ideas first."); return; }
-    const a = privates[0] || publics[0];
-    const b = privates[1] || publics[1];
+    if (particles.length < 2) {
+      alert("Add at least 2 ideas first.");
+      return;
+    }
+    // FIX: Old code mixed Private + Public arrays and could pick undefined.
+    // Now we just take the first 2 ideas from the workspace.
+    const a = particles[0];
+    const b = particles[1];
+    if (!a?.content || !b?.content) {
+      alert("Add at least 2 ideas first.");
+      return;
+    }
     if (!confirm(AI_CONSENT_MESSAGE)) return;
-    setLoading(true); setSaved(false); setResult(null);
+
+    setLoading(true);
+    setSaved(false);
+    setResult(null);
     const newCount = searchCount + 1;
     setSearchCount(newCount);
-    localStorage.setItem("aether_search_count", String(newCount));
+    try {
+      localStorage.setItem("aether_search_count", String(newCount));
+    } catch {}
+
     try {
       const res = await fetch("/api/synthesize", {
         method: "POST",
@@ -32,15 +48,19 @@ export default function SynthesizePage() {
         body: JSON.stringify({ ideaA: a.content, ideaB: b.content }),
       });
       setResult(await res.json());
-    } catch { setResult(localFallback(a.content, b.content)); }
+    } catch {
+      setResult(localFallback(a.content, b.content));
+    }
     setLoading(false);
   }
 
   function handleSave() {
     if (!result || saved) return;
     addParticle(result.title, result.content);
-    setSaved(true); alert("Saved!");
+    setSaved(true);
+    alert("Saved!");
   }
+
   const novelty = typeof result?.noveltyScore === "number" ? Math.round(result.noveltyScore * 100) : 0;
 
   return (
@@ -49,9 +69,23 @@ export default function SynthesizePage() {
       <h1 className="mt-4 text-2xl font-bold">Synthesize</h1>
       <p className="mt-2 text-sm text-slate-400">Combine 2 ideas into 1 practical experiment.</p>
       <p className="mt-1 text-xs text-slate-500">Searches: {searchCount} / 5 free → then ads support AI cost</p>
-      <button onClick={handleSynthesize} disabled={loading} className="mt-6 w-full rounded-full bg-white px-6 py-3 text-sm font-semibold text-black disabled:opacity-50">
+
+      {particles.length < 2 ? (
+        <div className="mt-6 rounded-2xl border border-yellow-400/20 bg-yellow-400/10 p-4 text-sm text-yellow-200">
+          You have {particles.length} / 2 ideas. Add 2 ideas first from the Home page, then come back here.
+        </div>
+      ) : (
+        <div className="mt-4 space-y-2 text-sm text-slate-300">
+          <p className="text-xs text-slate-500">Using these 2 ideas:</p>
+          <p className="rounded-xl border border-white/10 bg-black/40 p-3">1. {particles[0]?.content}</p>
+          <p className="rounded-xl border border-white/10 bg-black/40 p-3">2. {particles[1]?.content}</p>
+        </div>
+      )}
+
+      <button onClick={handleSynthesize} disabled={loading || particles.length < 2} className="mt-6 w-full rounded-full bg-white px-6 py-3 text-sm font-semibold text-black disabled:opacity-50">
         {loading ? "Synthesizing..." : "✨ Synthesize 2 Ideas"}
       </button>
+
       {result && (
         <div className="mt-6 rounded-2xl border border-white/10 bg-black/60 p-4">
           <h2 className="font-bold">{result.title}</h2>
@@ -62,6 +96,7 @@ export default function SynthesizePage() {
           </button>
         </div>
       )}
+
       {searchCount >= 5 && (
         <div className="mt-6 rounded-xl border border-white/10 bg-black/40 p-4 text-center text-sm text-slate-400">
           📢 Ad Placeholder - Paste your AdSense Ad Unit code here

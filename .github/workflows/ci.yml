@@ -24,3 +24,7 @@ jobs:
 
       - name: Build project
         run: npm run build
+        env:
+          UPSTASH_REDIS_REST_URL: https://dummy.upstash.io
+          UPSTASH_REDIS_REST_TOKEN: dummy-token
+          GROQ_API_KEY: dummy-key

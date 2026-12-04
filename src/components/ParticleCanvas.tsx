@@ -15,6 +15,7 @@ export default function ParticleCanvas() {
       if (!parent) return;
       const w = parent.clientWidth;
       const h = parent.clientHeight;
+      if (w === 0 || h === 0) return;
       const dpr = window.devicePixelRatio || 1;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -46,6 +47,7 @@ export default function ParticleCanvas() {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.width / dpr;
     const h = canvas.height / dpr;
+    if (w === 0 || h === 0) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
@@ -56,7 +58,8 @@ export default function ParticleCanvas() {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, w, h);
 
-    // v1.8: Draw galaxy halos first (grouping, not physics)
+    const getText = (p: any) => p.content || p.title || p.text || "Untitled";
+
     for (const g of galaxies) {
       const members = particles.filter((p) => p.galaxyId === g.id);
       if (members.length === 0) continue;
@@ -72,14 +75,12 @@ export default function ParticleCanvas() {
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // Galaxy label
       ctx.font = "600 11px Inter, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(180, 220, 255, 0.75)";
       ctx.fillText(`${g.name} • ${g.label} • ${g.status}`, cx, cy - radius - 8);
     }
 
-    // v1.8: Draw borderLinks (cross-galaxy links) BEFORE particles - FIXED
     for (const p of particles) {
       for (const link of p.borderLinks ?? []) {
         const targetId = typeof link === "string" ? link : (link as any).targetId ?? (link as any).to ?? (link as any).id;
@@ -96,7 +97,6 @@ export default function ParticleCanvas() {
       }
     }
 
-    // Draw only a restrained number of labels to keep dense idea maps readable.
     const labelCandidates = particles.length <= 8
       ? particles
       : particles.filter((particle) => particle.id === selectedId);
@@ -104,7 +104,6 @@ export default function ParticleCanvas() {
 
     for (const p of particles) {
       const isSelected = p.id === selectedId;
-      // v1.8: Hidden = dimmed, Private = normal, Public = brighter ring
       const isHidden = p.visibility === "Hidden";
       const isPublic = p.visibility === "Public";
 
@@ -141,7 +140,6 @@ export default function ParticleCanvas() {
         ctx.setLineDash([]);
       }
 
-      // v1.8: Mass badge — bigger mass = bigger halo text
       if (p.mass > 1) {
         ctx.font = "600 9px Inter, system-ui, sans-serif";
         ctx.textAlign = "center";
@@ -150,7 +148,8 @@ export default function ParticleCanvas() {
       }
 
       if (labelCandidates.some((candidate) => candidate.id === p.id)) {
-        const label = p.title.length > 25 ? `${p.title.slice(0, 23)}…` : p.title;
+        const fullLabel = getText(p);
+        const label = fullLabel.length > 25 ? `${fullLabel.slice(0, 23)}…` : fullLabel;
         ctx.font = "500 11px Inter, system-ui, sans-serif";
         const textWidth = ctx.measureText(label).width;
         const box = { left: p.x - textWidth / 2 - 7, right: p.x + textWidth / 2 + 7, top: p.y + p.radius + 7, bottom: p.y + p.radius + 27 };

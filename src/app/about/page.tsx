@@ -1,6 +1,6 @@
 export const metadata = {
   title: "About | AetherPulse",
-  description: "What is AetherPulse? Combine two ideas to create a new one.",
+  description: "What is AetherPulse? Combine two ideas to create a new one. Built by Nasir Khan and WanaLab.",
 };
 
 export default function AboutPage() {
@@ -10,6 +10,18 @@ export default function AboutPage() {
       <p>
         <b>AetherPulse</b> is a simple idea tool: pick any two ideas, combine them,
         and get a new idea.
+      </p>
+
+      <h2>Built By</h2>
+      <p>
+        <b>Nasir Khan</b> — Founder & Creator of AetherPulse
+      </p>
+      <p>
+        <b>WanaLab</b> — Built at WanaLab, Dera Ismail Khan, Pakistan.
+      </p>
+      <p>
+        AetherPulse was built to help students, shopkeepers, and creators in Pakistan
+        learn anything, turn ideas into business, and publish their own ideas.
       </p>
 
       <h2>How it works</h2>
@@ -35,6 +47,12 @@ export default function AboutPage() {
       <p>
         <a href="/">← Back to Home</a> |{" "}
         <a href="/synthesize">Try Synthesize →</a>
+      </p>
+
+      <hr style={{ margin: "32px 0", opacity: 0.3 }} />
+
+      <p style={{ fontSize: 14, opacity: 0.7 }}>
+        © 2026 Nasir Khan — WanaLab. All rights reserved.
       </p>
     </main>
   );

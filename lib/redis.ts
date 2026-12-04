@@ -1,18 +1,27 @@
 // lib/redis.ts — One Shared Redis Client for Whole App
 import { Redis } from "@upstash/redis";
 
-export const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL || "https://dummy.upstash.io",
-  token: process.env.UPSTASH_REDIS_REST_TOKEN || "dummy-token",
-});
+const url = process.env.UPSTASH_REDIS_REST_URL;
+const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+// Do not create a client with dummy credentials — it will fail on every call.
+// If env vars are missing, redis is null and helpers return safe fallbacks.
+export const redis: Redis | null = url && token ? new Redis({ url, token }) : null;
+
+export const isRedisConfigured = Boolean(redis);
 
 // Helper: Get JSON safely
 export async function getJSON<T>(key: string): Promise<T | null> {
+  if (!redis) return null;
   try {
     const data = await redis.get(key);
     if (!data) return null;
     if (typeof data === "string") {
-      try { return JSON.parse(data) as T; } catch { return data as unknown as T; }
+      try {
+        return JSON.parse(data) as T;
+      } catch {
+        return data as unknown as T;
+      }
     }
     return data as T;
   } catch (e) {
@@ -22,7 +31,8 @@ export async function getJSON<T>(key: string): Promise<T | null> {
 }
 
 // Helper: Set JSON safely
-export async function setJSON(key: string, value: any, ttlSeconds?: number) {
+export async function setJSON(key: string, value: unknown, ttlSeconds?: number) {
+  if (!redis) return false;
   try {
     const str = JSON.stringify(value);
     if (ttlSeconds) {
@@ -41,10 +51,14 @@ export async function setJSON(key: string, value: any, ttlSeconds?: number) {
 
 // Get All Galaxies (new format: galaxies:all + galaxy:{id})
 export async function getGalaxies() {
+  if (!redis) {
+    const old = await getJSON<any[]>("aether:galaxies");
+    return old || [];
+  }
   try {
     const ids = await redis.smembers("galaxies:all");
     if (!ids || ids.length === 0) {
-      // Fallback: purana format
+      // Fallback: old format
       const old = await getJSON<any[]>("aether:galaxies");
       return old || [];
     }
@@ -54,7 +68,12 @@ export async function getGalaxies() {
     return results
       .map((r: any) => {
         const val = Array.isArray(r) ? r[1] : r;
-        return typeof val === "string" ? JSON.parse(val) : val;
+        if (!val) return null;
+        try {
+          return typeof val === "string" ? JSON.parse(val) : val;
+        } catch {
+          return null;
+        }
       })
       .filter(Boolean);
   } catch (e) {

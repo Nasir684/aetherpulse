@@ -42,28 +42,4 @@ export default function OffersPage() {
           ))}
         </div>
 
-        {loading && <p className="text-center text-white/50 py-10">Loading offers... ⏳</p>}
-        {!loading && filtered.length === 0 && <p className="text-center text-white/50 py-10">No offers yet. Run <code>npx tsx scripts/preload.ts</code></p>}
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pb-10">
-          {filtered.map((o) => (
-            <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer" className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:scale-[1.02] transition block">
-              <div className="h-32 bg-gradient-to-br from-purple-500/30 to-orange-500/30 flex items-center justify-center text-4xl">
-                {o.image ? <img src={o.image} alt={o.title} className="w-full h-full object-cover" /> : "🛍️"}
-              </div>
-              <div className="p-3">
-                <div className="text-[10px] text-orange-300 font-bold uppercase">{o.store} • {o.category}</div>
-                <div className="text-sm font-bold leading-tight mt-1 line-clamp-2 min-h-[36px]">{o.title}</div>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="font-bold text-green-400">Rs {o.price.toLocaleString()}</span>
-                  {o.oldPrice && <span className="text-xs text-white/40 line-through">Rs {o.oldPrice.toLocaleString()}</span>}
-                </div>
-                <div className="mt-3 bg-orange-500 text-center py-2 rounded-full text-xs font-bold">View Deal →</div>
-              </div>
-            </a>
-          ))}
-        </div>
-      </div>
-    </main>
-  );
-        }
+        {loading && <p className="text-center text-white/50 py-10">Loading offers... 

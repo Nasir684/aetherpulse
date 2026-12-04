@@ -23,12 +23,14 @@ export default function Universe({ galaxies }: { galaxies: Galaxy[] }) {
     return matchQ && matchCat;
   });
 
+  const totalStars = filtered.reduce((sum, g) => sum + g.stars.length, 0);
+
   return (
     <div>
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="🔍 Search 120 Galaxies... e.g. Photosynthesis, Quran, Shoes"
+        placeholder="Search 120 Galaxies... e.g. Photosynthesis, Quran, Shoes"
         className="w-full p-4 rounded-2xl bg-white/10 border border-white/10 text-white placeholder:text-white/40 outline-none mb-4"
       />
       <div className="flex gap-2 overflow-x-auto pb-3 mb-4">
@@ -43,7 +45,7 @@ export default function Universe({ galaxies }: { galaxies: Galaxy[] }) {
         ))}
       </div>
 
-      <div className="text-sm text-white/60 mb-3">{filtered.length} Galaxies • {filtered.length * 10} Stars</div>
+      <div className="text-sm text-white/60 mb-3">{filtered.length} Galaxies • {totalStars} Stars</div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {filtered.map((g) => (

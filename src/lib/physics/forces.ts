@@ -2,10 +2,10 @@ import { Particle } from "@/types";
 import { ForceConfig, Vec2 } from "./types";
 
 const DEFAULT_CONFIG: ForceConfig = {
-  gravityStrength: 1.8, // was 0.08 - 22x stronger, so they actually pull
-  electrostaticStrength: 220, // was 120
-  damping: 0.985, // was 0.992 - less friction, they keep sliding
-  collisionRestitution: 0.9, // was 0.75 - bouncier
+  gravityStrength: 1.8,
+  electrostaticStrength: 220,
+  damping: 0.985,
+  collisionRestitution: 0.9,
   minDistance: 8,
 };
 
@@ -30,12 +30,14 @@ export function computeForces(
       const gravForce =
         (config.gravityStrength * a.mass * b.mass) / (distSq + 100);
 
-      // FIXED: Particle has no 'charge' in v1.8 - fallback to 1
       const chargeProduct = ((a as any).charge ?? 1) * ((b as any).charge ?? 1);
       const electroForce =
         (config.electrostaticStrength * chargeProduct) / (distSq + 50);
 
       const netForce = gravForce - electroForce;
+
+      // FIX: If netForce is NaN / Infinity (mass NaN, dist 0), it poisoned all velocities.
+      if (!Number.isFinite(netForce)) continue;
 
       const fx = (dx / dist) * netForce;
       const fy = (dy / dist) * netForce;
@@ -47,7 +49,6 @@ export function computeForces(
     }
   }
 
-  // NEW: thermal jitter - keeps them wiggling forever, never freezes
   for (let i = 0; i < particles.length; i++) {
     forces[i].x += (Math.random() - 0.5) * 0.6;
     forces[i].y += (Math.random() - 0.5) * 0.6;
@@ -62,17 +63,25 @@ export function applyForces(
   dt: number,
   config: ForceConfig = DEFAULT_CONFIG
 ): void {
+  // FIX: Old code divided by p.mass with no guard. mass 0 = Infinity velocity = particles fly off screen.
+  const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 2) : 1;
+
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i];
     const f = forces[i];
+    if (!f) continue;
+    const mass = p.mass && p.mass > 0 ? p.mass : 1;
 
-    p.vx += (f.x / p.mass) * dt;
-    p.vy += (f.y / p.mass) * dt;
+    p.vx += (f.x / mass) * safeDt;
+    p.vy += (f.y / mass) * safeDt;
+
+    // FIX: If velocity became NaN, it stayed NaN forever and particle disappeared.
+    if (!Number.isFinite(p.vx)) p.vx = 0;
+    if (!Number.isFinite(p.vy)) p.vy = 0;
 
     p.vx *= config.damping;
     p.vy *= config.damping;
 
-    // NEW: minimum speed - if too slow, give a random kick
     const speedSq = p.vx * p.vx + p.vy * p.vy;
     if (speedSq < 0.04) {
       const angle = Math.random() * Math.PI * 2;
@@ -80,7 +89,6 @@ export function applyForces(
       p.vy += Math.sin(angle) * 0.4;
     }
 
-    // NEW: cap max speed so they don't fly off
     const maxSpeed = 6;
     if (speedSq > maxSpeed * maxSpeed) {
       const s = maxSpeed / Math.sqrt(speedSq);
@@ -88,8 +96,11 @@ export function applyForces(
       p.vy *= s;
     }
 
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    p.x += p.vx * safeDt;
+    p.y += p.vy * safeDt;
+
+    if (!Number.isFinite(p.x)) p.x = 100;
+    if (!Number.isFinite(p.y)) p.y = 100;
   }
 }
 
@@ -99,20 +110,23 @@ export function handleBoundaries(
   height: number,
   restitution = 0.8
 ): void {
+  if (!width || !height) return;
   for (const p of particles) {
-    if (p.x - p.radius < 0) {
-      p.x = p.radius;
+    // FIX: If radius is 0 / undefined, clamp logic pushed particle to 0,0 corner.
+    const r = p.radius && p.radius > 0 ? p.radius : 10;
+    if (p.x - r < 0) {
+      p.x = r;
       p.vx = Math.abs(p.vx) * restitution;
-    } else if (p.x + p.radius > width) {
-      p.x = width - p.radius;
+    } else if (p.x + r > width) {
+      p.x = width - r;
       p.vx = -Math.abs(p.vx) * restitution;
     }
 
-    if (p.y - p.radius < 0) {
-      p.y = p.radius;
+    if (p.y - r < 0) {
+      p.y = r;
       p.vy = Math.abs(p.vy) * restitution;
-    } else if (p.y + p.radius > height) {
-      p.y = height - p.radius;
+    } else if (p.y + r > height) {
+      p.y = height - r;
       p.vy = -Math.abs(p.vy) * restitution;
     }
   }
@@ -150,18 +164,21 @@ export function detectCollisions(
 
         if (dvn > 0) continue;
 
-        const impulse = ((1 + restitution) * dvn) / (a.mass + b.mass);
+        // FIX: Old impulse divided by (a.mass + b.mass) with no guard.
+        // mass 0 + 0 = division by zero = NaN velocities.
+        const totalMass = (a.mass || 1) + (b.mass || 1);
+        const impulse = ((1 + restitution) * dvn) / totalMass;
 
-        a.vx -= impulse * b.mass * nx;
-        a.vy -= impulse * b.mass * ny;
-        b.vx += impulse * a.mass * nx;
-        b.vy += impulse * a.mass * ny;
+        a.vx -= impulse * (b.mass || 1) * nx;
+        a.vy -= impulse * (b.mass || 1) * ny;
+        b.vx += impulse * (a.mass || 1) * nx;
+        b.vy += impulse * (a.mass || 1) * ny;
 
-        const energy = Math.abs(dvn) * (a.mass + b.mass);
-        collisions.push({ a, b, energy });
+        const energy = Math.abs(dvn) * totalMass;
+        if (Number.isFinite(energy)) collisions.push({ a, b, energy });
       }
     }
   }
 
   return collisions;
-          }
+                }

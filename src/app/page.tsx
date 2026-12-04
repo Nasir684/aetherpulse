@@ -1,15 +1,13 @@
 // app/page.tsx — FINAL: AetherPulse + Knowledge Universe
-// Keeps: ParticleCanvas, ControlPanel, IdeaCard, BlackHole, Synthesize
-// Adds: 120 Galaxies, Search Algorithm, Homescreen, Offers, Category Filter
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ParticleCanvas from "@/components/ParticleCanvas";
 import ControlPanel from "@/components/ControlPanel";
 import IdeaCard from "@/components/IdeaCard";
 import BlackHole from "@/components/BlackHole";
 import { useSimulation } from "@/store/useSimulation";
-import InstallButton from "@/components/InstallButton";
 import { suggestForGenericQuestion } from "@/lib/intent-algorithm";
 
 type Galaxy = {
@@ -27,11 +25,12 @@ const CATEGORIES = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const { loadFromStorage, addParticle, forgetMe, missions, particles } = useSimulation();
   const [showBlackHole, setShowBlackHole] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const seededRef = useRef(false);
 
-  // --- Knowledge Universe State ---
   const [galaxies, setGalaxies] = useState<Galaxy[]>([]);
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
@@ -41,18 +40,25 @@ export default function Home() {
 
   useEffect(() => {
     loadFromStorage();
-    const timer = setTimeout(() => {
-      if (useSimulation.getState().particles.length === 0) {
-        addParticle("Reduce food waste at home", "A practical challenge: help a household use ingredients before they expire.");
-        addParticle("Weekly meal planning", "A lightweight routine for planning meals around available ingredients.");
-        addParticle("Shared neighborhood tools", "Make useful equipment easier for neighbors to borrow instead of buying.");
-        addParticle("Simple energy savings", "Find low-cost ways to reduce everyday household energy use.");
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [loadFromStorage, addParticle]);
+  }, [loadFromStorage]);
 
-  // Load 120 Galaxies from Redis
+  // Seed only once, only if truly empty after load
+  useEffect(() => {
+    if (seededRef.current) return;
+    if (particles.length === 0) {
+      seededRef.current = true;
+      const t = setTimeout(() => {
+        if (useSimulation.getState().particles.length === 0) {
+          addParticle("Reduce food waste at home", "A practical challenge: help a household use ingredients before they expire.");
+          addParticle("Weekly meal planning", "A lightweight routine for planning meals around available ingredients.");
+          addParticle("Shared neighborhood tools", "Make useful equipment easier for neighbors to borrow instead of buying.");
+          addParticle("Simple energy savings", "Find low-cost ways to reduce everyday household energy use.");
+        }
+      }, 300);
+      return () => clearTimeout(t);
+    }
+  }, [particles.length, addParticle]);
+
   useEffect(() => {
     fetch("/api/galaxies")
       .then((r) => r.json())
@@ -60,27 +66,27 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
-  // FIXED: Black Hole now carries the 2 ideas to Synthesize - NO MORE LOOP
   const handleSwallow = (id: string) => {
+    if (selectedIds.includes(id)) return;
     const next = [...selectedIds, id];
     setSelectedIds(next);
     if (next.length >= 2) {
       const p1: any = particles.find((p: any) => p.id === next[0]);
       const p2: any = particles.find((p: any) => p.id === next[1]);
-      const title1 = p1?.title || p1?.text || "";
-      const title2 = p2?.title || p2?.text || "";
+      const title1 = p1?.content || p1?.title || p1?.text || "";
+      const title2 = p2?.content || p2?.title || p2?.text || "";
       try {
         localStorage.setItem("blackhole_parents", JSON.stringify([title1, title2]));
       } catch {}
       setTimeout(() => {
         setShowBlackHole(false);
         setSelectedIds([]);
-        window.location.href = `/synthesize?parentA=${encodeURIComponent(title1)}&parentB=${encodeURIComponent(title2)}`;
+        router.push(`/synthesize?parentA=${encodeURIComponent(title1)}&parentB=${encodeURIComponent(title2)}`);
       }, 800);
     }
   };
 
-  const handleSearch = (e: any) => {
+  const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!search.trim()) return;
     const result = suggestForGenericQuestion(search);
@@ -89,20 +95,25 @@ export default function Home() {
     setShowGalaxies(true);
   };
 
-  const filteredGalaxies = galaxies.filter((g) => filter === "All" || g.category === filter);
+  const filteredGalaxies = galaxies.filter((g) =>
+    filter === "All" || g.category === filter
+  ).filter((g) =>
+    !search.trim() || g.name.toLowerCase().includes(search.trim().toLowerCase())
+  );
+
+  const privateCount = particles.filter((p) => p.visibility === "Private").length;
+  const publicCount = particles.filter((p) => p.visibility === "Public").length;
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#080b12] text-white">
+    <main className="canvas-page relative h-screen w-screen overflow-hidden bg-[#080b12] text-white">
       <ParticleCanvas />
       <ControlPanel />
       <IdeaCard />
 
       {/* TOP RIGHT: Privacy + Missions */}
-      <div className="absolute top-4 right-4 z-20 flex gap-2">
+      <div className="absolute top-4 right-4 z-20 flex gap-2 flex-wrap justify-end">
         <span className="rounded-full border border-white/10 bg-black/60 px-3 py-1.5 text-[11px] text-white/80 backdrop-blur-md">
-          {particles.filter((p) => p.visibility === "Private").length} Private •{" "}
-          {particles.filter((p) => p.visibility === "Public").length} Public •{" "}
-          {missions.length} Missions
+          {privateCount} Private • {publicCount} Public • {missions.length} Missions
         </span>
         <button
           onClick={() => {
@@ -116,8 +127,8 @@ export default function Home() {
         </button>
       </div>
 
-      {/* TOP LEFT: Synthesize + Black Hole + Universe Toggle */}
-      <div className="absolute top-4 left-4 z-20 flex gap-2 flex-wrap max-w-[80vw]">
+      {/* BOTTOM LEFT: Synthesize + Black Hole + Universe - moved here so it does NOT overlap ControlPanel */}
+      <div className="absolute bottom-4 left-4 z-20 flex gap-2 flex-wrap max-w-[90vw]">
         <Link
           href="/synthesize"
           className="rounded-full border border-white/10 bg-black/60 px-4 py-1.5 text-[11px] text-white/80 hover:bg-black/80 backdrop-blur-md"
@@ -144,8 +155,9 @@ export default function Home() {
           <div className="w-full max-w-[520px]">
             <BlackHole particles={particles} onSwallow={handleSwallow} />
             <p className="text-center text-[11px] text-white/60 mt-2">
-              Click 2 stars below the Black Hole to feed it → It will take you to Synthesize
+              Click 2 stars below the Black Hole to feed it → It will take you to Synthesize ({selectedIds.length}/2)
             </p>
+            <button onClick={() => { setShowBlackHole(false); setSelectedIds([]); }} className="mx-auto mt-3 block rounded-full bg-white/10 px-4 py-2 text-xs">Close</button>
           </div>
         </div>
       )}
@@ -154,7 +166,6 @@ export default function Home() {
       {showGalaxies && (
         <div className="absolute inset-0 z-20 overflow-y-auto bg-black/85 backdrop-blur-md">
           <div className="max-w-6xl mx-auto p-4 pt-16 pb-24">
-            {/* Search */}
             <form onSubmit={handleSearch} className="flex gap-2 mb-4 sticky top-16 z-10 bg-black/90 py-2">
               <input
                 value={search}
@@ -162,16 +173,15 @@ export default function Home() {
                 placeholder="Search anything... Shoes, Photosynthesis, Business..."
                 className="flex-1 bg-white/10 border border-white/20 rounded-full px-4 py-3 text-sm outline-none placeholder:text-gray-500"
               />
-              <button className="bg-white text-black px-5 rounded-full font-bold text-sm">Search</button>
+              <button type="submit" className="bg-white text-black px-5 rounded-full font-bold text-sm">Search</button>
             </form>
 
-            {/* Suggestion Result */}
             {suggestion && (
               <div className="bg-white/5 border border-white/10 rounded-2xl p-4 mb-6">
                 <h2 className="text-lg font-bold">{suggestion.headline}</h2>
                 <p className="text-sm text-gray-400 mb-4">{suggestion.subHeadline}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
-                  {suggestion.advancedStars.map((s: any) => (
+                  {(suggestion.advancedStars || []).map((s: any) => (
                     <button key={s.slug} className="text-left bg-white/10 hover:bg-white/20 rounded-xl p-3">
                       <div className="font-bold text-sm">⭐ {s.name}</div>
                       <div className="text-xs text-gray-400">{s.reason} → Explore</div>
@@ -179,7 +189,7 @@ export default function Home() {
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {suggestion.exportSuggestions.map((ex: any) => (
+                  {(suggestion.exportSuggestions || []).map((ex: any) => (
                     <button key={ex.format} className="bg-white text-black px-4 py-2 rounded-full text-xs font-bold">{ex.label}</button>
                   ))}
                 </div>
@@ -194,7 +204,6 @@ export default function Home() {
               </div>
             )}
 
-            {/* Categories */}
             <div className="flex gap-2 overflow-x-auto pb-3 mb-2">
               {CATEGORIES.map((c) => (
                 <button key={c} onClick={() => { setFilter(c); setSelectedGalaxy(null); }} className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold ${filter === c ? "bg-white text-black" : "bg-white/10"}`}>
@@ -203,7 +212,6 @@ export default function Home() {
               ))}
             </div>
 
-            {/* Galaxies as Dots */}
             <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 gap-3">
               {filteredGalaxies.map((g) => (
                 <button key={g.id} onClick={() => setSelectedGalaxy(g)} className="flex flex-col items-center gap-1 p-2">
@@ -217,10 +225,9 @@ export default function Home() {
             </div>
             {filteredGalaxies.length === 0 && <p className="text-center text-gray-500 py-10">No galaxies. Run <code>npx tsx scripts/preload.ts</code></p>}
 
-            {/* Galaxy Detail */}
             {selectedGalaxy && (
               <div className="mt-8 bg-white/5 border border-white/10 rounded-2xl p-4">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-bold">{selectedGalaxy.emoji} {selectedGalaxy.name}</h2>
                     <p className="text-sm text-gray-400">{selectedGalaxy.description}</p>
@@ -251,4 +258,15 @@ export default function Home() {
       {/* BOTTOM BAR */}
       <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5 pointer-events-none">
         <div className="whitespace-nowrap rounded-full border border-white/[.07] bg-[#090d14]/60 px-3 py-1.5 text-[9px] tracking-[.16em] text-slate-500 backdrop-blur-md">
-          AETHERPULSE 
+          AETHERPULSE • BY NASIR KHAN • WANALAB
+        </div>
+        <div className="pointer-events-auto flex gap-3 text-[10px] text-slate-500">
+          <Link href="/about" className="hover:text-white">About</Link>
+          <Link href="/privacy" className="hover:text-white">Privacy</Link>
+          <Link href="/terms" className="hover:text-white">Terms</Link>
+          <Link href="/contact" className="hover:text-white">Contact</Link>
+        </div>
+      </div>
+    </main>
+  );
+              }

@@ -13,7 +13,7 @@ export function buildExport(format: ExportFormat, topic: string, stars: string[]
       ["Topic", "Star", "Moon / Fact", "Source"],
       ...stars.map((s, i) => [title, s, moons[i] || `Explore ${s} in Knowledge Universe`, "Knowledge Universe"]),
     ];
-    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     return { content: csv, mime: "text/csv", filename: `${slug(title)}-sheet.csv` };
   }
 
@@ -29,29 +29,29 @@ export function buildExport(format: ExportFormat, topic: string, stars: string[]
         "A",
       ]),
     ];
-    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     return { content: csv, mime: "text/csv", filename: `${slug(title)}-quiz.csv` };
   }
 
   // --- DOC: Markdown (Opens in Google Docs / Word) ---
   if (format === "doc") {
-    const md = `# ${title}\n\n**From Knowledge Universe 🌌** | Date: ${date}\n\n## Overview\n${title} is a topic in the Knowledge Universe. This document contains ${stars.length} key ideas (Stars) and their details (Moons).\n\n## Stars (Key Ideas)\n${stars.map((s, i) => `### ${i + 1}. ${s}\n${moons[i] || `Explore ${s} — its meaning, examples, and how to use it in daily life.`}\n`).join("\n")}\n\n## Moons (Facts / Ideas)\n${moons.map((m) => `- ${m}`).join("\n") || "- No moons yet. Publish your idea to add moons."}\n\n---\nMade with Knowledge Universe • AetherPulse\n`;
+    const md = `# ${title}\n\n**From Knowledge Universe** | Date: ${date}\n\n## Overview\n${title} is a topic in the Knowledge Universe. This document contains ${stars.length} key ideas (Stars) and their details (Moons).\n\n## Stars (Key Ideas)\n${stars.map((s, i) => `### ${i + 1}. ${s}\n${moons[i] || `Explore ${s} — its meaning, examples, and how to use it in daily life.`}\n`).join("\n")}\n\n## Moons (Facts / Ideas)\n${moons.map((m) => `- ${m}`).join("\n") || "- No moons yet. Publish your idea to add moons."}\n\n---\nMade with Knowledge Universe • AetherPulse\n`;
     return { content: md, mime: "text/markdown", filename: `${slug(title)}.md` };
   }
 
   // --- TXT: Plain Text for WhatsApp / Copy ---
   if (format === "txt") {
-    const txt = `${title.toUpperCase()}\nFrom Knowledge Universe 🌌\n\n${stars.map((s, i) => `${i + 1}. ${s}\n   ${moons[i] || ""}`).join("\n\n")}\n\n— Share from Knowledge Universe`;
+    const txt = `${title.toUpperCase()}\nFrom Knowledge Universe\n\n${stars.map((s, i) => `${i + 1}. ${s}\n   ${moons[i] || ""}`).join("\n\n")}\n\n— Share from Knowledge Universe`;
     return { content: txt, mime: "text/plain", filename: `${slug(title)}.txt` };
   }
 
   // --- PPT: HTML Presentation (Opens in Browser, Print -> PDF -> PPT) ---
   const slides = stars.map((s, i) => `
     <section style="page-break-after:always; min-height:90vh; display:flex; flex-direction:column; justify-content:center; padding:40px; background:#080b12; color:white; font-family:sans-serif;">
-      <div style="font-size:14px; opacity:0.6;">${title} • Slide ${i + 1} / ${stars.length}</div>
+      <div style="font-size:14px; opacity:0.6;">${escapeHtml(title)} • Slide ${i + 1} / ${stars.length}</div>
       <h1 style="font-size:48px; margin:16px 0;">⭐ ${escapeHtml(s)}</h1>
       <p style="font-size:20px; line-height:1.6; opacity:0.85;">${escapeHtml(moons[i] || `What is ${s}? Why does it matter? Example from daily life in Pakistan.`)} </p>
-      <div style="margin-top:32px; font-size:14px; opacity:0.5;">🌌 Knowledge Universe • AetherPulse</div>
+      <div style="margin-top:32px; font-size:14px; opacity:0.5;">Knowledge Universe • AetherPulse</div>
     </section>
   `).join("");
 
@@ -66,6 +66,7 @@ export function buildExport(format: ExportFormat, topic: string, stars: string[]
 function slug(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "topic";
 }
+
 function escapeHtml(s: string) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }

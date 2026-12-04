@@ -15,7 +15,6 @@ import {
   Rocket,
   Check,
   ArrowRight,
-  Trash2,
 } from "lucide-react";
 
 export default function ControlPanel() {
@@ -38,7 +37,6 @@ export default function ControlPanel() {
 
   const selected = particles.find((p) => p.id === selectedId) ?? null;
 
-  // v1.8: Relevance = typed keywords vs selected galaxy keywords
   const typedKeywords = extractKeywords(title);
   const selectedGalaxy = galaxies.find((g) => g.id === selected?.galaxyId);
   const relevance = selectedGalaxy
@@ -75,7 +73,6 @@ export default function ControlPanel() {
 
         {!collapsed && (
           <div className="panel-content">
-            {/* v1.8: Privacy Indicator — replaces LIVE / PAUSED */}
             <div className="section-label">
               <span>PRIVATE WORKSPACE</span>
               <span className="live-indicator"><i />100% OFFLINE</span>
@@ -97,7 +94,6 @@ export default function ControlPanel() {
             </form>
             <p className="input-hint">Private by default. Nothing is sent to network unless you press PUBLISH or confirm AI.</p>
 
-            {/* v1.8: Relevance Score */}
             {title.trim() && (
               <div className="status-message" role="status">
                 <Sparkles size={14} />
@@ -108,7 +104,6 @@ export default function ControlPanel() {
               </div>
             )}
 
-            {/* v1.8: Action Row — replaces Pause / Reset / Clear */}
             {selected ? (
               <div className="control-row" style={{ flexWrap: "wrap", gap: 8 }}>
                 <button type="button" onClick={() => nextParticle(selected.id)} className="run-button">
@@ -135,7 +130,6 @@ export default function ControlPanel() {
               <div className="status-message" role="status"><Sparkles size={14} /><span>{lastMessage}</span></div>
             )}
 
-            {/* v1.8: Show More — replaces Guidance only */}
             <button type="button" onClick={() => setShowMore(!showMore)} className="icon-button" style={{ width: "100%", justifyContent: "center", marginTop: 8 }}>
               {showMore ? "Show Less" : "Show More"}
             </button>
@@ -166,4 +160,4 @@ export default function ControlPanel() {
       </div>
     </aside>
   );
-            }
+}

@@ -1,11 +1,11 @@
 {
-  "name": "AetherPulse - Idea Synthesis Lab",
+  "name": "AetherPulse - Knowledge Universe",
   "short_name": "AetherPulse",
-  "description": "Drag ideas together, watch new ideas evolve. A visual synthesis lab.",
+  "description": "Drag ideas together, watch new ideas evolve. Explore 120 Galaxies, Learn Anything, Shop Offers, Export & Publish.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#080b12",
+  "theme_color": "#7c3aed",
   "orientation": "any",
   "icons": [
     {

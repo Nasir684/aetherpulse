@@ -10,6 +10,10 @@ export interface GenerationConsent {
   recentNexts: string[];
 }
 
+function getText(p: Particle): string {
+  return (p as any).content || (p as any).title || (p as any).text || "";
+}
+
 function stripPrefixes(text: string): string {
   let clean = text.trim();
   let changed = true;
@@ -38,8 +42,8 @@ export function offlineNext(parentText: string, rejectedText: string): string {
 }
 
 function practicalMock(a: Particle, b: Particle): SynthesisResult {
-  const first = stripPrefixes(a.title.trim());
-  const second = stripPrefixes(b.title.trim());
+  const first = stripPrefixes(getText(a));
+  const second = stripPrefixes(getText(b));
   const title = `${first.slice(0, 27)} + ${second.slice(0, 27)}`;
   const content = `Practical experiment: apply ${second} to a small, specific challenge related to ${first}. Start with one low-cost 30-minute test: define the problem and a measurable outcome, make a simple prototype using what you already have, then ask one person affected by the problem to try it. Keep what works, note what fails, and decide the next step from that feedback.`;
   const titleDiff = first.toLowerCase() === second.toLowerCase() ? 0 : 0.18;
@@ -60,10 +64,15 @@ export async function synthesizeIdea(
     return practicalMock(a, b);
   }
 
-  // 2. Parents must match consent
-  if (consent.parents && !(consent.parents.includes(a.id) && consent.parents.includes(b.id))) {
-    console.warn("Consent parents mismatch. Using offline fallback.");
-    return practicalMock(a, b);
+  // 2. Parents must match consent — accept id OR text, because callers pass both forms.
+  // FIX: Old code only checked ids. If caller stored titles in consent.parents, it always failed and fell back to offline even after user consented.
+  if (consent.parents && consent.parents.length === 2) {
+    const allowed = new Set(consent.parents);
+    const matches = (p: Particle) => allowed.has(p.id) || allowed.has(getText(p));
+    if (!(matches(a) && matches(b))) {
+      console.warn("Consent parents mismatch. Using offline fallback.");
+      return practicalMock(a, b);
+    }
   }
 
   // 3. CALL SAFE API - matches new /api/synthesize format
@@ -72,11 +81,11 @@ export async function synthesizeIdea(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ideaA: stripPrefixes(a.content || a.title),
-        ideaB: stripPrefixes(b.content || b.title),
+        ideaA: stripPrefixes(getText(a)),
+        ideaB: stripPrefixes(getText(b)),
       }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!data.title || data.error) return practicalMock(a, b);
     return {
       title: data.title,
@@ -85,10 +94,9 @@ export async function synthesizeIdea(
     };
   } catch (err) {
     console.warn("AI failed, using local fallback:", err);
-    // Use new localFallback - $0 cost, same ideas = same result
     const local = localFallback(
-      stripPrefixes(a.content || a.title),
-      stripPrefixes(b.content || b.title)
+      stripPrefixes(getText(a)),
+      stripPrefixes(getText(b))
     );
     return {
       title: local.title,

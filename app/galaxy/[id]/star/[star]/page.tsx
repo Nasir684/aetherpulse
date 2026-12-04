@@ -3,12 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGalaxies } from "@/lib/redis";
 
-export default async function StarPage({ params }: { params: { id: string; star: string } }) {
+export default async function StarPage({ params }: { params: Promise<{ id: string; star: string }> | { id: string; star: string } }) {
+  const resolvedParams = await params;
   const galaxies = await getGalaxies();
-  const galaxy = galaxies.find((g: any) => g.id === params.id);
+  const galaxy = galaxies.find((g: any) => g.id === resolvedParams.id);
   if (!galaxy) return notFound();
 
-  const starName = decodeURIComponent(params.star);
+  const starName = decodeURIComponent(resolvedParams.star);
+
+  // Agar star is galaxy me hai hi nahi to 404
+  if (!galaxy.stars?.includes(starName)) return notFound();
 
   // 30 Moons generate karo — 10 Facts + 10 Ideas + 10 Actions
   const moons = [

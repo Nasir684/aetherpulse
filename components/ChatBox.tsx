@@ -6,7 +6,7 @@ type Msg = { role: "user" | "ai"; text: string };
 
 export default function ChatBox() {
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "ai", text: "Salam! 👋 Main Aether hoon. Kisi bhi topic par poochho — main Galaxy, Stars aur Moons bana dunga. Try: 'Photosynthesis' ya 'Business in DI Khan'" },
+    { role: "ai", text: "Hello! I am Aether. Ask me about any topic and I will create Galaxies, Stars and Moons for you. Try: 'Photosynthesis' or 'Business in DI Khan'" },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,7 +38,7 @@ export default function ChatBox() {
             {m.text}
           </div>
         ))}
-        {loading && <div className="bg-white/10 p-3 rounded-2xl text-sm w-fit animate-pulse">Aether soch raha hai... ✨</div>}
+        {loading && <div className="bg-white/10 p-3 rounded-2xl text-sm w-fit animate-pulse">Aether is thinking...</div>}
         <div ref={bottomRef} />
       </div>
       <div className="flex gap-2 overflow-x-auto px-4 pb-2">
@@ -47,8 +47,8 @@ export default function ChatBox() {
         ))}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2 p-3 border-t border-white/10">
-        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Kuch bhi poochho..." className="flex-1 p-3 rounded-xl bg-white/10 border border-white/10 outline-none text-sm" />
-        <button className="bg-purple-600 px-5 rounded-xl font-bold text-sm">Send ➤</button>
+        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask anything..." className="flex-1 p-3 rounded-xl bg-white/10 border border-white/10 outline-none text-sm" />
+        <button className="bg-purple-600 px-5 rounded-xl font-bold text-sm">Send</button>
       </form>
     </div>
   );

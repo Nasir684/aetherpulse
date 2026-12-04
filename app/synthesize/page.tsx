@@ -12,8 +12,14 @@ function SynthesizeInner() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setA(params.get("parentA") || "");
-    setB(params.get("parentB") || "");
+    const urlA = params.get("parentA") || "";
+    const urlB = params.get("parentB") || "";
+    // Pehle URL ko priority do, agar URL khaali hai tabhi localStorage se lo
+    if (urlA || urlB) {
+      setA(urlA);
+      setB(urlB);
+      return;
+    }
     try {
       const saved = JSON.parse(localStorage.getItem("blackhole_parents") || "[]");
       if (saved[0]) setA(saved[0]);
@@ -80,4 +86,4 @@ function SynthesizeInner() {
 
 export default function SynthesizePage() {
   return <Suspense fallback={<div className="min-h-screen bg-[#080b12] text-white p-10 text-center">Loading...</div>}><SynthesizeInner /></Suspense>;
-          }
+}

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   description:
     "Private by default. Your ideas stay offline. KEEP, NEXT, DO IT, PUBLISH only when you choose. AetherPulse by WanaLab – 100% offline, private by default.",
   keywords: ["AetherPulse", "WanaLab", "private idea workspace", "offline ideas", "idea synthesizer", "private by default"],
-  authors: [{ name: "WanaLab", url: "https://aetherpulse.wanalab.org" }],
-  creator: "WanaLab",
+  authors: [{ name: "Nasir Khan", url: "https://aetherpulse.wanalab.org" }],
+  creator: "Nasir Khan",
   publisher: "WanaLab",
   robots: {
     index: true,
@@ -52,11 +52,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#080b12",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // FIX: Old code had maximumScale: 1 + userScalable: false.
+  // That blocks pinch-zoom, fails accessibility checks, and Google flags it.
+  // Now zoom is allowed.
+  maximumScale: 5,
+  userScalable: true,
 };
 
 export default function RootLayout({
@@ -64,9 +67,41 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "AetherPulse",
+    url: "https://aetherpulse.wanalab.org",
+    applicationCategory: "ProductivityApplication",
+    operatingSystem: "Web",
+    author: {
+      "@type": "Person",
+      name: "Nasir Khan",
+      email: "Nasir@wanalab.org",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "WanaLab",
+      url: "https://aetherpulse.wanalab.org",
+    },
+    description:
+      "Private by default. Your ideas stay offline. KEEP, NEXT, DO IT, PUBLISH only when you choose.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+  };
+
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

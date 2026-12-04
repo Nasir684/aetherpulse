@@ -42,9 +42,12 @@ export default function Contact() {
             onSubmit={(e) => {
               e.preventDefault();
               const data = new FormData(e.currentTarget);
-              const name = data.get("name");
-              const message = data.get("message");
-              window.location.href = `mailto:Nasir@wanalab.org?subject=Contact from ${name}&body=${encodeURIComponent(String(message))}`;
+              const name = String(data.get("name") || "").trim();
+              const email = String(data.get("email") || "").trim();
+              const message = String(data.get("message") || "").trim();
+              const subject = encodeURIComponent(`Contact from ${name} - AetherPulse`);
+              const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`);
+              window.location.href = `mailto:Nasir@wanalab.org?subject=${subject}&body=${body}`;
               setSent(true);
             }}
           >

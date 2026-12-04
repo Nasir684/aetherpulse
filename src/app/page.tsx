@@ -1,7 +1,6 @@
-// app/page.tsx — MERGED: AetherPulse + Knowledge Universe
+// app/page.tsx — FINAL: AetherPulse + Knowledge Universe
 // Keeps: ParticleCanvas, ControlPanel, IdeaCard, BlackHole, Synthesize
 // Adds: 120 Galaxies, Search Algorithm, Homescreen, Offers, Category Filter
-
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -10,7 +9,7 @@ import ControlPanel from "@/components/ControlPanel";
 import IdeaCard from "@/components/IdeaCard";
 import BlackHole from "@/components/BlackHole";
 import { useSimulation } from "@/store/useSimulation";
-import { InstallButton } from "@/components/InstallButton";
+import InstallButton from "@/components/InstallButton";
 import { suggestForGenericQuestion } from "@/lib/intent-algorithm";
 
 type Galaxy = {
@@ -32,13 +31,13 @@ export default function Home() {
   const [showBlackHole, setShowBlackHole] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  // --- NEW: Knowledge Universe State ---
+  // --- Knowledge Universe State ---
   const [galaxies, setGalaxies] = useState<Galaxy[]>([]);
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedGalaxy, setSelectedGalaxy] = useState<Galaxy | null>(null);
   const [suggestion, setSuggestion] = useState<any>(null);
-  const [showGalaxies, setShowGalaxies] = useState(false); // Toggle: Particles vs Galaxies
+  const [showGalaxies, setShowGalaxies] = useState(false);
 
   useEffect(() => {
     loadFromStorage();
@@ -139,7 +138,7 @@ export default function Home() {
         </button>
       </div>
 
-      {/* BLACK HOLE OVERLAY - Center of Universe */}
+      {/* BLACK HOLE OVERLAY */}
       {showBlackHole && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="w-full max-w-[520px]">
@@ -151,7 +150,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* === NEW: KNOWLEDGE UNIVERSE PANEL — Slides over ParticleCanvas === */}
+      {/* KNOWLEDGE UNIVERSE PANEL */}
       {showGalaxies && (
         <div className="absolute inset-0 z-20 overflow-y-auto bg-black/85 backdrop-blur-md">
           <div className="max-w-6xl mx-auto p-4 pt-16 pb-24">
@@ -230,10 +229,10 @@ export default function Home() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
                   {selectedGalaxy.stars.map((star) => (
-                    <button key={star} className="text-left bg-white/10 hover:bg-white/20 rounded-xl p-3">
+                    <Link key={star} href={`/galaxy/${selectedGalaxy.id}/star/${encodeURIComponent(star)}`} className="text-left bg-white/10 hover:bg-white/20 rounded-xl p-3 block">
                       <div className="font-bold text-sm">⭐ {star}</div>
                       <div className="text-xs text-gray-400">Explore → 30 Moons</div>
-                    </button>
+                    </Link>
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4">
@@ -249,23 +248,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* BOTTOM BAR — Your Original */}
+      {/* BOTTOM BAR */}
       <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5 pointer-events-none">
         <div className="whitespace-nowrap rounded-full border border-white/[.07] bg-[#090d14]/60 px-3 py-1.5 text-[9px] tracking-[.16em] text-slate-500 backdrop-blur-md">
-          AETHERPULSE <span className="mx-1.5 text-slate-700">/</span> PRIVATE BY DEFAULT • 100% OFFLINE
-        </div>
-        <nav className="flex gap-3 rounded-full border border-white/[.07] bg-[#090d14]/60 px-4 py-1.5 text-[11px] text-slate-400 backdrop-blur-md pointer-events-auto">
-          <Link href="/about" className="hover:text-white">About</Link>
-          <span className="text-slate-700">•</span>
-          <Link href="/privacy" className="hover:text-white">Privacy</Link>
-          <span className="text-slate-700">•</span>
-          <Link href="/terms" className="hover:text-white">Terms</Link>
-          <span className="text-slate-700">•</span>
-          <Link href="/contact" className="hover:text-white">Contact</Link>
-        </nav>
-      </div>
-
-      <InstallButton />
-    </main>
-  );
-                 }
+          AETHERPULSE 

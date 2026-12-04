@@ -33,13 +33,14 @@ export default function IdeaCard() {
 
   const galaxy = galaxies.find((g) => g.id === particle.galaxyId);
 
-  // v1.8: Relevance = particle keywords vs galaxy keywords
   const relevance = galaxy
     ? relevanceScore(particle.keywords, galaxy.topKeywords)
     : { score: 0, matches: 0 };
 
-  const parentA = parents[0]?.title ?? "Original";
-  const parentB = parents[1]?.title ?? null;
+  // FIX: particles store text in `content`, not `title`. Old code showed blank / "Original" everywhere.
+  const getText = (p: any) => p.content || p.title || p.text || "Untitled idea";
+  const parentA = parents[0] ? getText(parents[0]) : "Original";
+  const parentB = parents[1] ? getText(parents[1]) : null;
 
   return (
     <div className="absolute bottom-4 right-4 z-20 w-96 max-w-[calc(100vw-2rem)]">
@@ -51,18 +52,18 @@ export default function IdeaCard() {
               style={{ backgroundColor: particle.color }}
             />
             <h2 className="text-base font-semibold text-white leading-tight">
-              {particle.title}
+              {getText(particle)}
             </h2>
           </div>
           <button
             onClick={() => selectParticle(null)}
             className="text-white/40 hover:text-white transition-colors"
+            aria-label="Close idea card"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* v1.8: Visibility + Galaxy + Creator */}
         <div className="flex flex-wrap gap-1.5 text-[11px] mb-3">
           <span className="bg-white/10 rounded-full px-2 py-0.5 text-white/80 flex items-center gap-1">
             <Eye className="w-3 h-3" /> {particle.visibility}
@@ -79,10 +80,9 @@ export default function IdeaCard() {
         </div>
 
         <p className="text-sm text-white/70 leading-relaxed mb-4">
-          {particle.text || particle.content}
+          {getText(particle)}
         </p>
 
-        {/* v1.8: Keywords */}
         {particle.keywords?.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-4">
             {particle.keywords.map((k) => (
@@ -121,7 +121,6 @@ export default function IdeaCard() {
           </div>
         </div>
 
-        {/* v1.8: Lineage — Parent A × Parent B, NOT collision */}
         {parents.length > 0 && (
           <div className="border-t border-white/10 pt-3 mb-3">
             <div className="flex items-center gap-1.5 text-xs text-white/40 mb-2">
@@ -135,7 +134,7 @@ export default function IdeaCard() {
                   onClick={() => selectParticle(p.id)}
                   className="block text-xs text-sky-300/80 truncate hover:text-sky-200 text-left"
                 >
-                  • {p.title} — by {p.authorId}
+                  • {getText(p)} — by {p.authorId}
                 </button>
               ))}
             </div>
@@ -145,7 +144,6 @@ export default function IdeaCard() {
           </div>
         )}
 
-        {/* v1.8: Improvement History */}
         {particle.history?.length > 0 && (
           <div className="border-t border-white/10 pt-3 mb-3">
             <div className="text-xs text-white/40 mb-2">Improvement history ({particle.history.length})</div>
@@ -157,7 +155,6 @@ export default function IdeaCard() {
           </div>
         )}
 
-        {/* v1.8: Actions — replaces no actions */}
         <div className="flex flex-wrap gap-2 border-t border-white/10 pt-3">
           <button onClick={() => nextParticle(particle.id)} className="flex items-center gap-1 text-xs bg-sky-500 hover:bg-sky-400 text-white rounded-lg px-3 py-1.5">
             <ArrowRight className="w-3 h-3" /> NEXT
@@ -174,7 +171,7 @@ export default function IdeaCard() {
           <button onClick={() => hideParticle(particle.id)} className="flex items-center gap-1 text-xs bg-red-500/20 hover:bg-red-500/30 text-red-200 rounded-lg px-3 py-1.5">
             <EyeOff className="w-3 h-3" /> HIDE
           </button>
-          <button onClick={() => { setShowImprove(!showImprove); setImproveText(particle.text); }} className="flex items-center gap-1 text-xs bg-white/10 hover:bg-white/20 text-white rounded-lg px-3 py-1.5">
+          <button onClick={() => { setShowImprove(!showImprove); setImproveText(getText(particle)); }} className="flex items-center gap-1 text-xs bg-white/10 hover:bg-white/20 text-white rounded-lg px-3 py-1.5">
             <Hammer className="w-3 h-3" /> IMPROVE
           </button>
         </div>
@@ -203,4 +200,4 @@ export default function IdeaCard() {
       </div>
     </div>
   );
-    }
+              }

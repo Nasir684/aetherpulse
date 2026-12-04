@@ -34,15 +34,14 @@ export default function StarView({ star, galaxy, moons, offers }: { star: string
       {/* Offers Strip */}
       {offers.length > 0 && (
         <div className="bg-gradient-to-r from-orange-500/20 to-pink-500/20 border border-orange-500/30 rounded-2xl p-4 mb-4">
-          <div className="font-bold mb-2">🔥 Related Offers in DI Khan</div>
+          <div className="font-bold mb-2">🔥 Related Offers</div>
           <div className="flex gap-3 overflow-x-auto">
             {offers.map((o: any) => (
-              <a key={o.id} href={`https://wa.me/${o.whatsapp}?text=${encodeURIComponent(`Hi! I want: ${o.title} - Rs ${o.price}`)}`} target="_blank" className="min-w-[220px] bg-black/40 rounded-xl p-3 block">
-                <div className="text-2xl">{o.image}</div>
+              <a key={o.id} href={o.url} target="_blank" className="min-w-[220px] bg-black/40 rounded-xl p-3 block">
                 <div className="font-bold text-sm mt-1">{o.title}</div>
-                <div className="text-xs text-white/60">{o.shop}</div>
-                <div className="mt-2"><span className="font-bold text-green-400">Rs {o.price}</span> <s className="text-white/40 text-xs">Rs {o.oldPrice}</s> <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full ml-1">{o.discount}</span></div>
-                <div className="mt-2 text-xs bg-green-500 text-white text-center py-1.5 rounded-lg font-bold">💬 Order on WhatsApp</div>
+                <div className="text-xs text-white/60">{o.store}</div>
+                <div className="mt-2"><span className="font-bold text-green-400">Rs {o.price}</span> {o.oldPrice && <s className="text-white/40 text-xs">Rs {o.oldPrice}</s>}</div>
+                <div className="mt-2 text-xs bg-orange-500 text-white text-center py-1.5 rounded-lg font-bold">View Deal</div>
               </a>
             ))}
           </div>
@@ -73,7 +72,7 @@ export default function StarView({ star, galaxy, moons, offers }: { star: string
         <form action="/api/publish" method="POST" className="mt-4 flex gap-2">
           <input type="hidden" name="star" value={star} />
           <input type="hidden" name="galaxy" value={galaxy} />
-          <input name="idea" required placeholder="💡 Your idea about this star? Publish as Moon #31..." className="flex-1 p-3 rounded-xl bg-white/10 border border-white/10 outline-none text-sm" />
+          <input name="idea" required placeholder="Your idea about this star? Publish as Moon #31..." className="flex-1 p-3 rounded-xl bg-white/10 border border-white/10 outline-none text-sm" />
           <button className="bg-purple-600 px-4 py-2 rounded-xl text-sm font-bold">Publish</button>
         </form>
       </div>

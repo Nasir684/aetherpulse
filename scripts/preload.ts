@@ -1,8 +1,10 @@
-// scripts/preload.ts
+// scripts/preload.ts — FINAL
 // Run: npx tsx scripts/preload.ts
 // Creates 120 Galaxies x 10 Stars = 1200 Stars in Redis
 
 import { Redis } from "@upstash/redis";
+import * as dotenv from "dotenv";
+dotenv.config({ path: ".env.local" });
 
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL!,
@@ -23,7 +25,6 @@ const GALAXIES: G[] = [
   { name: "Earth", category: "Science", emoji: "🌍", desc: "Our planet", stars: ["Earth Layers", "Earthquake", "Volcano", "Mountains", "Oceans", "Climate", "Pollution", "Save Earth", "Earth Quiz", "Pakistan Geography"] },
   { name: "Chemistry", category: "Science", emoji: "🧪", desc: "Elements and reactions", stars: ["Atoms", "Elements", "Acid Base", "Salt", "Water Chemistry", "Chemical Reactions", "Chemistry in Kitchen", "Chemistry Experiment", "Chemistry in Daily Life", "Chemistry Quiz"] },
   { name: "Math Magic", category: "Science", emoji: "🔢", desc: "Math made easy", stars: ["Addition Tricks", "Multiplication Tricks", "Fractions", "Geometry", "Percentages", "Math in Bazaar", "Math Puzzles", "Math in Islam", "Mental Math", "Math Quiz"] },
-
   // ISLAM (10)
   { name: "Quran", category: "Islam", emoji: "📖", desc: "Quran learning", stars: ["What is Quran?", "Surah Fatiha", "Surah Yasin", "Memorize Quran", "Tajweed", "Quran in Daily Life", "Quran Stories", "Quran for Kids", "Quran Tafseer", "Quran Quiz"] },
   { name: "Seerah", category: "Islam", emoji: "🕌", desc: "Life of Prophet Muhammad ﷺ", stars: ["Birth", "Childhood", "First Revelation", "Hijrah", "Badr", "Character", "Kindness", "Seerah for Kids", "Last Sermon", "Seerah Quiz"] },
@@ -35,7 +36,6 @@ const GALAXIES: G[] = [
   { name: "Dua", category: "Islam", emoji: "🤲", desc: "Daily duas", stars: ["Morning Dua", "Evening Dua", "Before Eating", "Before Sleeping", "For Parents", "For Exams", "For Travel", "For Rain", "Dua for Kids", "Dua Quiz"] },
   { name: "Islamic Finance", category: "Islam", emoji: "💰", desc: "Halal money", stars: ["What is Riba?", "Halal Earning", "Zakat Calculation", "Sadqah", "Islamic Banking", "Halal Business", "Save Money", "Budget in Islam", "Halal Investment", "Finance Quiz"] },
   { name: "Prophets", category: "Islam", emoji: "✨", desc: "Stories of Prophets", stars: ["Adam AS", "Nuh AS", "Ibrahim AS", "Musa AS", "Isa AS", "Yusuf AS", "Yunus AS", "Dawud AS", "Sulaiman AS", "Prophets Quiz"] },
-
   // PAKISTAN (10)
   { name: "Pakistan History", category: "Pakistan", emoji: "🇵🇰", desc: "History of Pakistan", stars: ["1947 Partition", "Jinnah", "Iqbal", "Lahore Resolution", "Pakistan Movement", "1965 War", "1971", "Pakistan Today", "National Heroes", "History Quiz"] },
   { name: "Dera Ismail Khan", category: "Pakistan", emoji: "🏙️", desc: "Our city DI Khan", stars: ["History of DI Khan", "Famous Places", "Food of DI Khan", "Sohan Halwa", "Schools in DI Khan", "Business in DI Khan", "Weather", "People", "Visit DI Khan", "DI Khan Quiz"] },
@@ -47,7 +47,6 @@ const GALAXIES: G[] = [
   { name: "Pakistani Business", category: "Pakistan", emoji: "🏪", desc: "Business in Pakistan", stars: ["Start Small Business", "Shop in Bazaar", "Online Business", "Farming Business", "Food Business", "Earn from Home", "Business Ideas", "Business in DI Khan", "Daraz", "Business Quiz"] },
   { name: "Pakistani Art", category: "Pakistan", emoji: "🎨", desc: "Art and crafts", stars: ["Truck Art", "Calligraphy", "Pottery", "Embroidery", "Pakistani Music", "Qawwali", "Folk Songs", "Art for Kids", "Art Business", "Art Quiz"] },
   { name: "Pakistan Tourism", category: "Pakistan", emoji: "🏔️", desc: "Beautiful Pakistan", stars: ["Hunza", "Swat", "Murree", "Naran", "Skardu", "Lahore", "Karachi", "Islamabad", "Travel Tips", "Tourism Quiz"] },
-
   // FASHION (10)
   { name: "Shoes", category: "Fashion", emoji: "👟", desc: "Shoes guide + offers", stars: ["Types of Shoes", "How to Choose Shoes", "Sneakers", "Peshawari Chappal", "Sports Shoes", "Shoes for Kids", "Shoe Care", "Shoe Business", "Best Shoes in DI Khan", "Shoes Quiz"] },
   { name: "Kurti & Dress", category: "Fashion", emoji: "👗", desc: "Dress guide + offers", stars: ["Types of Kurti", "Winter Kurti", "Lawn Suit", "Bridal Dress", "Dress for Eid", "Dress Colors", "Dress Fabric", "Stitching", "Dress Business", "Dress Quiz"] },
@@ -59,7 +58,6 @@ const GALAXIES: G[] = [
   { name: "Makeup & Beauty", category: "Fashion", emoji: "💄", desc: "Beauty guide", stars: ["Skin Care", "Mehndi Design", "Bridal Makeup", "Natural Beauty", "Hair Care", "Beauty Tips", "Beauty Products", "Beauty Business", "Beauty in DI Khan", "Beauty Quiz"] },
   { name: "Jewellery", category: "Fashion", emoji: "💎", desc: "Jewellery guide", stars: ["Gold Jewellery", "Artificial Jewellery", "Bridal Jewellery", "Earrings", "Necklace", "Jewellery Care", "Jewellery Shopping", "Jewellery Business", "Jewellery Quiz", "Jewellery Offers"] },
   { name: "Kids Fashion", category: "Fashion", emoji: "👶", desc: "Kids dress", stars: ["Kids Eid Dress", "Kids School Dress", "Kids Shoes", "Kids Winter Dress", "Kids Colors", "Kids Shopping", "Kids Fashion Tips", "Kids Dress Business", "Kids Quiz", "Kids Offers"] },
-
   // BUSINESS (10)
   { name: "Start Business", category: "Business", emoji: "🚀", desc: "Start from zero", stars: ["Business Idea", "Business Plan", "Rs 5000 Business", "Home Business", "Shop Business", "Online Business", "Business Name", "Business Registration", "Business Mistakes", "Business Quiz"] },
   { name: "Shop Business", category: "Business", emoji: "🏪", desc: "Run a shop", stars: ["Choose Shop Location", "Shop Decoration", "Buy Stock", "Pricing", "Customers", "Daily Accounts", "Shop Offers", "Shop Marketing", "Shop in DI Khan", "Shop Quiz"] },
@@ -71,7 +69,6 @@ const GALAXIES: G[] = [
   { name: "Freelancing", category: "Business", emoji: "💻", desc: "Earn online", stars: ["What is Freelancing?", "Fiverr", "Upwork", "Learn Skill", "Make Portfolio", "First Client", "Freelancing in Pakistan", "Freelancing Mistakes", "Earn $100", "Freelancing Quiz"] },
   { name: "Shop Offers", category: "Business", emoji: "🔥", desc: "Offers that sell", stars: ["Buy 1 Get 1", "Discount", "Eid Offers", "Winter Offers", "Offer Poster", "Offer for WhatsApp", "Offer Mistakes", "Offer Examples", "Offer in DI Khan", "Offers Quiz"] },
   { name: "Customer Service", category: "Business", emoji: "🤝", desc: "Keep customers happy", stars: ["Greet Customer", "Listen", "Solve Problem", "Return Policy", "Thank Customer", "Customer Feedback", "Repeat Customer", "Customer in DI Khan", "Service Mistakes", "Service Quiz"] },
-
   // HEALTH (10)
   { name: "Healthy Food", category: "Health", emoji: "🥗", desc: "Eat healthy", stars: ["Balanced Diet", "Fruits", "Vegetables", "Water", "Avoid Junk Food", "Healthy for Kids", "Healthy in Pakistan", "Healthy Recipes", "Healthy Budget", "Health Quiz"] },
   { name: "Exercise", category: "Health", emoji: "🏃", desc: "Move daily", stars: ["Walking", "Running", "Pushups", "Yoga", "Exercise at Home", "Exercise for Kids", "Exercise for Women", "Exercise Mistakes", "Daily Routine", "Exercise Quiz"] },
@@ -83,7 +80,6 @@ const GALAXIES: G[] = [
   { name: "Sleep", category: "Health", emoji: "😴", desc: "Good sleep", stars: ["Why Sleep Matters", "How Much Sleep?", "Sleep Routine", "Sleep for Students", "Sleep for Kids", "No Mobile at Night", "Sleep Problems", "Sleep in Islam", "Sleep Tips", "Sleep Quiz"] },
   { name: "Diseases", category: "Health", emoji: "🦠", desc: "Common diseases", stars: ["Fever", "Cold", "Diabetes", "Blood Pressure", "Dengue", "Malaria", "Prevention", "When to See Doctor", "Diseases in Pakistan", "Diseases Quiz"] },
   { name: "Home Remedies", category: "Health", emoji: "🍯", desc: "Desi totkay", stars: ["Honey", "Haldi", "Adrak", "Kehwa", "Home Remedies for Cold", "Home Remedies for Stomach", "Safe Remedies", "Remedies Mistakes", "Remedies in Pakistan", "Remedies Quiz"] },
-
   // TECH (10)
   { name: "Mobile", category: "Tech", emoji: "📱", desc: "Mobile mastery", stars: ["Mobile Basics", "Mobile Settings", "Save Battery", "Mobile Safety", "Mobile for Kids", "Mobile for Business", "Mobile Apps", "Mobile Storage", "Mobile Mistakes", "Mobile Quiz"] },
   { name: "Internet", category: "Tech", emoji: "🌐", desc: "Internet safety", stars: ["What is Internet?", "Internet Safety", "Passwords", "Scams", "WhatsApp Safety", "Facebook Safety", "Internet for Kids", "Internet in Pakistan", "Internet Mistakes", "Internet Quiz"] },
@@ -95,7 +91,6 @@ const GALAXIES: G[] = [
   { name: "Photography", category: "Tech", emoji: "📸", desc: "Mobile photography", stars: ["Mobile Photo Basics", "Light", "Angles", "Portrait", "Food Photo", "Product Photo", "Edit Photo", "Photo for Shop", "Photo Mistakes", "Photo Quiz"] },
   { name: "Canva Design", category: "Tech", emoji: "🎨", desc: "Design posters", stars: ["What is Canva?", "Poster Design", "Offer Poster", "Business Card", "Logo", "Design for Shop", "Design Colors", "Design Mistakes", "Design in Pakistan", "Design Quiz"] },
   { name: "Computer", category: "Tech", emoji: "🖥️", desc: "Computer basics", stars: ["Computer Parts", "Windows", "MS Word", "Excel", "PowerPoint", "Typing", "Computer for Kids", "Computer in Pakistan", "Computer Mistakes", "Computer Quiz"] },
-
   // EDUCATION (10)
   { name: "Study Tips", category: "Education", emoji: "📚", desc: "Study smart", stars: ["Study Routine", "Memorize Fast", "Notes", "Exam Tips", "Time Table", "Study for Matric", "Study for FSc", "Study Mistakes", "Study in Pakistan", "Study Quiz"] },
   { name: "English", category: "Education", emoji: "🔤", desc: "Learn English", stars: ["English Alphabets", "English Words", "English Sentences", "Speak English", "English Grammar", "English for Kids", "English in Pakistan", "English Mistakes", "English Practice", "English Quiz"] },
@@ -107,7 +102,6 @@ const GALAXIES: G[] = [
   { name: "Teaching", category: "Education", emoji: "👩‍🏫", desc: "Teach better", stars: ["Teach Kids", "Teach Online", "Make Lesson Plan", "Teach with Stories", "Teach with Games", "Teach in Pakistan", "Teaching Mistakes", "Teaching Tools", "Teaching Quiz", "Teaching Business"] },
   { name: "Reading", category: "Education", emoji: "📖", desc: "Love reading", stars: ["Why Read?", "Read Daily", "Choose Book", "Read Fast", "Read for Kids", "Books in Pakistan", "Library", "Reading Mistakes", "Reading Habit", "Reading Quiz"] },
   { name: "Homework", category: "Education", emoji: "📒", desc: "Homework help", stars: ["Homework Routine", "Math Homework", "English Homework", "Urdu Homework", "Science Homework", "Homework for Kids", "Homework Mistakes", "Homework Tips", "Homework in Pakistan", "Homework Quiz"] },
-
   // HOME (10)
   { name: "Cooking", category: "Home", emoji: "🍳", desc: "Cook at home", stars: ["Cook Rice", "Cook Daal", "Cook Chicken", "Cook Roti", "Cooking for Beginners", "Cooking Tips", "Cooking in Pakistan", "Cooking Mistakes", "Cooking Recipes", "Cooking Quiz"] },
   { name: "Home Cleaning", category: "Home", emoji: "🧹", desc: "Clean home", stars: ["Daily Cleaning", "Kitchen Cleaning", "Bathroom Cleaning", "Cleaning Tips", "Cleaning Products", "Clean Home on Budget", "Cleaning for Kids", "Cleaning Mistakes", "Clean Home in Pakistan", "Cleaning Quiz"] },
@@ -119,7 +113,6 @@ const GALAXIES: G[] = [
   { name: "Family", category: "Home", emoji: "👨‍👩‍👧", desc: "Happy family", stars: ["Respect Parents", "Help at Home", "Family Time", "Family Meals", "Family in Islam", "Family Problems", "Family in Pakistan", "Family Love", "Family Mistakes", "Family Quiz"] },
   { name: "Guests", category: "Home", emoji: "🫖", desc: "Mehman Nawazi", stars: ["Welcome Guest", "Chai for Guest", "Food for Guest", "Guest Room", "Mehman Nawazi in Islam", "Mehman Nawazi in Pakistan", "Guest Mistakes", "Guest Tips", "Guest in DI Khan", "Guest Quiz"] },
   { name: "Home Safety", category: "Home", emoji: "🔒", desc: "Safe home", stars: ["Fire Safety", "Electric Safety", "Gas Safety", "Kids Safety", "Home Lock", "Emergency Numbers", "Safety in Pakistan", "Safety Mistakes", "Safety Tips", "Safety Quiz"] },
-
   // SPORTS (10)
   { name: "Cricket", category: "Sports", emoji: "🏏", desc: "Cricket guide", stars: ["Cricket Rules", "Batting", "Bowling", "Fielding", "Cricket in Pakistan", "PSL", "Babar Azam", "Play Cricket", "Cricket Mistakes", "Cricket Quiz"] },
   { name: "Football", category: "Sports", emoji: "⚽", desc: "Football guide", stars: ["Football Rules", "Dribbling", "Passing", "Goal", "Football in Pakistan", "World Cup", "Messi", "Ronaldo", "Play Football", "Football Quiz"] },
@@ -131,7 +124,6 @@ const GALAXIES: G[] = [
   { name: "Gym", category: "Sports", emoji: "💪", desc: "Gym guide", stars: ["Gym Basics", "Gym for Beginners", "Gym Diet", "Gym Mistakes", "Gym in Pakistan", "Gym at Home", "Gym for Women", "Gym for Kids", "Gym Tips", "Gym Quiz"] },
   { name: "Chess", category: "Sports", emoji: "♟️", desc: "Chess guide", stars: ["Chess Rules", "Chess Pieces", "Chess Moves", "Chess for Kids", "Chess in Pakistan", "Chess Mistakes", "Chess Quiz", "Chess Tips", "Chess Champions", "Chess Business"] },
   { name: "Sports Business", category: "Sports", emoji: "🏟️", desc: "Sports shop", stars: ["Sports Shop", "Cricket Kit", "Football Kit", "Sports in DI Khan", "Sports Pricing", "Sports Customers", "Sports Marketing", "Sports Mistakes", "Sports Quiz", "Sports Offers"] },
-
   // WORLD (10)
   { name: "World Countries", category: "World", emoji: "🌍", desc: "Countries", stars: ["Saudi Arabia", "UAE", "Turkey", "China", "USA", "UK", "Malaysia", "Iran", "Afghanistan", "World Quiz"] },
   { name: "World Food", category: "World", emoji: "🍕", desc: "World food", stars: ["Pizza", "Biryani", "Pasta", "Burger", "Sushi", "Shawarma", "World Sweets", "World Food Business", "World Food Quiz", "Cook World Food"] },
@@ -143,7 +135,6 @@ const GALAXIES: G[] = [
   { name: "Climate", category: "World", emoji: "🌦️", desc: "Weather", stars: ["Weather in DI Khan", "Rain", "Heat", "Cold", "Climate Change", "Save Climate", "Weather Quiz", "Weather Tips", "Weather in Pakistan", "Weather Mistakes"] },
   { name: "Space World", category: "World", emoji: "🛰️", desc: "Space world", stars: ["NASA", "SpaceX", "Moon Mission", "Mars Mission", "Satellites", "Space in Pakistan", "Space Quiz", "Space Tips", "Space Future", "Space Mistakes"] },
   { name: "Famous People", category: "World", emoji: "⭐", desc: "Inspiration", stars: ["Jinnah", "Iqbal", "Edhi", "Malala", "Imran Khan", "Prophet Muhammad ﷺ", "World Leaders", "Inspiration Quiz", "Success Stories", "Famous Mistakes"] },
-
   // GROWTH (10)
   { name: "Confidence", category: "Growth", emoji: "💪", desc: "Believe in yourself", stars: ["What is Confidence?", "Speak Confidently", "Confidence for Students", "Confidence for Girls", "Confidence Mistakes", "Confidence Tips", "Confidence in Islam", "Confidence Quiz", "Confidence Stories", "Confidence Actions"] },
   { name: "Time Management", category: "Growth", emoji: "⏰", desc: "Use time well", stars: ["Daily Routine", "Time Table", "Avoid Mobile Waste", "Study Time", "Work Time", "Time for Family", "Time Mistakes", "Time Tips", "Time in Islam", "Time Quiz"] },

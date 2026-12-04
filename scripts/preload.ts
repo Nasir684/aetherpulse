@@ -6,10 +6,15 @@ import { Redis } from "@upstash/redis";
 import * as dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+const url = process.env.UPSTASH_REDIS_REST_URL;
+const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+if (!url || !token) {
+  console.error("Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN in .env.local");
+  process.exit(1);
+}
+
+const redis = new Redis({ url, token });
 
 type G = { name: string; category: string; emoji: string; desc: string; stars: string[] };
 
@@ -148,16 +153,46 @@ const GALAXIES: G[] = [
   { name: "Gratitude", category: "Growth", emoji: "🙏", desc: "Shukr", stars: ["What is Shukr?", "Shukr in Islam", "Shukr Daily", "Shukr for Family", "Shukr for Food", "Shukr Stories", "Shukr Mistakes", "Shukr Tips", "Shukr Quiz", "Shukr Actions"] },
 ];
 
+function slugify(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "star";
+}
+
 async function main() {
-  console.log(`🌌 Loading ${GALAXIES.length} galaxies...`);
+  console.log(`Loading ${GALAXIES.length} galaxies...`);
   await redis.del("galaxies:all");
+
+  const allGalaxies = [];
+
   for (const g of GALAXIES) {
-    const id = g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const galaxy = { id, name: g.name, category: g.category, emoji: g.emoji, description: g.desc, stars: g.stars };
+    const id = slugify(g.name);
+    // Stars must be objects, not plain strings, or StarView / GalaxyView will break.
+    const stars = g.stars.map((name, i) => ({
+      id: `${id}-star-${i + 1}`,
+      name,
+      emoji: "⭐",
+      description: `${name} — Learn this in ${g.name}.`,
+    }));
+    const galaxy = {
+      id,
+      name: g.name,
+      category: g.category,
+      emoji: g.emoji,
+      description: g.desc,
+      stars,
+    };
+    allGalaxies.push(galaxy);
     await redis.set(`galaxy:${id}`, JSON.stringify(galaxy));
     await redis.sadd("galaxies:all", id);
   }
-  console.log(`✅ Done! ${GALAXIES.length} galaxies, ${GALAXIES.length * 10} stars.`);
+
+  // Fallback key read by lib/redis.ts getGalaxies() when galaxies:all is empty
+  await redis.set("aether:galaxies", JSON.stringify(allGalaxies));
+
+  console.log(`Done! ${GALAXIES.length} galaxies, ${GALAXIES.length * 10} stars.`);
   process.exit(0);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

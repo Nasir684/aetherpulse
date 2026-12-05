@@ -1,7 +1,7 @@
 // src/lib/redis.ts — In-memory fallback, no @upstash/redis needed
-// Same API as Upstash so your other files don't need to change.
 
 const store = new Map<string, { value: string; expiresAt?: number }>();
+const sets = new Map<string, Set<string>>();
 
 function isExpired(entry?: { value: string; expiresAt?: number }) {
   if (!entry) return true;
@@ -36,13 +36,37 @@ export const redis = {
     return n;
   },
   async incr(key: string) {
-    const cur = parseInt((await this.get(key) as any) || "0", 10) || 0;
+    const cur = parseInt(((await this.get(key)) as any) || "0", 10) || 0;
     const next = cur + 1;
     await this.set(key, String(next));
     return next;
   },
   async exists(key: string) {
     return store.has(key) && !isExpired(store.get(key)) ? 1 : 0;
+  },
+  async smembers(key: string): Promise<string[]> {
+    return Array.from(sets.get(key) || []);
+  },
+  async sadd(key: string, ...members: string[]) {
+    if (!sets.has(key)) sets.set(key, new Set());
+    const s = sets.get(key)!;
+    let added = 0;
+    for (const m of members) {
+      if (!s.has(m)) {
+        s.add(m);
+        added++;
+      }
+    }
+    return added;
+  },
+  async srem(key: string, ...members: string[]) {
+    const s = sets.get(key);
+    if (!s) return 0;
+    let removed = 0;
+    for (const m of members) {
+      if (s.delete(m)) removed++;
+    }
+    return removed;
   },
 };
 

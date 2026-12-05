@@ -1,7 +1,8 @@
 import { Particle, SynthesisResult } from "@/types";
 import { localFallback } from "@/lib/localFallback";
 
-// v2.0 FINAL: Supports both old + new calls, Consent + Billing + Cache + Local
+// v2.1 — Birth is core. offlineNext must never repeat, must branch.
+// Signature: offlineNext(parentText, rejected: string[])
 
 export interface GenerationConsent {
   accepted: boolean;
@@ -15,13 +16,9 @@ type Options = {
   recentNexts?: any[];
 };
 
-// --- Helpers ---
 function getText(v: any): string {
   if (!v) return "";
   if (typeof v === "string") return v;
-  // FIX: Old order was text || title || content. Your particles store text in `content`.
-  // If a particle had a stale empty `text: ""` field, it returned "" and synthesis got empty strings.
-  // Now content first, and skips empty strings.
   return v.content || v.title || v.text || "";
 }
 
@@ -36,24 +33,50 @@ function stripPrefixes(text: string): string {
       .replace(/^Who benefits most if this works\?:\s*/i, "")
       .replace(/^Which constraint could make\s*/i, "")
       .replace(/^How might we make this 10x (cheaper| simpler)\?:\s*/i, "")
+      .replace(/^What if we removed\s*/i, "")
+      .replace(/^What if we did the opposite of\s*/i, "")
       .trim();
     changed = clean !== before;
   }
   return clean.replace(/\?+$/, "").trim();
 }
 
-export function offlineNext(parentText: string, rejectedText: string): string {
+function normalize(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// BIRTH: NEXT — 12 branches, never repeat a rejected direction
+export function offlineNext(parentText: string, rejected: string[] | string = []): string {
   const raw = stripPrefixes(parentText).slice(0, 200) || "this idea";
+  const rejectedSet = new Set(
+    (Array.isArray(rejected) ? rejected : [rejected]).map((r) => normalize(stripPrefixes(r)))
+  );
+
   const candidates = [
     `What is the smallest test for: ${raw}?`,
     `Who is affected by ${raw}, and what could they try first?`,
     `Which constraint could make ${raw} immediately actionable?`,
+    `What if we did the opposite of ${raw}?`,
+    `What if we removed the most expensive part of ${raw}?`,
+    `Who benefits most if ${raw} works, and what do they need today?`,
+    `What is the 10-minute version of ${raw}?`,
+    `What would make ${raw} 10x cheaper or simpler?`,
+    `What is the riskiest assumption in ${raw}, and how do we test it?`,
+    `How would ${raw} work for one specific person in Dera Ismail Khan?`,
+    `What breaks first if ${raw} succeeds?`,
+    `What is the version of ${raw} with no app, no money, and no permission?`,
   ];
-  return candidates.find((c) => c !== rejectedText) ?? candidates[0];
+
+  // 1. First unused candidate wins — guarantees new birth
+  for (const c of candidates) {
+    if (!rejectedSet.has(normalize(stripPrefixes(c)))) return c;
+  }
+  // 2. All used: rotate by rejected count so it still moves forward
+  const idx = (Array.isArray(rejected) ? rejected.length : 1) % candidates.length;
+  return candidates[idx];
 }
 
 function practicalMock(a: Particle, b: Particle): SynthesisResult {
-  // FIX: Old code used a.title.trim() — crashes if title is undefined, and ignores content.
   const first = stripPrefixes(getText(a)) || "this idea";
   const second = stripPrefixes(getText(b)) || "that idea";
   return {
@@ -63,23 +86,18 @@ function practicalMock(a: Particle, b: Particle): SynthesisResult {
   };
 }
 
-// --- MAIN: Works with BOTH calling styles ---
 export async function synthesizeIdea(parentA: any, parentB: any, options?: Options | GenerationConsent) {
   const aRaw = getText(parentA);
   const bRaw = getText(parentB);
   const a = stripPrefixes(aRaw);
   const b = stripPrefixes(bRaw);
 
-  // No consent = OFFLINE ONLY, never network
   if (!options?.accepted) {
     if (parentA?.id && parentB?.id) return practicalMock(parentA as Particle, parentB as Particle);
     const local = localFallback(a, b);
     return { title: local.title, content: local.content, noveltyScore: local.noveltyScore, source: "local" as const };
   }
 
-  // Consent parents check — accept id OR text, because callers pass both forms.
-  // FIX: Old code only checked ids, and only if parentA.id existed.
-  // If caller passed strings, it skipped the check entirely — consent bypass.
   if (options.parents && options.parents.length === 2) {
     const allowed = new Set(options.parents);
     const matches = (p: any) => allowed.has(p?.id) || allowed.has(getText(p));
@@ -114,7 +132,6 @@ export async function synthesizeIdea(parentA: any, parentB: any, options?: Optio
     console.warn("AI failed, using local fallback:", err);
   }
 
-  // Fallback: $0 Local — single source of truth, no duplicate offlineCombine
   const local = localFallback(a, b);
   return { title: local.title, content: local.content, noveltyScore: local.noveltyScore, source: "local" as const };
 }

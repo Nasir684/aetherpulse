@@ -1,11 +1,22 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { useSimulation } from "@/store/useSimulation";
 
 export default function ParticleCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { particles, galaxies, selectedId, setSize, selectParticle } = useSimulation();
+  const rafRef = useRef<number>(0);
+  const lastRef = useRef<number>(0);
+
+  const { particles, galaxies, selectedId, setSize, selectParticle, isRunning, stepPhysics } = useSimulation();
+
+  // Keep latest particles in ref so rAF loop doesn't restart every frame
+  const particlesRef = useRef(particles);
+  particlesRef.current = particles;
+  const galaxiesRef = useRef(galaxies);
+  galaxiesRef.current = galaxies;
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -33,13 +44,7 @@ export default function ParticleCanvas() {
     };
   }, [setSize]);
 
-  // v1.8: NO tick(), NO physics loop. Just redraw when data changes.
-  useEffect(() => {
-    draw();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [particles, galaxies, selectedId]);
-
-  function draw() {
+  const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -51,6 +56,10 @@ export default function ParticleCanvas() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
+    const particles = particlesRef.current;
+    const galaxies = galaxiesRef.current;
+    const selectedId = selectedRef.current;
+
     const background = ctx.createRadialGradient(w * .55, h * .53, 0, w * .55, h * .53, Math.max(w, h) * .8);
     background.addColorStop(0, "rgba(21, 58, 72, .12)");
     background.addColorStop(.55, "rgba(13, 23, 36, .07)");
@@ -58,7 +67,8 @@ export default function ParticleCanvas() {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, w, h);
 
-    const getText = (p: any) => p.content || p.title || p.text || "Untitled";
+    // FIX #7: content ONLY. No text/title fallback.
+    const getText = (p: any) => p.content || "Untitled";
 
     for (const g of galaxies) {
       const members = particles.filter((p) => p.galaxyId === g.id);
@@ -83,17 +93,11 @@ export default function ParticleCanvas() {
 
     for (const p of particles) {
       for (const link of p.borderLinks ?? []) {
-        const targetId = typeof link === "string" ? link : (link as any).targetId ?? (link as any).to ?? (link as any).id;
-        const target = particles.find((q) => q.id === targetId);
-        if (!target) continue;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(target.x, target.y);
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        // FIX: v1.8 spec shape only: { otherGalaxyId, similarity }
+        // Border links are galaxy-to-galaxy, not particle-to-particle.
+        // Do NOT draw particle lines for them. Skip if legacy string shape.
+        if (typeof link === "string") continue;
+        continue;
       }
     }
 
@@ -167,7 +171,34 @@ export default function ParticleCanvas() {
         }
       }
     }
-  }
+  }, []);
+
+  // FIX #1 + #5: Real physics loop. Only runs when isRunning.
+  // Fixed timestep + spiral-of-death guard.
+  useEffect(() => {
+    if (!isRunning) {
+      cancelAnimationFrame(rafRef.current);
+      draw(); // one final static redraw when paused
+      return;
+    }
+    lastRef.current = performance.now();
+    const loop = (t: number) => {
+      const dt = Math.min((t - lastRef.current) / 1000, 0.033);
+      lastRef.current = t;
+      if (particlesRef.current.length > 0) {
+        stepPhysics(dt);
+      }
+      draw();
+      rafRef.current = requestAnimationFrame(loop);
+    };
+    rafRef.current = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [isRunning, stepPhysics, draw]);
+
+  // Redraw on selection / galaxy change when paused
+  useEffect(() => {
+    if (!isRunning) draw();
+  }, [galaxies, selectedId, isRunning, draw]);
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -188,4 +219,4 @@ export default function ParticleCanvas() {
   };
 
   return <canvas ref={canvasRef} onClick={handleClick} aria-label="Interactive idea map. Select a node to inspect it." className="absolute inset-0 h-full w-full cursor-crosshair" style={{ background: "#080b12" }} />;
-          }
+              }

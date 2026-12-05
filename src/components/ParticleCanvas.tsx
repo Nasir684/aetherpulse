@@ -10,7 +10,7 @@ export default function ParticleCanvas() {
 
   const { particles, galaxies, selectedId, setSize, selectParticle, isRunning, stepPhysics } = useSimulation();
 
-  // Keep latest particles in ref so rAF loop doesn't restart every frame
+  // Refs so rAF loop doesn't restart every frame
   const particlesRef = useRef(particles);
   particlesRef.current = particles;
   const galaxiesRef = useRef(galaxies);
@@ -67,12 +67,17 @@ export default function ParticleCanvas() {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, w, h);
 
-    // FIX #7: content ONLY. No text/title fallback.
-    const getText = (p: any) => p.content || "Untitled";
+    // Group once — O(n), not O(n²)
+    const membersByGalaxy = new Map<string, typeof particles>();
+    for (const p of particles) {
+      const list = membersByGalaxy.get(p.galaxyId);
+      if (list) list.push(p);
+      else membersByGalaxy.set(p.galaxyId, [p]);
+    }
 
     for (const g of galaxies) {
-      const members = particles.filter((p) => p.galaxyId === g.id);
-      if (members.length === 0) continue;
+      const members = membersByGalaxy.get(g.id);
+      if (!members || members.length === 0) continue;
       const cx = members.reduce((sum, p) => sum + p.x, 0) / members.length;
       const cy = members.reduce((sum, p) => sum + p.y, 0) / members.length;
       const radius = Math.max(60, members.length * 18);
@@ -91,25 +96,20 @@ export default function ParticleCanvas() {
       ctx.fillText(`${g.name} • ${g.label} • ${g.status}`, cx, cy - radius - 8);
     }
 
-    for (const p of particles) {
-      for (const link of p.borderLinks ?? []) {
-        // FIX: v1.8 spec shape only: { otherGalaxyId, similarity }
-        // Border links are galaxy-to-galaxy, not particle-to-particle.
-        // Do NOT draw particle lines for them. Skip if legacy string shape.
-        if (typeof link === "string") continue;
-        continue;
-      }
-    }
+    // Labels: show selected + newest 3, not just when <= 8 particles
+    const sortedByBorn = [...particles].sort((a, b) => b.bornAt - a.bornAt);
+    const labelIds = new Set<string>();
+    if (selectedId) labelIds.add(selectedId);
+    for (const p of sortedByBorn.slice(0, 3)) labelIds.add(p.id);
 
-    const labelCandidates = particles.length <= 8
-      ? particles
-      : particles.filter((particle) => particle.id === selectedId);
     const occupied: { left: number; right: number; top: number; bottom: number }[] = [];
 
     for (const p of particles) {
       const isSelected = p.id === selectedId;
       const isHidden = p.visibility === "Hidden";
       const isPublic = p.visibility === "Public";
+      // BIRTH: newest particle pulses so you SEE the birth
+      const isNewborn = Date.now() - p.bornAt < 2000;
 
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius * 1.9, 0, Math.PI * 2);
@@ -134,6 +134,16 @@ export default function ParticleCanvas() {
         ctx.stroke();
       }
 
+      // Newborn ring — birth is visible even when overlapping parent
+      if (isNewborn) {
+        const pulse = 1 + 0.3 * Math.sin(Date.now() / 150);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, (p.radius + 9) * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(251,191,36,0.8)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
       if (isPublic) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius + 9, 0, Math.PI * 2);
@@ -151,8 +161,8 @@ export default function ParticleCanvas() {
         ctx.fillText(`×${p.mass}`, p.x, p.y - p.radius - 4);
       }
 
-      if (labelCandidates.some((candidate) => candidate.id === p.id)) {
-        const fullLabel = getText(p);
+      if (labelIds.has(p.id)) {
+        const fullLabel = p.content || "Untitled";
         const label = fullLabel.length > 25 ? `${fullLabel.slice(0, 23)}…` : fullLabel;
         ctx.font = "500 11px Inter, system-ui, sans-serif";
         const textWidth = ctx.measureText(label).width;
@@ -173,12 +183,10 @@ export default function ParticleCanvas() {
     }
   }, []);
 
-  // FIX #1 + #5: Real physics loop. Only runs when isRunning.
-  // Fixed timestep + spiral-of-death guard.
   useEffect(() => {
     if (!isRunning) {
       cancelAnimationFrame(rafRef.current);
-      draw(); // one final static redraw when paused
+      draw();
       return;
     }
     lastRef.current = performance.now();
@@ -195,10 +203,10 @@ export default function ParticleCanvas() {
     return () => cancelAnimationFrame(rafRef.current);
   }, [isRunning, stepPhysics, draw]);
 
-  // Redraw on selection / galaxy change when paused
+  // Redraw on birth / selection even when paused
   useEffect(() => {
     if (!isRunning) draw();
-  }, [galaxies, selectedId, isRunning, draw]);
+  }, [galaxies, selectedId, isRunning, particles, draw]);
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -208,7 +216,7 @@ export default function ParticleCanvas() {
     const y = e.clientY - rect.top;
     let closest: string | null = null;
     let minDist = 34;
-    for (const p of particles) {
+    for (const p of particlesRef.current) {
       const dist = Math.hypot(p.x - x, p.y - y);
       if (dist < Math.max(minDist, p.radius + 8)) {
         minDist = dist;
@@ -219,4 +227,4 @@ export default function ParticleCanvas() {
   };
 
   return <canvas ref={canvasRef} onClick={handleClick} aria-label="Interactive idea map. Select a node to inspect it." className="absolute inset-0 h-full w-full cursor-crosshair" style={{ background: "#080b12" }} />;
-              }
+};

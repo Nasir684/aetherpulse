@@ -5,16 +5,25 @@ import { useSimulation } from "@/store/useSimulation";
 import { AI_CONSENT_MESSAGE } from "@/lib/synthesize";
 import { localFallback } from "@/lib/localFallback";
 
+type SynthesizeResult = {
+  title: string;
+  content: string;
+  noveltyScore?: number;
+  source?: string;
+};
+
 export default function SynthesizePage() {
   const { particles, addParticle } = useSimulation();
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<SynthesizeResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [searchCount, setSearchCount] = useState(0);
 
   useEffect(() => {
-    const stored = parseInt(localStorage.getItem("aether_search_count") || "0", 10);
-    setSearchCount(Number.isNaN(stored) ? 0 : stored);
+    try {
+      const stored = parseInt(localStorage.getItem("aether_search_count") || "0", 10);
+      setSearchCount(Number.isNaN(stored) ? 0 : stored);
+    } catch { /* ignore */ }
   }, []);
 
   async function handleSynthesize() {
@@ -39,7 +48,7 @@ export default function SynthesizePage() {
     setSearchCount(newCount);
     try {
       localStorage.setItem("aether_search_count", String(newCount));
-    } catch {}
+    } catch { /* ignore */ }
 
     try {
       const res = await fetch("/api/synthesize", {
@@ -47,9 +56,23 @@ export default function SynthesizePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ideaA: a.content, ideaB: b.content }),
       });
-      setResult(await res.json());
+      if (!res.ok) throw new Error(`API failed: ${res.status}`);
+      const data = await res.json() as Partial<SynthesizeResult>;
+      if (!data.title || !data.content) throw new Error("Invalid API response");
+      setResult({
+        title: data.title,
+        content: data.content,
+        noveltyScore: typeof data.noveltyScore === "number" ? data.noveltyScore : 0,
+        source: data.source || "api",
+      });
     } catch {
-      setResult(localFallback(a.content, b.content));
+      const fallback = localFallback(a.content, b.content) as Partial<SynthesizeResult>;
+      setResult({
+        title: fallback.title || "Combined Idea",
+        content: fallback.content || `${a.content} + ${b.content}`,
+        noveltyScore: typeof fallback.noveltyScore === "number" ? fallback.noveltyScore : 0,
+        source: fallback.source || "local",
+      });
     }
     setLoading(false);
   }

@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGalaxies } from "@/lib/redis";
 
-export default async function GalaxyPage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
-  const resolvedParams = await params;
+export default async function GalaxyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const galaxies = await getGalaxies();
-  const galaxy = galaxies.find((g: any) => g.id === resolvedParams.id);
+  const galaxy = galaxies.find((g: any) => g.id === id);
   if (!galaxy) return notFound();
 
   return (

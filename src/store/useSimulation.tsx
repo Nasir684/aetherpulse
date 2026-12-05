@@ -6,7 +6,10 @@ import { create } from "zustand";
 export type Particle = {
   id: string;
   text: string;
+  title: string;
+  content: string;
   description: string;
+  visibility: "Private" | "Public";
   x: number;
   y: number;
   vx: number;
@@ -15,12 +18,21 @@ export type Particle = {
   size: number;
 };
 
+type Mission = {
+  id: string;
+  title: string;
+  done: boolean;
+};
+
 type SimulationState = {
   particles: Particle[];
+  missions: Mission[];
   addParticle: (text: string, description?: string) => void;
   removeParticle: (id: string) => void;
   clearParticles: () => void;
   updateParticle: (id: string, patch: Partial<Particle>) => void;
+  loadFromStorage: () => void;
+  forgetMe: () => void;
 };
 
 const COLORS = ["#a78bfa", "#f472b6", "#fb923c", "#34d399", "#60a5fa", "#facc15"];
@@ -29,8 +41,9 @@ function randomColor() {
   return COLORS[Math.floor(Math.random() * COLORS.length)];
 }
 
-export const useSimulation = create<SimulationState>((set) => ({
+export const useSimulation = create<SimulationState>((set, get) => ({
   particles: [],
+  missions: [],
 
   addParticle: (text: string, description?: string) => {
     const cleanText = text.trim().slice(0, 200);
@@ -40,7 +53,10 @@ export const useSimulation = create<SimulationState>((set) => ({
     const particle: Particle = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       text: cleanText,
+      title: cleanText,
+      content: cleanDesc,
       description: cleanDesc,
+      visibility: "Public",
       x: 100 + Math.random() * 600,
       y: 100 + Math.random() * 300,
       vx: (Math.random() - 0.5) * 2,
@@ -50,6 +66,9 @@ export const useSimulation = create<SimulationState>((set) => ({
     };
 
     set((s) => ({ particles: [...s.particles, particle] }));
+    try {
+      localStorage.setItem("aetherpulse_particles", JSON.stringify(get().particles));
+    } catch { /* ignore */ }
   },
 
   removeParticle: (id: string) =>
@@ -61,4 +80,21 @@ export const useSimulation = create<SimulationState>((set) => ({
     set((s) => ({
       particles: s.particles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     })),
+
+  loadFromStorage: () => {
+    try {
+      const raw = localStorage.getItem("aetherpulse_particles");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Particle[];
+        if (Array.isArray(parsed)) set({ particles: parsed });
+      }
+    } catch { /* ignore */ }
+  },
+
+  forgetMe: () => {
+    try {
+      localStorage.removeItem("aetherpulse_particles");
+    } catch { /* ignore */ }
+    set({ particles: [], missions: [] });
+  },
 }));

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGalaxies } from "@/lib/redis";
 
-export default async function StarPage({ params }: { params: Promise<{ id: string; star: string }> | { id: string; star: string } }) {
+export default async function StarPage({ params }: { params: Promise<{ id: string; star: string }> }) {
   const resolvedParams = await params;
   const galaxies = await getGalaxies();
   const galaxy = galaxies.find((g: any) => g.id === resolvedParams.id);

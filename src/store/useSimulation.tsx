@@ -7,6 +7,7 @@ import { Particle, Galaxy, Mission, UserAction } from "@/types";
 import { extractKeywords } from "@/lib/keywords";
 import { offlineNext } from "@/lib/synthesize";
 import { saveState, loadState, clearState } from "@/lib/storage";
+import { computeForces, applyForces, handleBoundaries } from "@/lib/physics/forces";
 
 const COLORS = [
   "#38bdf8", "#818cf8", "#c084fc", "#f472b6",
@@ -60,8 +61,15 @@ function spawnPoint(w: number, h: number) {
   };
 }
 
-// FIX #6 + #7: Migration — old saved data has text/title/position.
-// Canonical is now ONLY: content + x/y. Run on load, never write old fields again.
+function bumpGalaxy(galaxy: Galaxy | undefined) {
+  if (!galaxy) return;
+  galaxy.particleCount += 1;
+  galaxy.mass += 1;
+  galaxy.label = getGalaxyLabel(galaxy.particleCount);
+  galaxy.brightness = Math.min(1, 0.3 + galaxy.mass / 20);
+}
+
+// Migration: old saves have text/title/position. Canonical is content + x/y.
 function migrateParticle(p: any): Particle {
   const { text, title, position, ...rest } = p;
   return {
@@ -73,21 +81,23 @@ function migrateParticle(p: any): Particle {
     vy: Number.isFinite(p.vy) ? p.vy : 0,
     radius: p.radius ?? 12,
     mass: p.mass && p.mass > 0 ? p.mass : 1,
+    keywords: Array.isArray(p.keywords) ? p.keywords : [],
+    parentIds: Array.isArray(p.parentIds) ? p.parentIds : [],
+    parentAuthors: Array.isArray(p.parentAuthors) ? p.parentAuthors : [],
+    history: Array.isArray(p.history) ? p.history : [],
+    borderLinks: Array.isArray(p.borderLinks) ? p.borderLinks : [],
   } as Particle;
 }
 
 function migrateGalaxy(g: any): Galaxy {
   const { position, ...rest } = g;
-  return { ...rest, position: undefined } as Galaxy;
-  // NOTE: Galaxy keeps position in types for now — canvas computes centre from members.
-  // If you also collapse Galaxy, delete position here too. See note at bottom.
-}
-
-function similarity(a: string[], b: string[]): number {
-  if (a.length === 0 || b.length === 0) return 0;
-  const setB = new Set(b);
-  const matches = a.filter((k) => setB.has(k)).length;
-  return matches / Math.max(a.length, b.length);
+  return {
+    ...rest,
+    position: position ?? { x: 400, y: 300 },
+    particleCount: g.particleCount ?? 0,
+    mass: g.mass ?? 0,
+    topKeywords: Array.isArray(g.topKeywords) ? g.topKeywords : [],
+  } as Galaxy;
 }
 
 export const useSimulation = create<SimulationStore>()(
@@ -122,87 +132,19 @@ export const useSimulation = create<SimulationStore>()(
       });
     },
 
-    // FIX #1 + #5: Real physics step — v1.8 spec formula, visual only.
-    // Force = (mass1 * mass2 * similarity) / max(distance, 10)^2, capped at 100.
-    // Same-galaxy = attract if similar, repel if dissimilar. Different galaxy = weak repel.
-    // Only called from ParticleCanvas rAF loop when isRunning === true.
+    // Physics is visual only. Delegates to forces.ts — single source of truth.
     stepPhysics: (dt) =>
       set((s) => {
-        const ps = s.particles;
-        if (ps.length < 2) return;
-        const dtClamped = Math.min(Math.max(dt, 0), 0.033);
-        // Cap work: only 50 nearest in viewport in canvas, but physics on all is O(n^2).
-        // MVP: if > 80 particles, only step first 80 by mass. Prevents jank.
-        const active = ps.length > 80 ? [...ps].sort((a, b) => b.mass - a.mass).slice(0, 80) : ps;
-        const activeIds = new Set(active.map((p) => p.id));
-
-        for (let i = 0; i < active.length; i++) {
-          for (let j = i + 1; j < active.length; j++) {
-            const a = active[i];
-            const b = active[j];
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const dist = Math.max(Math.hypot(dx, dy), 10);
-            const sim = similarity(a.keywords, b.keywords);
-            const sameGalaxy = a.galaxyId === b.galaxyId;
-
-            let force = 0;
-            if (sameGalaxy) {
-              // Attract if similar, repel if opposite — Law 3
-              force = ((a.mass * b.mass * sim) / (dist * dist)) * 120;
-              if (sim < 0.2) force = -30 / dist; // gentle repel for opposites
-            } else {
-              // Weak repulsion between galaxies so they don't collapse
-              force = -20 / dist;
-            }
-            force = Math.max(-100, Math.min(100, force));
-
-            const ux = dx / dist;
-            const uy = dy / dist;
-            const ax = (ux * force) / Math.max(a.mass, 1);
-            const ay = (uy * force) / Math.max(a.mass, 1);
-            const bx = (ux * force) / Math.max(b.mass, 1);
-            const by = (uy * force) / Math.max(b.mass, 1);
-
-            a.vx += ax * dtClamped * 60;
-            a.vy += ay * dtClamped * 60;
-            b.vx -= bx * dtClamped * 60;
-            b.vy -= by * dtClamped * 60;
-          }
-        }
-
-        for (const p of ps) {
-          if (!activeIds.has(p.id)) continue;
-          // Damping — keeps system stable, no perpetual motion
-          p.vx *= 0.92;
-          p.vy *= 0.92;
-          // Clamp velocity
-          const speed = Math.hypot(p.vx, p.vy);
-          if (speed > 120) {
-            p.vx = (p.vx / speed) * 120;
-            p.vy = (p.vy / speed) * 120;
-          }
-          p.x += p.vx * dtClamped;
-          p.y += p.vy * dtClamped;
-          // Soft walls — keep inside canvas, no teleport
-          const margin = p.radius + 10;
-          if (p.x < margin) { p.x = margin; p.vx = Math.abs(p.vx) * 0.5; }
-          if (p.x > s.width - margin) { p.x = s.width - margin; p.vx = -Math.abs(p.vx) * 0.5; }
-          if (p.y < margin) { p.y = margin; p.vy = Math.abs(p.vy) * 0.5; }
-          if (p.y > s.height - margin) { p.y = s.height - margin; p.vy = -Math.abs(p.vy) * 0.5; }
-          if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
-            p.x = s.width / 2; p.y = s.height / 2; p.vx = 0; p.vy = 0;
-          }
-        }
+        if (s.particles.length < 2) return;
+        const forces = computeForces(s.particles as any);
+        applyForces(s.particles as any, forces, dt);
+        handleBoundaries(s.particles as any, s.width, s.height);
       }),
 
-    // BREAKING CHANGE (intentional): addParticle(text) only.
-    // Old call was addParticle(title, content) — that created the text/title duality.
-    // Update callers: addParticle(inputValue)
-    addParticle: (text) =>
+    addParticle: (text) => {
+      const clean = text.trim().slice(0, 2000);
+      if (!clean) return;
       set((s) => {
-        const clean = text.trim().slice(0, 2000);
-        if (!clean) return;
         const keywords = extractKeywords(clean);
         const id = uuid();
         const now = Date.now();
@@ -255,21 +197,21 @@ export const useSimulation = create<SimulationStore>()(
         } as Particle;
 
         s.particles.push(particle);
-        galaxy.particleCount += 1;
-        galaxy.mass += 1;
-        galaxy.label = getGalaxyLabel(galaxy.particleCount);
-        galaxy.brightness = Math.min(1, 0.3 + galaxy.mass / 20);
+        bumpGalaxy(galaxy);
         s.lastMessage = `New private idea saved: "${clean.slice(0, 60)}"`;
         s.selectedId = id;
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
+    // BIRTH #1: NEXT — parent -> 1 new child, new direction
     nextParticle: async (parentId) => {
       const parent = get().particles.find((p) => p.id === parentId);
       if (!parent) return;
       const parentText = parent.content || "";
-      const lastRejected = get().rejectedDirections[get().rejectedDirections.length - 1] ?? "";
-      const childText = offlineNext(parentText, lastRejected);
+      const childText = offlineNext(parentText, get().rejectedDirections);
+      if (!childText || !childText.trim()) return;
+
       set((s) => {
         s.nextCount += 1;
         s.rejectedDirections.push(parentText);
@@ -279,9 +221,7 @@ export const useSimulation = create<SimulationStore>()(
           action: "NEXT",
           timestamp: Date.now(),
         });
-      });
-      if (!childText) return;
-      set((s) => {
+
         const id = uuid();
         const now = Date.now();
         const keywords = extractKeywords(childText);
@@ -311,18 +251,14 @@ export const useSimulation = create<SimulationStore>()(
           history: [],
         } as Particle;
         s.particles.push(child);
-        if (galaxy) {
-          galaxy.particleCount += 1;
-          galaxy.mass += 1;
-          galaxy.label = getGalaxyLabel(galaxy.particleCount);
-        }
+        bumpGalaxy(galaxy);
         s.lastMessage = `NEXT → New direction: "${childText.slice(0, 60)}"`;
         s.selectedId = id;
-        get().persist();
       });
+      get().persist();
     },
 
-    keepParticle: (particleId) =>
+    keepParticle: (particleId) => {
       set((s) => {
         const p = s.particles.find((x) => x.id === particleId);
         if (!p) return;
@@ -330,10 +266,11 @@ export const useSimulation = create<SimulationStore>()(
         p.energy = 1;
         s.actions.push({ userId: "me", particleId, action: "KEEP", timestamp: Date.now() });
         s.lastMessage = `KEPT: "${p.content.slice(0, 60)}" (mass ${p.mass})`;
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
-    doIt: (particleId) =>
+    doIt: (particleId) => {
       set((s) => {
         const p = s.particles.find((x) => x.id === particleId);
         if (!p) return;
@@ -348,15 +285,17 @@ export const useSimulation = create<SimulationStore>()(
         });
         s.actions.push({ userId: "me", particleId, action: "DO_IT", timestamp: Date.now() });
         s.lastMessage = `DO IT → Mission created: "${p.content.slice(0, 60)}"`;
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
-    improveParticle: (particleId, newText) =>
+    // BIRTH #2: IMPROVE — parent stays active, child is version+1
+    improveParticle: (particleId, newText) => {
+      const clean = newText.trim();
+      if (!clean) return;
       set((s) => {
         const p = s.particles.find((x) => x.id === particleId);
         if (!p) return;
-        const clean = newText.trim();
-        if (!clean) return;
         const id = uuid();
         const now = Date.now();
         const child: Particle = {
@@ -377,13 +316,15 @@ export const useSimulation = create<SimulationStore>()(
           vy: 0,
         };
         s.particles.push(child);
+        bumpGalaxy(s.galaxies.find((g) => g.id === p.galaxyId));
         s.actions.push({ userId: "me", particleId, action: "IMPROVE", timestamp: Date.now() });
         s.lastMessage = `Improved: "${p.content.slice(0, 40)}" → new version`;
         s.selectedId = id;
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
-    publishParticle: (particleId) =>
+    publishParticle: (particleId) => {
       set((s) => {
         const p = s.particles.find((x) => x.id === particleId);
         if (!p) return;
@@ -392,30 +333,39 @@ export const useSimulation = create<SimulationStore>()(
         if (g) g.status = "Public";
         s.actions.push({ userId: "me", particleId, action: "PUBLISH", timestamp: Date.now() });
         s.lastMessage = `Published: "${p.content.slice(0, 60)}" — now Public`;
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
-    hideParticle: (particleId) =>
+    hideParticle: (particleId) => {
       set((s) => {
         const p = s.particles.find((x) => x.id === particleId);
         if (!p) return;
         p.visibility = "Hidden";
         s.lastMessage = `Public copy hidden. Public discovery removed.`;
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
-    forkGalaxy: (galaxyId) =>
+    // BIRTH #3: FORK — galaxy -> new private galaxy, deep copy
+    forkGalaxy: (galaxyId) => {
+      const g = get().galaxies.find((x) => x.id === galaxyId);
+      if (!g) return;
+      const copies = get().particles.filter((p) => p.galaxyId === galaxyId);
+      if (!copies.length) return;
+
       set((s) => {
-        const g = s.galaxies.find((x) => x.id === galaxyId);
-        if (!g) return;
         const newGalaxyId = uuid();
-        const copies = s.particles.filter((p) => p.galaxyId === galaxyId);
         const newParticles = copies.map((p) => ({
           ...p,
           id: uuid(),
           galaxyId: newGalaxyId,
           visibility: "Private" as const,
+          keywords: [...p.keywords],
+          parentIds: [...p.parentIds],
           parentAuthors: [...p.parentAuthors, p.authorId],
+          history: [...p.history],
+          borderLinks: p.borderLinks.map((b) => ({ ...b })),
           x: p.x + 40,
           y: p.y + 40,
           vx: 0,
@@ -426,24 +376,29 @@ export const useSimulation = create<SimulationStore>()(
           ...g,
           id: newGalaxyId,
           name: `${g.name} (fork)`,
+          position: { x: g.position.x + 200, y: g.position.y + 200 },
+          label: getGalaxyLabel(copies.length),
           status: "Private",
           founderId: "me",
           particleCount: copies.length,
+          mass: copies.reduce((sum, p) => sum + p.mass, 0),
         });
-        s.actions.push({ userId: "me", particleId: newParticles[0]?.id ?? "", action: "FORK", timestamp: Date.now() });
+        s.actions.push({ userId: "me", particleId: newParticles[0].id, action: "FORK", timestamp: Date.now() });
         s.lastMessage = `Forked galaxy: "${g.name}" to Private`;
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
-    forgetMe: () =>
+    forgetMe: () => {
       set((s) => {
         s.actions = [];
         s.rejectedDirections = [];
         s.nextCount = 0;
         s.particles.forEach((p) => { p.authorId = "Anonymous"; });
         s.lastMessage = "Forget Me — local actions cleared, author anonymized";
-        get().persist();
-      }),
+      });
+      get().persist();
+    },
 
     selectParticle: (id) =>
       set((s) => { s.selectedId = id; }),
@@ -463,7 +418,6 @@ export const useSimulation = create<SimulationStore>()(
       const saved = loadState();
       if (!saved) return;
       set((s) => {
-        // FIX: Migrate old saves on load — drops text/title/position forever
         s.particles = (saved.particles ?? []).map(migrateParticle);
         s.galaxies = (saved.galaxies ?? []).map(migrateGalaxy);
         s.missions = saved.missions ?? [];
@@ -471,11 +425,10 @@ export const useSimulation = create<SimulationStore>()(
         s.rejectedDirections = saved.rejectedDirections ?? [];
         s.lastMessage = `Restored ${s.particles.length} particles`;
       });
-      // Re-save migrated shape immediately so old fields never come back
       get().persist();
     },
 
-    clearAll: () =>
+    clearAll: () => {
       set((s) => {
         s.particles = [];
         s.galaxies = [];
@@ -484,7 +437,8 @@ export const useSimulation = create<SimulationStore>()(
         s.rejectedDirections = [];
         s.selectedId = null;
         s.lastMessage = "Private workspace cleared";
-        clearState();
-      }),
+      });
+      clearState();
+    },
   }))
 );

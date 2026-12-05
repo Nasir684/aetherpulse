@@ -19,11 +19,14 @@ type Options = {
 function getText(v: any): string {
   if (!v) return "";
   if (typeof v === "string") return v;
-  return v.text || v.title || v.content || "";
+  // FIX: Old order was text || title || content. Your particles store text in `content`.
+  // If a particle had a stale empty `text: ""` field, it returned "" and synthesis got empty strings.
+  // Now content first, and skips empty strings.
+  return v.content || v.title || v.text || "";
 }
 
 function stripPrefixes(text: string): string {
-  let clean = text.trim();
+  let clean = (text || "").trim();
   let changed = true;
   while (changed) {
     const before = clean;
@@ -49,22 +52,10 @@ export function offlineNext(parentText: string, rejectedText: string): string {
   return candidates.find((c) => c !== rejectedText) ?? candidates[0];
 }
 
-function offlineCombine(a: string, b: string) {
-  const clean = (s: string) => s.trim().replace(/\s+/g, " ");
-  const A = clean(a);
-  const B = clean(b);
-  return {
-    title: `Synthesis: ${A.slice(0, 40)} + ${B.slice(0, 40)}`,
-    text: `Combining these two ideas: (1) ${A} (2) ${B} — The new idea is to use the core mechanism of the first to solve the problem in the second, starting as a small test.`,
-    content: `Combining these two ideas: (1) ${A} (2) ${B}`,
-    description: `Combining: ${A} + ${B}`,
-    noveltyScore: 0.62,
-  };
-}
-
 function practicalMock(a: Particle, b: Particle): SynthesisResult {
-  const first = stripPrefixes(a.title.trim());
-  const second = stripPrefixes(b.title.trim());
+  // FIX: Old code used a.title.trim() — crashes if title is undefined, and ignores content.
+  const first = stripPrefixes(getText(a)) || "this idea";
+  const second = stripPrefixes(getText(b)) || "that idea";
   return {
     title: `${first.slice(0, 27)} + ${second.slice(0, 27)}`,
     content: `Practical experiment: apply ${second} to a small, specific challenge related to ${first}. Start with one low-cost 30-minute test: define the problem and a measurable outcome, make a simple prototype using what you already have, then ask one person affected by the problem to try it.`,
@@ -81,50 +72,51 @@ export async function synthesizeIdea(parentA: any, parentB: any, options?: Optio
 
   // No consent = OFFLINE ONLY, never network
   if (!options?.accepted) {
-    // If Particle objects, use practicalMock, else offlineCombine
     if (parentA?.id && parentB?.id) return practicalMock(parentA as Particle, parentB as Particle);
-    return offlineCombine(a, b);
+    const local = localFallback(a, b);
+    return { title: local.title, content: local.content, noveltyScore: local.noveltyScore, source: "local" as const };
   }
 
-  // Consent parents check (if provided)
-  if (options.parents && parentA?.id && parentB?.id) {
-    if (!(options.parents.includes(parentA.id) && options.parents.includes(parentB.id))) {
+  // Consent parents check — accept id OR text, because callers pass both forms.
+  // FIX: Old code only checked ids, and only if parentA.id existed.
+  // If caller passed strings, it skipped the check entirely — consent bypass.
+  if (options.parents && options.parents.length === 2) {
+    const allowed = new Set(options.parents);
+    const matches = (p: any) => allowed.has(p?.id) || allowed.has(getText(p));
+    if (!(matches(parentA) && matches(parentB))) {
       return practicalMock(parentA as Particle, parentB as Particle);
     }
   }
 
   try {
-    // Send BOTH formats so API always understands
     const res = await fetch("/api/synthesize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ideaA: a,
         ideaB: b,
-        parentA: a,
-        parentB: b,
         parents: options.parents,
         recentNexts: options.recentNexts || [],
       }),
     });
     if (res.ok) {
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (data?.title || data?.text || data?.content) {
         return {
-          title: data.title,
-          content: data.content || data.text,
-          text: data.text || data.content,
-          description: data.description,
+          title: data.title || data.text,
+          content: data.content || data.text || "",
           noveltyScore: data.noveltyScore ?? 0.85,
           source: data.source,
         };
       }
     }
-  } catch {}
+  } catch (err) {
+    console.warn("AI failed, using local fallback:", err);
+  }
 
-  // Fallback: $0 Local
+  // Fallback: $0 Local — single source of truth, no duplicate offlineCombine
   const local = localFallback(a, b);
-  return { ...offlineCombine(a, b), title: local.title, content: local.content, noveltyScore: local.noveltyScore, source: "local" };
+  return { title: local.title, content: local.content, noveltyScore: local.noveltyScore, source: "local" as const };
 }
 
 export const AI_CONSENT_MESSAGE =

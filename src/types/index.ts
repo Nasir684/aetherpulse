@@ -51,7 +51,10 @@ export interface Galaxy {
   status: GalaxyStatus; // Private / Public / Sleeping / Hidden — NOT Proto/Stub
   label: GalaxyLabel; // Stub if 1, Proto if <3, Active if >=3
   founderId: string;
-  isService: false; // v1.8 MVP: always false
+  // FIX: Old type was `isService: false` (literal type).
+  // That meant `galaxy.isService = true` was a TS error, and any JSON-loaded galaxy
+  // with isService: true failed type-check. Now boolean, always false in MVP.
+  isService: boolean;
 }
 
 export interface Mission {
@@ -76,6 +79,11 @@ export interface SynthesisResult {
   title: string;
   content: string;
   noveltyScore: number;
+  // FIX: Old type had only 3 fields, but synthesize.ts returns source / text / description too.
+  // That made every AI return a TS error. Now optional, so both local + AI shapes fit.
+  source?: string;
+  text?: string;
+  description?: string;
 }
 
 // Updated SimulationState — old fields kept + v1.8 fields
@@ -91,4 +99,4 @@ export interface SimulationState {
   width: number;
   height: number;
   lastCollisionAt: number; // kept for compat, not used in MVP — no auto collision
-  }
+}

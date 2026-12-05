@@ -1,65 +1,35 @@
-// scripts/preload-offers.ts
-// Run: npx tsx scripts/preload-offers.ts
-// Seeds 20 Fashion Offers in Redis
-
-import { Redis } from "@upstash/redis";
-
-const url = process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-
-if (!url || !token) {
-  console.error("Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN in .env.local");
-  process.exit(1);
-}
-
-const redis = new Redis({ url, token });
-
-const WHATSAPP = "923001234567";
+// scripts/preload-offers.ts — Seeds 20 Fashion Offers in Redis
+import { redis } from "../src/lib/redis";
 
 const OFFERS = [
-  { id: "offer-1", keyword: "shoes", title: "Sneakers Flat 50% Off", store: "DI Khan Shoes Center, Main Bazaar", price: 1499, oldPrice: 2999, discount: "50% OFF", image: "👟", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Hot" },
-  { id: "offer-2", keyword: "shoes", title: "Peshawari Chappal Premium", store: "Khyber Chappal House, Circular Road", price: 2499, oldPrice: 3499, discount: "29% OFF", image: "🩴", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Premium" },
-  { id: "offer-3", keyword: "kurti", title: "Lawn Kurti Summer Collection", store: "Al-Madina Cloth House, DI Khan", price: 1299, oldPrice: 2199, discount: "41% OFF", image: "👗", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "New" },
-  { id: "offer-4", keyword: "kurti", title: "Eid Kurti + Dupatta Set", store: "Fashion Point, DI Khan", price: 1999, oldPrice: 3299, discount: "39% OFF", image: "👗", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Eid" },
-  { id: "offer-5", keyword: "dress", title: "Bridal Dress Collection", store: "Noor Bridal, DI Khan", price: 14999, oldPrice: 24999, discount: "40% OFF", image: "👰", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Bridal" },
-  { id: "offer-6", keyword: "dress", title: "Lawn 3-Piece Suit", store: "Gul Ahmed Outlet, DI Khan", price: 2499, oldPrice: 3999, discount: "38% OFF", image: "👗", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Hot" },
-  { id: "offer-7", keyword: "abaya", title: "Premium Black Abaya", store: "Hijab & Abaya Center, DI Khan", price: 3499, oldPrice: 5499, discount: "36% OFF", image: "🧕", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Premium" },
-  { id: "offer-8", keyword: "abaya", title: "Turkish Abaya + Hijab Set", store: "Modest Fashion, DI Khan", price: 4499, oldPrice: 6999, discount: "36% OFF", image: "🧕", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "New" },
-  { id: "offer-9", keyword: "hijab", title: "Georgette Hijab Pack of 3", store: "Hijab House, DI Khan", price: 999, oldPrice: 1799, discount: "44% OFF", image: "🧕", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Deal" },
-  { id: "offer-10", keyword: "hijab", title: "Silk Hijab Premium", store: "Hijab House, DI Khan", price: 799, oldPrice: 1299, discount: "38% OFF", image: "🧕", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Premium" },
-  { id: "offer-11", keyword: "watch", title: "Men's Luxury Watch", store: "Time Center, Main Bazaar DI Khan", price: 2999, oldPrice: 5999, discount: "50% OFF", image: "⌚", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Hot" },
-  { id: "offer-12", keyword: "watch", title: "Ladies Watch Elegant", store: "Time Center, DI Khan", price: 1999, oldPrice: 3499, discount: "43% OFF", image: "⌚", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Gift" },
-  { id: "offer-13", keyword: "bag", title: "Ladies Handbag Imported", store: "Bag Palace, DI Khan", price: 1799, oldPrice: 2999, discount: "40% OFF", image: "👜", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "New" },
-  { id: "offer-14", keyword: "bag", title: "School Bag Strong + Waterproof", store: "Bag Palace, DI Khan", price: 1499, oldPrice: 2299, discount: "35% OFF", image: "🎒", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "School" },
-  { id: "offer-15", keyword: "perfume", title: "Oud Perfume 100ml", store: "Attar & Perfume House, DI Khan", price: 1899, oldPrice: 3499, discount: "46% OFF", image: "🧴", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Hot" },
-  { id: "offer-16", keyword: "perfume", title: "French Perfume Set", store: "Perfume Palace, DI Khan", price: 2499, oldPrice: 4499, discount: "44% OFF", image: "🧴", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Gift" },
-  { id: "offer-17", keyword: "shirt", title: "Men Cotton Shirt", store: "Men's Collection, DI Khan", price: 1299, oldPrice: 2199, discount: "41% OFF", image: "👔", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "New" },
-  { id: "offer-18", keyword: "shirt", title: "Men Kurta Premium Cotton", store: "Men's Collection, DI Khan", price: 1799, oldPrice: 2999, discount: "40% OFF", image: "👔", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Eid" },
-  { id: "offer-19", keyword: "makeup", title: "Bridal Makeup Kit Complete", store: "Beauty Center, DI Khan", price: 3499, oldPrice: 5999, discount: "42% OFF", image: "💄", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Bridal" },
-  { id: "offer-20", keyword: "jewellery", title: "Artificial Jewellery Set", store: "Jewellery House, DI Khan", price: 1999, oldPrice: 3999, discount: "50% OFF", image: "💎", whatsapp: WHATSAPP, city: "Dera Ismail Khan", tag: "Bridal" },
+  { id: "offer-1", title: "Summer Kurti Collection", brand: "Gul Ahmed", category: "Fashion", price: 2499, oldPrice: 3999, discount: "38% OFF", emoji: "👗", desc: "Premium summer kurtis — breathable lawn, new designs." },
+  { id: "offer-2", title: "Men's Casual Shalwar Kameez", brand: "J.", category: "Fashion", price: 3499, oldPrice: 4999, discount: "30% OFF", emoji: "👔", desc: "Classic fit shalwar kameez for daily + Eid wear." },
+  { id: "offer-3", title: "Women's Luxury Lawn 3pc", brand: "Sana Safinaz", category: "Fashion", price: 4999, oldPrice: 7999, discount: "37% OFF", emoji: "🌸", desc: "Luxury lawn 3 piece with embroidered dupatta." },
+  { id: "offer-4", title: "Sneakers - Air Style", brand: "Nike Style", category: "Fashion", price: 5999, oldPrice: 8999, discount: "33% OFF", emoji: "👟", desc: "Lightweight sneakers for daily walk + gym." },
+  { id: "offer-5", title: "Leather Handbag", brand: "Borjan", category: "Fashion", price: 3299, oldPrice: 4599, discount: "28% OFF", emoji: "👜", desc: "Premium leather handbag — multiple colors." },
+  { id: "offer-6", title: "Men's Denim Jeans", brand: "Levi's Style", category: "Fashion", price: 2799, oldPrice: 3999, discount: "30% OFF", emoji: "👖", desc: "Stretch denim jeans — slim fit, all sizes." },
+  { id: "offer-7", title: "Hijab Collection - 5 Pack", brand: "Hijab House", category: "Fashion", price: 1999, oldPrice: 2999, discount: "33% OFF", emoji: "🧕", desc: "Soft chiffon hijabs — 5 trendy colors pack." },
+  { id: "offer-8", title: "Kids Eid Dress", brand: "Minnie Minors", category: "Fashion", price: 2199, oldPrice: 3299, discount: "33% OFF", emoji: "👧", desc: "Cute Eid dress for kids — comfortable + stylish." },
+  { id: "offer-9", title: "Wrist Watch - Classic", brand: "Curren", category: "Fashion", price: 4499, oldPrice: 6499, discount: "31% OFF", emoji: "⌚", desc: "Classic wrist watch — steel strap, water resistant." },
+  { id: "offer-10", title: "Sunglasses - UV Protect", brand: "Ray Style", category: "Fashion", price: 1499, oldPrice: 2499, discount: "40% OFF", emoji: "🕶️", desc: "UV protection sunglasses — stylish frames." },
+  { id: "offer-11", title: "Women's Abaya - Black", brand: "Abaya Mart", category: "Fashion", price: 3999, oldPrice: 5999, discount: "33% OFF", emoji: "🖤", desc: "Elegant black abaya — soft nidha fabric." },
+  { id: "offer-12", title: "Men's Polo T-Shirt", brand: "Outfitters", category: "Fashion", price: 1799, oldPrice: 2599, discount: "31% OFF", emoji: "👕", desc: "Premium cotton polo — 4 colors available." },
+  { id: "offer-13", title: "Bridal Lehenga", brand: "HSY Style", category: "Fashion", price: 24999, oldPrice: 39999, discount: "37% OFF", emoji: "👰", desc: "Heavy embroidered bridal lehenga — made to order." },
+  { id: "offer-14", title: "Ladies Sandals", brand: "Stylo", category: "Fashion", price: 2299, oldPrice: 3299, discount: "30% OFF", emoji: "👡", desc: "Comfortable daily sandals — soft sole." },
+  { id: "offer-15", title: "Men's Formal Suit", brand: "Cambridge", category: "Fashion", price: 12999, oldPrice: 18999, discount: "32% OFF", emoji: "🤵", desc: "2-piece formal suit — perfect fitting." },
+  { id: "offer-16", title: "Dupatta Collection", brand: "Khaadi", category: "Fashion", price: 999, oldPrice: 1499, discount: "33% OFF", emoji: "🧣", desc: "Printed lawn dupattas — 3 pack combo." },
+  { id: "offer-17", title: "Winter Hoodie", brand: "Breakout", category: "Fashion", price: 2499, oldPrice: 3599, discount: "31% OFF", emoji: "🧥", desc: "Warm fleece hoodie — unisex, all sizes." },
+  { id: "offer-18", title: "Gold Plated Earrings", brand: "Damas Style", category: "Fashion", price: 1299, oldPrice: 1999, discount: "35% OFF", emoji: "💎", desc: "Gold plated earrings — wedding + party wear." },
+  { id: "offer-19", title: "Men's Peshawari Chappal", brand: "Peshawari", category: "Fashion", price: 2999, oldPrice: 4299, discount: "30% OFF", emoji: "🩴", desc: "Original Peshawari chappal — pure leather." },
+  { id: "offer-20", title: "Women's Maxi Dress", brand: "Limelight", category: "Fashion", price: 3599, oldPrice: 5299, discount: "32% OFF", emoji: "💃", desc: "Floral maxi dress — summer special." },
 ];
 
 async function main() {
-  console.log("Loading offers...");
-
-  // Build one unified object per offer with both `store` and `url` fields,
-  // so StarView and /api/offers read the same shape.
-  const withUrl = OFFERS.map((o) => ({
-    ...o,
-    url: `https://wa.me/${o.whatsapp}?text=${encodeURIComponent(`Hi! I want: ${o.title} - Rs ${o.price}`)}`,
-  }));
-
-  for (const o of withUrl) {
-    await redis.set(`offer:${o.id}`, JSON.stringify(o));
-    await redis.sadd("offers:all", o.id);
-    await redis.sadd(`offers:${o.keyword}`, o.id);
+  for (const offer of OFFERS) {
+    await redis.set(`offer:${offer.id}`, offer);
+    await redis.sadd("offers:all", offer.id);
   }
-
-  // This is the key your app actually reads in lib/redis.ts getOffers()
-  await redis.set("aether:offers", JSON.stringify(withUrl));
-
-  console.log(`Done! ${withUrl.length} offers.`);
-  process.exit(0);
+  console.log(`✅ Seeded ${OFFERS.length} offers`);
 }
 
 main().catch((e) => {

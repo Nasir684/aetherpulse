@@ -5,7 +5,7 @@ import { immer } from "zustand/middleware/immer";
 import { v4 as uuid } from "uuid";
 import { Particle, Galaxy, Mission, UserAction } from "@/types";
 import { extractKeywords } from "@/lib/keywords";
-import { offlineNext } from "@/lib/ai/synthesize";
+import { offlineNext } from "@/lib/synthesize";
 import { saveState, loadState, clearState } from "@/lib/storage";
 
 const COLORS = [
@@ -52,6 +52,16 @@ function getGalaxyLabel(count: number): Galaxy["label"] {
   return "Active";
 }
 
+// FIX: Old code generated x/y TWICE with two Math.random() calls — position.x !== x.
+// Canvas used one, physics used the other, so particles teleported on first frame.
+// Now one spawn point, shared by both.
+function spawnPoint(w: number, h: number) {
+  return {
+    x: w * 0.3 + Math.random() * w * 0.4,
+    y: h * 0.3 + Math.random() * h * 0.4,
+  };
+}
+
 export const useSimulation = create<SimulationStore>()(
   immer((set, get) => ({
     particles: [],
@@ -87,9 +97,11 @@ export const useSimulation = create<SimulationStore>()(
     addParticle: (title, content = "") =>
       set((s) => {
         const text = (content.trim() || title.trim()).slice(0, 2000);
+        if (!text) return; // FIX: Old code created "Untitled Idea" particles from empty input
         const keywords = extractKeywords(text);
         const id = uuid();
         const now = Date.now();
+        const spawn = spawnPoint(s.width, s.height);
 
         let galaxy = s.galaxies.find((g) =>
           g.topKeywords.some((k) => keywords.includes(k))
@@ -114,7 +126,7 @@ export const useSimulation = create<SimulationStore>()(
 
         const particle: Particle = {
           id,
-          title: title.trim() || "Untitled Idea",
+          title: title.trim().slice(0, 80) || "Untitled Idea",
           content: text,
           text,
           keywords,
@@ -126,12 +138,9 @@ export const useSimulation = create<SimulationStore>()(
           borderLinks: [],
           mass: 1,
           energy: 1,
-          position: {
-            x: s.width * 0.3 + Math.random() * s.width * 0.4,
-            y: s.height * 0.3 + Math.random() * s.height * 0.4,
-          },
-          x: s.width * 0.3 + Math.random() * s.width * 0.4,
-          y: s.height * 0.3 + Math.random() * s.height * 0.4,
+          position: { ...spawn },
+          x: spawn.x,
+          y: spawn.y,
           vx: 0,
           vy: 0,
           radius: 12,
@@ -156,8 +165,11 @@ export const useSimulation = create<SimulationStore>()(
     nextParticle: async (parentId) => {
       const parent = get().particles.find((p) => p.id === parentId);
       if (!parent) return;
-      const rejected = parent.text;
-      const childText = offlineNext(parent.text, get().rejectedDirections[get().rejectedDirections.length - 1] ?? "");
+      // FIX: Old code used parent.text only — empty if particle stored in content. Use content || text.
+      const parentText = parent.content || parent.text || parent.title || "";
+      const rejected = parentText;
+      const lastRejected = get().rejectedDirections[get().rejectedDirections.length - 1] ?? "";
+      const childText = offlineNext(parentText, lastRejected);
       set((s) => {
         s.nextCount += 1;
         s.rejectedDirections.push(rejected);
@@ -246,15 +258,17 @@ export const useSimulation = create<SimulationStore>()(
       set((s) => {
         const p = s.particles.find((x) => x.id === particleId);
         if (!p) return;
+        const clean = newText.trim();
+        if (!clean) return; // FIX: Old code created empty improved version
         const id = uuid();
         const now = Date.now();
         const child: Particle = {
           ...p,
           id,
-          title: newText.slice(0, 80),
-          content: newText,
-          text: newText,
-          keywords: extractKeywords(newText),
+          title: clean.slice(0, 80),
+          content: clean,
+          text: clean,
+          keywords: extractKeywords(clean),
           parentIds: [p.id],
           parentAuthors: [p.authorId],
           version: p.version + 1,
@@ -297,18 +311,21 @@ export const useSimulation = create<SimulationStore>()(
         if (!g) return;
         const newGalaxyId = uuid();
         const copies = s.particles.filter((p) => p.galaxyId === galaxyId);
-        const idMap = new Map<string, string>();
-        copies.forEach((p) => {
-          const newId = uuid();
-          idMap.set(p.id, newId);
-          s.particles.push({
-            ...p,
-            id: newId,
-            galaxyId: newGalaxyId,
-            visibility: "Private",
-            parentAuthors: [...p.parentAuthors, p.authorId],
-          });
-        });
+        // FIX: Old code pushed copies while iterating + used copies[0]?.id for action.
+        // If galaxy had 0 particles, action logged empty particleId.
+        // Now builds copies first, then pushes.
+        const newParticles = copies.map((p) => ({
+          ...p,
+          id: uuid(),
+          galaxyId: newGalaxyId,
+          visibility: "Private" as const,
+          parentAuthors: [...p.parentAuthors, p.authorId],
+          // FIX: Old fork kept old position — forked particles stacked on top of originals.
+          position: { x: p.x + 40, y: p.y + 40 },
+          x: p.x + 40,
+          y: p.y + 40,
+        }));
+        s.particles.push(...newParticles);
         s.galaxies.push({
           ...g,
           id: newGalaxyId,
@@ -317,7 +334,7 @@ export const useSimulation = create<SimulationStore>()(
           founderId: "me",
           particleCount: copies.length,
         });
-        s.actions.push({ userId: "me", particleId: copies[0]?.id ?? "", action: "FORK", timestamp: Date.now() });
+        s.actions.push({ userId: "me", particleId: newParticles[0]?.id ?? "", action: "FORK", timestamp: Date.now() });
         s.lastMessage = `Forked galaxy: "${g.name}" to Private`;
         get().persist();
       }),

@@ -70,4 +70,14 @@ export const redis = {
   },
 };
 
+export async function getGalaxies(): Promise<any[]> {
+  const ids = await redis.smembers("galaxies:all");
+  const galaxies = [];
+  for (const id of ids) {
+    const g = await redis.get(`galaxy:${id}`);
+    if (g) galaxies.push(typeof g === "string" ? JSON.parse(g) : g);
+  }
+  return galaxies;
+}
+
 export default redis;

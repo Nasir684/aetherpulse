@@ -8,6 +8,7 @@ import ControlPanel from "@/components/ControlPanel";
 import IdeaCard from "@/components/IdeaCard";
 import BlackHole from "@/components/BlackHole";
 import { useSimulation } from "@/store/useSimulation";
+import type { Particle } from "@/store/useSimulation";
 import { suggestForGenericQuestion } from "@/lib/intent-algorithm";
 
 type Galaxy = {
@@ -17,6 +18,18 @@ type Galaxy = {
   emoji: string;
   description: string;
   stars: string[];
+};
+
+type SuggestionStar = { slug: string; name: string; reason: string };
+type SuggestionExport = { format: string; label: string };
+type Suggestion = {
+  headline: string;
+  subHeadline: string;
+  advancedStars?: SuggestionStar[];
+  exportSuggestions?: SuggestionExport[];
+  showOffers?: boolean;
+  originalQuestion?: string;
+  offerKeyword?: string;
 };
 
 const CATEGORIES = [
@@ -35,7 +48,7 @@ export default function Home() {
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedGalaxy, setSelectedGalaxy] = useState<Galaxy | null>(null);
-  const [suggestion, setSuggestion] = useState<any>(null);
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [showGalaxies, setShowGalaxies] = useState(false);
 
   useEffect(() => {
@@ -63,7 +76,7 @@ export default function Home() {
     fetch("/api/galaxies")
       .then((r) => r.json())
       .then((data) => setGalaxies(data.galaxies || []))
-      .catch(() => {});
+      .catch(() => { /* ignore */ });
   }, []);
 
   const handleSwallow = (id: string) => {
@@ -71,13 +84,13 @@ export default function Home() {
     const next = [...selectedIds, id];
     setSelectedIds(next);
     if (next.length >= 2) {
-      const p1: any = particles.find((p: any) => p.id === next[0]);
-      const p2: any = particles.find((p: any) => p.id === next[1]);
+      const p1: Particle | undefined = particles.find((p) => p.id === next[0]);
+      const p2: Particle | undefined = particles.find((p) => p.id === next[1]);
       const title1 = p1?.content || p1?.title || p1?.text || "";
       const title2 = p2?.content || p2?.title || p2?.text || "";
       try {
         localStorage.setItem("blackhole_parents", JSON.stringify([title1, title2]));
-      } catch {}
+      } catch { /* ignore */ }
       setTimeout(() => {
         setShowBlackHole(false);
         setSelectedIds([]);
@@ -89,7 +102,7 @@ export default function Home() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!search.trim()) return;
-    const result = suggestForGenericQuestion(search);
+    const result = suggestForGenericQuestion(search) as unknown as Suggestion;
     setSuggestion(result);
     setSelectedGalaxy(null);
     setShowGalaxies(true);
@@ -181,7 +194,7 @@ export default function Home() {
                 <h2 className="text-lg font-bold">{suggestion.headline}</h2>
                 <p className="text-sm text-gray-400 mb-4">{suggestion.subHeadline}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
-                  {(suggestion.advancedStars || []).map((s: any) => (
+                  {(suggestion.advancedStars || []).map((s) => (
                     <button key={s.slug} className="text-left bg-white/10 hover:bg-white/20 rounded-xl p-3">
                       <div className="font-bold text-sm">⭐ {s.name}</div>
                       <div className="text-xs text-gray-400">{s.reason} → Explore</div>
@@ -189,7 +202,7 @@ export default function Home() {
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {(suggestion.exportSuggestions || []).map((ex: any) => (
+                  {(suggestion.exportSuggestions || []).map((ex) => (
                     <button key={ex.format} className="bg-white text-black px-4 py-2 rounded-full text-xs font-bold">{ex.label}</button>
                   ))}
                 </div>

@@ -42,4 +42,27 @@ export default function OffersPage() {
           ))}
         </div>
 
-        {loading && <p className="text-center text-white/50 py-10">Loading offers... 
+        {loading && <p className="text-center text-white/50 py-10">Loading offers...</p>}
+
+        {!loading && filtered.length === 0 && (
+          <p className="text-center text-white/50 py-10">No offers found. Try another search.</p>
+        )}
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pb-10">
+          {filtered.map((o) => (
+            <a key={o.id} href={o.url} target="_blank" rel="noopener noreferrer" className="rounded-2xl border border-white/10 bg-white/5 p-3 block">
+              {o.image && <img src={o.image} alt={o.title} className="w-full h-32 object-cover rounded-xl" />}
+              <p className="mt-2 text-xs text-white/50">{o.store} • {o.category}</p>
+              <p className="mt-1 text-sm font-bold line-clamp-2">{o.title}</p>
+              <p className="mt-2 text-sm">
+                <span className="font-bold text-orange-400">Rs {o.price}</span>
+                {o.oldPrice && <span className="ml-2 text-xs text-white/40 line-through">Rs {o.oldPrice}</span>}
+              </p>
+              <p className="mt-2 text-xs text-center bg-white text-black rounded-full py-2 font-bold">View Deal →</p>
+            </a>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}

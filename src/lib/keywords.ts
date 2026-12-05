@@ -7,6 +7,7 @@ const STOP_WORDS = new Set([
   "are", "was", "were", "been", "being", "your", "you",
   "our", "their", "they", "them", "then", "than",
   "about", "into", "over", "under", "after", "before",
+  "a", "an", "is", "in", "on", "at", "to", "of", "it", "its",
 ]);
 
 export function extractKeywords(text: string): string[] {
@@ -17,16 +18,22 @@ export function extractKeywords(text: string): string[] {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, " "); // keep letters + numbers, any language
 
-  const unique = new Set<string>();
+  // FIX: Old code did `if (unique.size >= 12) break` inside the loop.
+  // That returned the FIRST 12 words, not the most important 12.
+  // "the quick brown fox..." would return filler words if they came first.
+  // Now counts frequency and returns top 12 by frequency.
+  const counts = new Map<string, number>();
 
   for (const word of normalized.split(/\s+/)) {
     if (word.length > 2 && !STOP_WORDS.has(word)) {
-      unique.add(word);
+      counts.set(word, (counts.get(word) ?? 0) + 1);
     }
-    if (unique.size >= 12) break;
   }
 
-  return Array.from(unique);
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([word]) => word);
 }
 
 export function relevanceScore(
@@ -37,15 +44,18 @@ export function relevanceScore(
     return { score: 0, matches: 0 };
   }
 
-  // FIXED: was `value.toLower()` + missing `)` in Copilot paste
   const available = new Set(galaxyKeywords.map((value) => value.toLowerCase()));
 
-  const matches = typedKeywords.filter((keyword) =>
-    available.has(keyword.toLowerCase())
+  // FIX: Old code counted duplicates. Typing "ai ai ai ai" = 4 matches = 100% score.
+  // Now dedupes typed keywords first.
+  const uniqueTyped = Array.from(new Set(typedKeywords.map((k) => k.toLowerCase())));
+
+  const matches = uniqueTyped.filter((keyword) =>
+    available.has(keyword)
   ).length;
 
   return {
     matches,
-    score: Math.round((matches / typedKeywords.length) * 100),
+    score: Math.round((matches / uniqueTyped.length) * 100),
   };
-}
+  }

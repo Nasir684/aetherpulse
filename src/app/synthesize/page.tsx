@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSimulation } from "@/store/useSimulation";
-import { AI_CONSENT_MESSAGE } from "@/lib/synthesis";
+import { AI_CONSENT_MESSAGE } from "@/lib/synthesize";
 import { localFallback } from "@/lib/localFallback";
 
 export default function SynthesizePage() {

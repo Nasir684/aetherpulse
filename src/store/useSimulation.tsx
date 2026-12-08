@@ -53,6 +53,8 @@ type SimulationState = {
   missions: Mission[];
   selectedId: string | null;
   lastMessage: string;
+  canvasWidth: number;
+  canvasHeight: number;
   addParticle: (text: string, description?: string) => void;
   removeParticle: (id: string) => void;
   clearParticles: () => void;
@@ -61,6 +63,7 @@ type SimulationState = {
   setSelectedId: (id: string | null) => void;
   selectParticle: (id: string | null) => void;
   setLastMessage: (msg: string) => void;
+  setSize: (width: number, height?: number) => void;
   loadFromStorage: () => void;
   forgetMe: () => void;
   nextParticle: (id?: string) => void;
@@ -88,6 +91,8 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   missions: [],
   selectedId: null,
   lastMessage: "",
+  canvasWidth: 1200,
+  canvasHeight: 800,
 
   addParticle: (text: string, description?: string) => {
     const cleanText = text.trim().slice(0, 200);
@@ -145,6 +150,23 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   selectParticle: (id: string | null) => set({ selectedId: id }),
 
   setLastMessage: (msg: string) => set({ lastMessage: msg }),
+
+  setSize: (width: number, height?: number) => {
+    // Called by ParticleCanvas on resize: setSize(w, h)
+    // Also supports setSize(size) — sets selected particle size
+    if (typeof height === "number") {
+      set({ canvasWidth: width, canvasHeight: height });
+    } else {
+      const selectedId = get().selectedId;
+      if (selectedId) {
+        set((s) => ({
+          particles: s.particles.map((p) => (p.id === selectedId ? { ...p, size: width } : p)),
+        }));
+      } else {
+        set({ canvasWidth: width });
+      }
+    }
+  },
 
   loadFromStorage: () => {
     try {

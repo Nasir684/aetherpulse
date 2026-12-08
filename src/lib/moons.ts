@@ -1,6 +1,5 @@
 // lib/moons.ts — 30 Moons per Star, 3 Types: Facts, Ideas, Actions
 // Pattern: 10 Facts + 10 Ideas + 10 Actions = 30 Moons
-// Works offline, no AI cost, cached in Redis for 7 days
 
 export type Moon = {
   id: string;

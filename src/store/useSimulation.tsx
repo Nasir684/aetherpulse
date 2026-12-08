@@ -18,6 +18,15 @@ export type Particle = {
   size: number;
 };
 
+export type Galaxy = {
+  id: string;
+  name: string;
+  category: string;
+  emoji: string;
+  description: string;
+  stars: string[];
+};
+
 type Mission = {
   id: string;
   title: string;
@@ -26,11 +35,17 @@ type Mission = {
 
 type SimulationState = {
   particles: Particle[];
+  galaxies: Galaxy[];
   missions: Mission[];
+  selectedId: string | null;
+  lastMessage: string;
   addParticle: (text: string, description?: string) => void;
   removeParticle: (id: string) => void;
   clearParticles: () => void;
   updateParticle: (id: string, patch: Partial<Particle>) => void;
+  setGalaxies: (galaxies: Galaxy[]) => void;
+  setSelectedId: (id: string | null) => void;
+  setLastMessage: (msg: string) => void;
   loadFromStorage: () => void;
   forgetMe: () => void;
 };
@@ -43,7 +58,10 @@ function randomColor() {
 
 export const useSimulation = create<SimulationState>((set, get) => ({
   particles: [],
+  galaxies: [],
   missions: [],
+  selectedId: null,
+  lastMessage: "",
 
   addParticle: (text: string, description?: string) => {
     const cleanText = text.trim().slice(0, 200);
@@ -81,6 +99,12 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       particles: s.particles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     })),
 
+  setGalaxies: (galaxies: Galaxy[]) => set({ galaxies }),
+
+  setSelectedId: (id: string | null) => set({ selectedId: id }),
+
+  setLastMessage: (msg: string) => set({ lastMessage: msg }),
+
   loadFromStorage: () => {
     try {
       const raw = localStorage.getItem("aetherpulse_particles");
@@ -95,6 +119,6 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     try {
       localStorage.removeItem("aetherpulse_particles");
     } catch { /* ignore */ }
-    set({ particles: [], missions: [] });
+    set({ particles: [], missions: [], selectedId: null, lastMessage: "" });
   },
 }));

@@ -1,4 +1,4 @@
-import { Particle, SynthesisResult } from "@/types";
+import type { Particle, SynthesisResult } from "@/types";
 import { localFallback } from "@/lib/localFallback";
 
 // v2.1 — Birth is core. offlineNext must never repeat, must branch.

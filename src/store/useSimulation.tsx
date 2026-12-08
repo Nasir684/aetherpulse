@@ -16,6 +16,7 @@ export type Particle = {
   keywords: string[];
   parentIds: string[];
   authorId: string;
+  energy: number;
   x: number;
   y: number;
   vx: number;
@@ -101,6 +102,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       keywords: keywordsFrom(`${cleanText} ${cleanDesc}`),
       parentIds: [],
       authorId: "anonymous",
+      energy: 100,
       x: 100 + Math.random() * 600,
       y: 100 + Math.random() * 300,
       vx: (Math.random() - 0.5) * 2,
@@ -150,6 +152,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
             version: p.version ?? 1,
             galaxyId: p.galaxyId || "",
             authorId: p.authorId || "anonymous",
+            energy: p.energy ?? 100,
           })) as Particle[];
           set({ particles: fixed });
         }
@@ -161,7 +164,6 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     try {
       localStorage.removeItem("aetherpulse_particles");
     } catch { /* ignore */ }
-    // Anonymize author, keep ideas — matches "Forget Me" in page.tsx
     set((s) => ({
       particles: s.particles.map((p) => ({ ...p, authorId: "anonymous" })),
       missions: [],
@@ -183,9 +185,9 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     const targetId = id || get().selectedId;
     if (!targetId) return;
     set((s) => ({
-      particles: s.particles.map((p) => (p.id === targetId ? { ...p, mass: p.mass + 1 } : p)),
+      particles: s.particles.map((p) => (p.id === targetId ? { ...p, mass: p.mass + 1, energy: p.energy + 10 } : p)),
       missions: [...s.missions, { id: `m-${Date.now()}`, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
-      lastMessage: "Kept! Mass +1",
+      lastMessage: "Kept! Mass +1, Energy +10",
     }));
   },
 
@@ -212,6 +214,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       version: p.version + 1,
       keywords: keywordsFrom(improvedText),
       parentIds: [p.id],
+      energy: 100,
     };
     set((s) => ({ particles: [...s.particles, child], selectedId: child.id, lastMessage: `Improved! Created v${child.version}.` }));
   },

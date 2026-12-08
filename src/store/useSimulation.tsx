@@ -77,7 +77,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       ...g,
       label: g.label || g.name || g.id,
       brightness: typeof g.brightness === "number" ? g.brightness : 1,
-      status: g.status || "active",
+      status: g.status || "Private",
     }));
     set({ galaxies: fixed });
   },
@@ -149,7 +149,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     if (!targetId) return;
     set((s) => ({
       particles: s.particles.map((p) => (p.id === targetId ? { ...p, mass: p.mass + 1, energy: p.energy + 10 } : p)),
-      missions: [...s.missions, { id: `m-${Date.now()}`, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
+      missions: [...s.missions, { id: `m-${Date.now()}`, particleId: targetId, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
       lastMessage: "Kept! Mass +1, Energy +10",
     }));
   },
@@ -158,7 +158,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     const targetId = id || get().selectedId;
     if (!targetId) return;
     set((s) => ({
-      missions: [...s.missions, { id: `m-${Date.now()}`, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
+      missions: [...s.missions, { id: `m-${Date.now()}`, particleId: targetId, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
       lastMessage: "DO IT! Created personal mission.",
     }));
   },
@@ -215,7 +215,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       set({ lastMessage: "No galaxy selected to fork." });
       return;
     }
-    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)`, label: `${g.label || g.name} (Private Copy)`, brightness: g.brightness ?? 1, status: g.status || "active" };
+    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)`, label: `${g.label || g.name} (Private Copy)`, brightness: g.brightness ?? 1, status: g.status || "Private" };
     set((s) => ({ galaxies: [...s.galaxies, copy], lastMessage: `Forked ${g.name} to Private.` }));
   },
 }));

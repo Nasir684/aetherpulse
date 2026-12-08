@@ -49,7 +49,8 @@ export default function ControlPanel() {
       setImproveText(selected.content);
       setShowImprove(false);
     }
-  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id]);
 
   const typedKeywords = extractKeywords(input);
   const selectedGalaxy = galaxies.find((g) => g.id === selected?.galaxyId);
@@ -217,4 +218,4 @@ export default function ControlPanel() {
       </div>
     </aside>
   );
-                  }
+                    }

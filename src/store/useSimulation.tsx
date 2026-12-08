@@ -14,6 +14,7 @@ export type Particle = {
   mass: number;
   version: number;
   keywords: string[];
+  parentIds: string[];
   x: number;
   y: number;
   vx: number;
@@ -96,6 +97,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       mass: 1,
       version: 1,
       keywords: keywordsFrom(`${cleanText} ${cleanDesc}`),
+      parentIds: [],
       x: 100 + Math.random() * 600,
       y: 100 + Math.random() * 300,
       vx: (Math.random() - 0.5) * 2,
@@ -132,8 +134,19 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     try {
       const raw = localStorage.getItem("aetherpulse_particles");
       if (raw) {
-        const parsed = JSON.parse(raw) as Particle[];
-        if (Array.isArray(parsed)) set({ particles: parsed });
+        const parsed = JSON.parse(raw) as Partial<Particle>[];
+        if (Array.isArray(parsed)) {
+          // Backfill old saved particles that don't have parentIds yet
+          const fixed = parsed.map((p) => ({
+            ...p,
+            parentIds: p.parentIds || [],
+            keywords: p.keywords || [],
+            mass: p.mass ?? 1,
+            version: p.version ?? 1,
+            galaxyId: p.galaxyId || "",
+          })) as Particle[];
+          set({ particles: fixed });
+        }
       }
     } catch { /* ignore */ }
   },
@@ -186,6 +199,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       description: improvedText,
       version: p.version + 1,
       keywords: keywordsFrom(improvedText),
+      parentIds: [p.id],
     };
     set((s) => ({ particles: [...s.particles, child], selectedId: child.id, lastMessage: `Improved! Created v${child.version}.` }));
   },

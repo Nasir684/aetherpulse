@@ -39,6 +39,7 @@ export type Galaxy = {
   description: string;
   stars: string[];
   topKeywords: string[];
+  brightness: number;
 };
 
 type Mission = {
@@ -146,7 +147,12 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     })),
 
   setGalaxies: (galaxies: Galaxy[]) => {
-    const fixed = galaxies.map((g) => ({ ...g, label: g.label || g.name || g.id }));
+    // Backfill label + brightness for galaxies that don't have them yet
+    const fixed = galaxies.map((g) => ({
+      ...g,
+      label: g.label || g.name || g.id,
+      brightness: typeof g.brightness === "number" ? g.brightness : 1,
+    }));
     set({ galaxies: fixed });
   },
 
@@ -176,8 +182,6 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   toggleRunning: () => set((s) => ({ isRunning: !s.isRunning, lastMessage: s.isRunning ? "Paused." : "Running." })),
 
   stepPhysics: (dt?: number) => {
-    // Called every animation frame by ParticleCanvas: stepPhysics() or stepPhysics(dt)
-    // Moves particles, bounces them off canvas edges, keeps them inside.
     if (!get().isRunning) return;
     const step = typeof dt === "number" && dt > 0 ? Math.min(dt, 0.05) : 1;
     const { canvasWidth, canvasHeight } = get();
@@ -316,7 +320,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       set({ lastMessage: "No galaxy selected to fork." });
       return;
     }
-    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)`, label: `${g.label || g.name} (Private Copy)` };
+    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)`, label: `${g.label || g.name} (Private Copy)`, brightness: g.brightness ?? 1 };
     set((s) => ({ galaxies: [...s.galaxies, copy], lastMessage: `Forked ${g.name} to Private.` }));
   },
 }));

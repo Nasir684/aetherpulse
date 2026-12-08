@@ -67,6 +67,7 @@ type SimulationState = {
   setSize: (width: number, height?: number) => void;
   setIsRunning: (running: boolean) => void;
   toggleRunning: () => void;
+  stepPhysics: (dt?: number) => void;
   loadFromStorage: () => void;
   forgetMe: () => void;
   nextParticle: (id?: string) => void;
@@ -173,6 +174,28 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   setIsRunning: (running: boolean) => set({ isRunning: running }),
 
   toggleRunning: () => set((s) => ({ isRunning: !s.isRunning, lastMessage: s.isRunning ? "Paused." : "Running." })),
+
+  stepPhysics: (dt?: number) => {
+    // Called every animation frame by ParticleCanvas: stepPhysics() or stepPhysics(dt)
+    // Moves particles, bounces them off canvas edges, keeps them inside.
+    if (!get().isRunning) return;
+    const step = typeof dt === "number" && dt > 0 ? Math.min(dt, 0.05) : 1;
+    const { canvasWidth, canvasHeight } = get();
+    set((s) => ({
+      particles: s.particles.map((p) => {
+        let x = p.x + p.vx * step * 10;
+        let y = p.y + p.vy * step * 10;
+        let vx = p.vx;
+        let vy = p.vy;
+        const r = p.size || 14;
+        if (x < r) { x = r; vx = Math.abs(vx); }
+        if (x > canvasWidth - r) { x = canvasWidth - r; vx = -Math.abs(vx); }
+        if (y < r) { y = r; vy = Math.abs(vy); }
+        if (y > canvasHeight - r) { y = canvasHeight - r; vy = -Math.abs(vy); }
+        return { ...p, x, y, vx, vy };
+      }),
+    }));
+  },
 
   loadFromStorage: () => {
     try {

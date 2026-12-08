@@ -48,6 +48,10 @@ type SimulationState = {
   setLastMessage: (msg: string) => void;
   loadFromStorage: () => void;
   forgetMe: () => void;
+  nextParticle: () => void;
+  keepParticle: (id?: string) => void;
+  doIt: (id?: string) => void;
+  improveParticle: (id?: string) => void;
 };
 
 const COLORS = ["#a78bfa", "#f472b6", "#fb923c", "#34d399", "#60a5fa", "#facc15"];
@@ -120,5 +124,43 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       localStorage.removeItem("aetherpulse_particles");
     } catch { /* ignore */ }
     set({ particles: [], missions: [], selectedId: null, lastMessage: "" });
+  },
+
+  nextParticle: () => {
+    const { particles, selectedId } = get();
+    if (particles.length === 0) return;
+    const idx = particles.findIndex((p) => p.id === selectedId);
+    const next = particles[(idx + 1) % particles.length];
+    set({ selectedId: next.id, lastMessage: `Selected: ${next.title}` });
+  },
+
+  keepParticle: (id?: string) => {
+    const targetId = id || get().selectedId;
+    if (!targetId) return;
+    set({ lastMessage: "Kept! Added to your missions." });
+    set((s) => ({
+      missions: [...s.missions, { id: `m-${Date.now()}`, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
+    }));
+  },
+
+  doIt: (id?: string) => {
+    const targetId = id || get().selectedId;
+    if (!targetId) return;
+    set({ lastMessage: "Let's do it! Starting this idea." });
+  },
+
+  improveParticle: (id?: string) => {
+    const targetId = id || get().selectedId;
+    if (!targetId) return;
+    const p = get().particles.find((x) => x.id === targetId);
+    if (!p) return;
+    set((s) => ({
+      particles: s.particles.map((x) =>
+        x.id === targetId
+          ? { ...x, description: `${x.description}\nImproved: Make it simpler, cheaper, and testable in 1 week.` }
+          : x
+      ),
+      lastMessage: "Improved! Added a simpler next step.",
+    }));
   },
 }));

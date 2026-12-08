@@ -1,11 +1,7 @@
 // src/lib/ai/synthesize.ts
+import type { SynthesisResult } from "@/types";
 
-export type SynthesisResult = {
-  title: string;
-  content: string;
-  noveltyScore: number;
-  source: string;
-};
+export type { SynthesisResult };
 
 export function synthesizeIdeas(ideaA: string, ideaB: string): SynthesisResult {
   const a = (ideaA || "").trim();

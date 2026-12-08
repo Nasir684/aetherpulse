@@ -1,74 +1,87 @@
-import { Particle } from "@/types";
-import {
-  computeForces,
-  applyForces,
-  handleBoundaries,
-  detectCollisions,
-} from "./forces";
+// src/lib/physics/engine.ts — one step of simulation. Used by store.stepPhysics + ParticleCanvas.
+import type { Particle } from "./types";
+import { applyForces, keepInsideBounds } from "./forces";
 
-// NOTE v1.8: This engine is LEGACY / NOT USED by ParticleCanvas anymore.
-// ParticleCanvas does NO tick(), NO physics loop — it just redraws on data change.
-// Keep this file only if another screen still imports it. Do not re-wire it to the canvas.
+export function stepPhysics(
+  particles: Particle[],
+  dt: number,
+  width: number,
+  height: number,
+  isRunning: boolean
+): Particle[] {
+  if (!isRunning) return particles;
+  const moved = applyForces(particles, dt);
+  return moved.map((p) => keepInsideBounds(p, width, height));
+}
 
-export class PhysicsEngine {
-  private lastTime = 0;
-  private accumulator = 0;
-  private readonly fixedDt = 1000 / 60; // 60 Hz physics
+export function createParticle(text: string, description?: string): Particle {
+  const cleanText = text.trim().slice(0, 200);
+  const cleanDesc = (description || "").trim().slice(0, 2000);
+  const now = Date.now();
+  const size = 14 + Math.random() * 10;
+  const COLORS = ["#a78bfa", "#f472b6", "#fb923c", "#34d399", "#60a5fa", "#facc15"];
+  const keywords = `${cleanText} ${cleanDesc}`
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 2)
+    .slice(0, 8);
+  return {
+    id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+    text: cleanText,
+    title: cleanText,
+    content: cleanDesc || cleanText,
+    description: cleanDesc,
+    visibility: "Private",
+    galaxyId: "",
+    mass: 1,
+    version: 1,
+    keywords,
+    parentIds: [],
+    parentAuthors: [],
+    authorId: "anonymous",
+    energy: 100,
+    noveltyScore: 0.5,
+    history: [cleanDesc || cleanText],
+    bornAt: now,
+    createdAt: now,
+    x: 100 + Math.random() * 600,
+    y: 100 + Math.random() * 300,
+    vx: (Math.random() - 0.5) * 2,
+    vy: (Math.random() - 0.5) * 2,
+    radius: size,
+    size,
+    color: COLORS[Math.floor(Math.random() * COLORS.length)],
+  };
+}
 
-  step(
-    particles: Particle[],
-    width: number,
-    height: number,
-    currentTime: number
-  ): { collisions: { a: Particle; b: Particle; energy: number }[] } {
-    if (!particles.length || !width || !height) return { collisions: [] };
-
-    if (this.lastTime === 0) {
-      this.lastTime = currentTime;
-      return { collisions: [] };
-    }
-
-    let frameTime = currentTime - this.lastTime;
-    this.lastTime = currentTime;
-
-    // FIX: Old code only capped large frameTime. Negative frameTime (clock jump)
-    // made accumulator go negative and froze physics forever.
-    if (frameTime < 0) frameTime = 0;
-    if (frameTime > 100) frameTime = 100;
-
-    this.accumulator += frameTime;
-
-    // FIX: Old code concat-ed collisions from every sub-step with no dedupe.
-    // Same pair colliding in 3 sub-steps = 3 duplicate syntheses.
-    const seen = new Set<string>();
-    const allCollisions: { a: Particle; b: Particle; energy: number }[] = [];
-
-    // FIX: Spiral-of-death guard. If tab was backgrounded, accumulator could
-    // run 100s of steps in one frame and freeze the UI. Cap at 3 steps.
-    let steps = 0;
-    while (this.accumulator >= this.fixedDt && steps < 3) {
-      const forces = computeForces(particles);
-      applyForces(particles, forces, this.fixedDt / 16); // normalize
-      handleBoundaries(particles, width, height);
-      const collisions = detectCollisions(particles);
-      for (const c of collisions) {
-        const key = [c.a.id, c.b.id].sort().join("|");
-        if (!seen.has(key)) {
-          seen.add(key);
-          allCollisions.push(c);
-        }
-      }
-      this.accumulator -= this.fixedDt;
-      steps++;
-    }
-    // Drop leftover time instead of letting it pile up
-    if (steps >= 3) this.accumulator = 0;
-
-    return { collisions: allCollisions };
-  }
-
-  reset() {
-    this.lastTime = 0;
-    this.accumulator = 0;
-  }
+export function normalizeParticle(p: Partial<Particle>): Particle {
+  const now = Date.now();
+  const size = p.size ?? p.radius ?? 18;
+  return {
+    id: p.id || `${now}-${Math.random().toString(36).slice(2, 8)}`,
+    text: p.text || p.title || "",
+    title: p.title || p.text || "",
+    content: p.content || p.description || p.text || "",
+    description: p.description || p.content || "",
+    visibility: (p.visibility as Particle["visibility"]) || "Private",
+    galaxyId: p.galaxyId || "",
+    mass: p.mass ?? 1,
+    version: p.version ?? 1,
+    keywords: p.keywords || [],
+    parentIds: p.parentIds || [],
+    parentAuthors: p.parentAuthors || [],
+    authorId: p.authorId || "anonymous",
+    energy: p.energy ?? 100,
+    noveltyScore: p.noveltyScore ?? 0.5,
+    history: p.history || [p.content || p.text || ""],
+    bornAt: typeof p.bornAt === "number" ? p.bornAt : typeof p.createdAt === "number" ? p.createdAt : now,
+    createdAt: typeof p.createdAt === "number" ? p.createdAt : typeof p.bornAt === "number" ? p.bornAt : now,
+    x: p.x ?? 200,
+    y: p.y ?? 200,
+    vx: p.vx ?? 0,
+    vy: p.vy ?? 0,
+    radius: size,
+    size,
+    color: p.color || "#a78bfa",
+  };
 }

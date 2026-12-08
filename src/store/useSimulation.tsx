@@ -26,6 +26,7 @@ export type Particle = {
 export type Galaxy = {
   id: string;
   name: string;
+  label: string;
   category: string;
   emoji: string;
   description: string;
@@ -122,7 +123,11 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       particles: s.particles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     })),
 
-  setGalaxies: (galaxies: Galaxy[]) => set({ galaxies }),
+  setGalaxies: (galaxies: Galaxy[]) => {
+    // Backfill label from name for galaxies that don't have it yet
+    const fixed = galaxies.map((g) => ({ ...g, label: g.label || g.name || g.id }));
+    set({ galaxies: fixed });
+  },
 
   setSelectedId: (id: string | null) => set({ selectedId: id }),
 
@@ -136,7 +141,6 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<Particle>[];
         if (Array.isArray(parsed)) {
-          // Backfill old saved particles that don't have parentIds yet
           const fixed = parsed.map((p) => ({
             ...p,
             parentIds: p.parentIds || [],
@@ -235,7 +239,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       set({ lastMessage: "No galaxy selected to fork." });
       return;
     }
-    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)` };
+    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)`, label: `${g.label || g.name} (Private Copy)` };
     set((s) => ({ galaxies: [...s.galaxies, copy], lastMessage: `Forked ${g.name} to Private.` }));
   },
 }));

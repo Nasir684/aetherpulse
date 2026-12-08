@@ -3,13 +3,15 @@
 
 import { create } from "zustand";
 
+export type ParticleVisibility = "Private" | "Public" | "Hidden";
+
 export type Particle = {
   id: string;
   text: string;
   title: string;
   content: string;
   description: string;
-  visibility: "Private" | "Public";
+  visibility: ParticleVisibility;
   galaxyId: string;
   mass: number;
   version: number;
@@ -162,6 +164,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
             energy: p.energy ?? 100,
             noveltyScore: p.noveltyScore ?? 0.5,
             history: p.history || [p.content || p.text || ""],
+            visibility: (p.visibility as ParticleVisibility) || "Private",
           })) as Particle[];
           set({ particles: fixed });
         }
@@ -250,7 +253,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     if (!targetId) return;
     set((s) => ({
       particles: s.particles.map((p) =>
-        p.id === targetId ? { ...p, visibility: "Private" as const } : p
+        p.id === targetId ? { ...p, visibility: "Hidden" as const } : p
       ),
       lastMessage: "Hidden! Removed from public discovery.",
     }));

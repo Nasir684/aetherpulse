@@ -14,7 +14,7 @@ export function generateMoons(starName: string, galaxyName: string): Moon[] {
   const s = starName.trim();
   const g = galaxyName.trim();
 
-  const facts: Moon[] = [
+  const facts: Omit<Moon, "id">[] = [
     { type: "fact", emoji: "📖", title: `What is ${s}?`, detail: `${s} is a key idea inside ${g}. It explains the core concept in simple words, so a student in Pakistan can understand it in 2 minutes.` },
     { type: "fact", emoji: "🧠", title: `Why ${s} Matters`, detail: `If you understand ${s}, you understand 80% of ${g}. It connects to daily life, exams, business, and decisions.` },
     { type: "fact", emoji: "📜", title: `History of ${s}`, detail: `How ${s} started, who first explained it, and how it changed over time.` },
@@ -27,7 +27,7 @@ export function generateMoons(starName: string, galaxyName: string): Moon[] {
     { type: "fact", emoji: "🔗", title: `${s} Connects To`, detail: `${s} connects to 3 other stars in ${g}. Tap them to see the full universe.` },
   ];
 
-  const ideas: Moon[] = [
+  const ideas: Omit<Moon, "id">[] = [
     { type: "idea", emoji: "🚀", title: `Business Idea from ${s}`, detail: `How to turn ${s} into a small business in Dera Ismail Khan with Rs 5000 or less.` },
     { type: "idea", emoji: "🏫", title: `School Project on ${s}`, detail: `A 1-week school project: Title, steps, materials, and what to present.` },
     { type: "idea", emoji: "📱", title: `Content Idea: ${s}`, detail: `3 TikTok / YouTube Shorts ideas about ${s} that people will watch.` },
@@ -40,7 +40,7 @@ export function generateMoons(starName: string, galaxyName: string): Moon[] {
     { type: "idea", emoji: "🔮", title: `Future of ${s}`, detail: `What will ${s} look like in 2030? 3 predictions.` },
   ];
 
-  const actions: Moon[] = [
+  const actions: Omit<Moon, "id">[] = [
     { type: "action", emoji: "✅", title: `Do This Today: ${s}`, detail: `One small action in 10 minutes to practice ${s}.` },
     { type: "action", emoji: "📅", title: `7-Day Plan for ${s}`, detail: `Day 1: Learn. Day 2: Practice. Day 3: Teach. Day 4-7: Build. Full plan.` },
     { type: "action", emoji: "📖", title: `Read More About ${s}`, detail: `3 free sources to read about ${s}: Book, YouTube, Website.` },

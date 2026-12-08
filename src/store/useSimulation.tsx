@@ -19,6 +19,7 @@ export type Particle = {
   authorId: string;
   energy: number;
   noveltyScore: number;
+  history: string[];
   x: number;
   y: number;
   vx: number;
@@ -107,6 +108,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       authorId: "anonymous",
       energy: 100,
       noveltyScore: 0.5,
+      history: [cleanDesc || cleanText],
       x: 100 + Math.random() * 600,
       y: 100 + Math.random() * 300,
       vx: (Math.random() - 0.5) * 2,
@@ -128,7 +130,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
 
   updateParticle: (id: string, patch: Partial<Particle>) =>
     set((s) => ({
-      particles: s.particles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      particles: s.particles.map((p) => (p.id === id ? { ...p, ...patch, history: [...p.history, p.content] } : p)),
     })),
 
   setGalaxies: (galaxies: Galaxy[]) => {
@@ -159,6 +161,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
             authorId: p.authorId || "anonymous",
             energy: p.energy ?? 100,
             noveltyScore: p.noveltyScore ?? 0.5,
+            history: p.history || [p.content || p.text || ""],
           })) as Particle[];
           set({ particles: fixed });
         }
@@ -223,6 +226,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       parentAuthors: [p.authorId],
       energy: 100,
       noveltyScore: Math.min(1, (p.noveltyScore || 0.5) + 0.1),
+      history: [...(p.history || []), improvedText],
     };
     set((s) => ({ particles: [...s.particles, child], selectedId: child.id, lastMessage: `Improved! Created v${child.version}.` }));
   },

@@ -83,6 +83,7 @@ function practicalMock(a: Particle, b: Particle): SynthesisResult {
     title: `${first.slice(0, 27)} + ${second.slice(0, 27)}`,
     content: `Practical experiment: apply ${second} to a small, specific challenge related to ${first}. Start with one low-cost 30-minute test: define the problem and a measurable outcome, make a simple prototype using what you already have, then ask one person affected by the problem to try it.`,
     noveltyScore: Math.min(0.9, 0.58 + (first.toLowerCase() === second.toLowerCase() ? 0 : 0.18)),
+    source: "local",
   };
 }
 

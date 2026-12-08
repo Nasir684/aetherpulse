@@ -40,6 +40,7 @@ export type Galaxy = {
   stars: string[];
   topKeywords: string[];
   brightness: number;
+  status: string;
 };
 
 type Mission = {
@@ -147,11 +148,11 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     })),
 
   setGalaxies: (galaxies: Galaxy[]) => {
-    // Backfill label + brightness for galaxies that don't have them yet
     const fixed = galaxies.map((g) => ({
       ...g,
       label: g.label || g.name || g.id,
       brightness: typeof g.brightness === "number" ? g.brightness : 1,
+      status: g.status || "active",
     }));
     set({ galaxies: fixed });
   },
@@ -320,7 +321,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       set({ lastMessage: "No galaxy selected to fork." });
       return;
     }
-    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)`, label: `${g.label || g.name} (Private Copy)`, brightness: g.brightness ?? 1 };
+    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)`, label: `${g.label || g.name} (Private Copy)`, brightness: g.brightness ?? 1, status: g.status || "active" };
     set((s) => ({ galaxies: [...s.galaxies, copy], lastMessage: `Forked ${g.name} to Private.` }));
   },
 }));

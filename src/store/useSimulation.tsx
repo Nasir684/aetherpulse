@@ -50,6 +50,7 @@ type SimulationState = {
   updateParticle: (id: string, patch: Partial<Particle>) => void;
   setGalaxies: (galaxies: Galaxy[]) => void;
   setSelectedId: (id: string | null) => void;
+  selectParticle: (id: string | null) => void;
   setLastMessage: (msg: string) => void;
   loadFromStorage: () => void;
   forgetMe: () => void;
@@ -122,6 +123,8 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   setGalaxies: (galaxies: Galaxy[]) => set({ galaxies }),
 
   setSelectedId: (id: string | null) => set({ selectedId: id }),
+
+  selectParticle: (id: string | null) => set({ selectedId: id }),
 
   setLastMessage: (msg: string) => set({ lastMessage: msg }),
 

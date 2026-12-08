@@ -10,6 +10,10 @@ export type Particle = {
   content: string;
   description: string;
   visibility: "Private" | "Public";
+  galaxyId: string;
+  mass: number;
+  version: number;
+  keywords: string[];
   x: number;
   y: number;
   vx: number;
@@ -25,6 +29,7 @@ export type Galaxy = {
   emoji: string;
   description: string;
   stars: string[];
+  topKeywords: string[];
 };
 
 type Mission = {
@@ -48,17 +53,23 @@ type SimulationState = {
   setLastMessage: (msg: string) => void;
   loadFromStorage: () => void;
   forgetMe: () => void;
-  nextParticle: () => void;
+  nextParticle: (id?: string) => void;
   keepParticle: (id?: string) => void;
   doIt: (id?: string) => void;
-  improveParticle: (id?: string) => void;
+  improveParticle: (id: string, newText?: string) => void;
   publishParticle: (id?: string) => void;
+  hideParticle: (id?: string) => void;
+  forkGalaxy: (galaxyId?: string) => void;
 };
 
 const COLORS = ["#a78bfa", "#f472b6", "#fb923c", "#34d399", "#60a5fa", "#facc15"];
 
 function randomColor() {
   return COLORS[Math.floor(Math.random() * COLORS.length)];
+}
+
+function keywordsFrom(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2).slice(0, 8);
 }
 
 export const useSimulation = create<SimulationState>((set, get) => ({
@@ -77,9 +88,13 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       text: cleanText,
       title: cleanText,
-      content: cleanDesc,
+      content: cleanDesc || cleanText,
       description: cleanDesc,
-      visibility: "Public",
+      visibility: "Private",
+      galaxyId: "",
+      mass: 1,
+      version: 1,
+      keywords: keywordsFrom(`${cleanText} ${cleanDesc}`),
       x: 100 + Math.random() * 600,
       y: 100 + Math.random() * 300,
       vx: (Math.random() - 0.5) * 2,
@@ -88,7 +103,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       size: 14 + Math.random() * 10,
     };
 
-    set((s) => ({ particles: [...s.particles, particle] }));
+    set((s) => ({ particles: [...s.particles, particle], selectedId: particle.id }));
     try {
       localStorage.setItem("aetherpulse_particles", JSON.stringify(get().particles));
     } catch { /* ignore */ }
@@ -127,10 +142,11 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     set({ particles: [], missions: [], selectedId: null, lastMessage: "" });
   },
 
-  nextParticle: () => {
-    const { particles, selectedId } = get();
+  nextParticle: (id?: string) => {
+    const { particles } = get();
     if (particles.length === 0) return;
-    const idx = particles.findIndex((p) => p.id === selectedId);
+    const currentId = id || get().selectedId;
+    const idx = particles.findIndex((p) => p.id === currentId);
     const next = particles[(idx + 1) % particles.length];
     set({ selectedId: next.id, lastMessage: `Selected: ${next.title}` });
   },
@@ -138,31 +154,37 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   keepParticle: (id?: string) => {
     const targetId = id || get().selectedId;
     if (!targetId) return;
-    set({ lastMessage: "Kept! Added to your missions." });
     set((s) => ({
+      particles: s.particles.map((p) => (p.id === targetId ? { ...p, mass: p.mass + 1 } : p)),
       missions: [...s.missions, { id: `m-${Date.now()}`, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
+      lastMessage: "Kept! Mass +1",
     }));
   },
 
   doIt: (id?: string) => {
     const targetId = id || get().selectedId;
     if (!targetId) return;
-    set({ lastMessage: "Let's do it! Starting this idea." });
+    set((s) => ({
+      missions: [...s.missions, { id: `m-${Date.now()}`, title: s.particles.find((p) => p.id === targetId)?.title || "Idea", done: false }],
+      lastMessage: "DO IT! Created personal mission.",
+    }));
   },
 
-  improveParticle: (id?: string) => {
-    const targetId = id || get().selectedId;
-    if (!targetId) return;
-    const p = get().particles.find((x) => x.id === targetId);
+  improveParticle: (id: string, newText?: string) => {
+    const p = get().particles.find((x) => x.id === id);
     if (!p) return;
-    set((s) => ({
-      particles: s.particles.map((x) =>
-        x.id === targetId
-          ? { ...x, description: `${x.description}\nImproved: Make it simpler, cheaper, and testable in 1 week.` }
-          : x
-      ),
-      lastMessage: "Improved! Added a simpler next step.",
-    }));
+    const improvedText = (newText || p.content).trim();
+    const child: Particle = {
+      ...p,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      text: improvedText.slice(0, 200),
+      title: improvedText.slice(0, 200),
+      content: improvedText,
+      description: improvedText,
+      version: p.version + 1,
+      keywords: keywordsFrom(improvedText),
+    };
+    set((s) => ({ particles: [...s.particles, child], selectedId: child.id, lastMessage: `Improved! Created v${child.version}.` }));
   },
 
   publishParticle: (id?: string) => {
@@ -177,5 +199,26 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     try {
       localStorage.setItem("aetherpulse_particles", JSON.stringify(get().particles));
     } catch { /* ignore */ }
+  },
+
+  hideParticle: (id?: string) => {
+    const targetId = id || get().selectedId;
+    if (!targetId) return;
+    set((s) => ({
+      particles: s.particles.map((p) =>
+        p.id === targetId ? { ...p, visibility: "Private" as const } : p
+      ),
+      lastMessage: "Hidden! Removed from public discovery.",
+    }));
+  },
+
+  forkGalaxy: (galaxyId?: string) => {
+    const g = get().galaxies.find((x) => x.id === galaxyId);
+    if (!g) {
+      set({ lastMessage: "No galaxy selected to fork." });
+      return;
+    }
+    const copy: Galaxy = { ...g, id: `fork-${Date.now()}`, name: `${g.name} (Private Copy)` };
+    set((s) => ({ galaxies: [...s.galaxies, copy], lastMessage: `Forked ${g.name} to Private.` }));
   },
 }));

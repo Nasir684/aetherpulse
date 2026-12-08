@@ -52,6 +52,7 @@ type SimulationState = {
   keepParticle: (id?: string) => void;
   doIt: (id?: string) => void;
   improveParticle: (id?: string) => void;
+  publishParticle: (id?: string) => void;
 };
 
 const COLORS = ["#a78bfa", "#f472b6", "#fb923c", "#34d399", "#60a5fa", "#facc15"];
@@ -162,5 +163,19 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       ),
       lastMessage: "Improved! Added a simpler next step.",
     }));
+  },
+
+  publishParticle: (id?: string) => {
+    const targetId = id || get().selectedId;
+    if (!targetId) return;
+    set((s) => ({
+      particles: s.particles.map((p) =>
+        p.id === targetId ? { ...p, visibility: "Public" as const } : p
+      ),
+      lastMessage: "Published! Your idea is now Public.",
+    }));
+    try {
+      localStorage.setItem("aetherpulse_particles", JSON.stringify(get().particles));
+    } catch { /* ignore */ }
   },
 }));

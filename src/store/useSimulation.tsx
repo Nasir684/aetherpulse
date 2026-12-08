@@ -15,6 +15,7 @@ export type Particle = {
   version: number;
   keywords: string[];
   parentIds: string[];
+  parentAuthors: string[];
   authorId: string;
   energy: number;
   noveltyScore: number;
@@ -102,6 +103,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       version: 1,
       keywords: keywordsFrom(`${cleanText} ${cleanDesc}`),
       parentIds: [],
+      parentAuthors: [],
       authorId: "anonymous",
       energy: 100,
       noveltyScore: 0.5,
@@ -149,6 +151,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
           const fixed = parsed.map((p) => ({
             ...p,
             parentIds: p.parentIds || [],
+            parentAuthors: p.parentAuthors || [],
             keywords: p.keywords || [],
             mass: p.mass ?? 1,
             version: p.version ?? 1,
@@ -168,7 +171,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       localStorage.removeItem("aetherpulse_particles");
     } catch { /* ignore */ }
     set((s) => ({
-      particles: s.particles.map((p) => ({ ...p, authorId: "anonymous" })),
+      particles: s.particles.map((p) => ({ ...p, authorId: "anonymous", parentAuthors: p.parentAuthors.map(() => "anonymous") })),
       missions: [],
       selectedId: null,
       lastMessage: "Forgotten. Author set to Anonymous.",
@@ -217,6 +220,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       version: p.version + 1,
       keywords: keywordsFrom(improvedText),
       parentIds: [p.id],
+      parentAuthors: [p.authorId],
       energy: 100,
       noveltyScore: Math.min(1, (p.noveltyScore || 0.5) + 0.1),
     };

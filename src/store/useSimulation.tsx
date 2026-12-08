@@ -55,6 +55,7 @@ type SimulationState = {
   lastMessage: string;
   canvasWidth: number;
   canvasHeight: number;
+  isRunning: boolean;
   addParticle: (text: string, description?: string) => void;
   removeParticle: (id: string) => void;
   clearParticles: () => void;
@@ -64,6 +65,8 @@ type SimulationState = {
   selectParticle: (id: string | null) => void;
   setLastMessage: (msg: string) => void;
   setSize: (width: number, height?: number) => void;
+  setIsRunning: (running: boolean) => void;
+  toggleRunning: () => void;
   loadFromStorage: () => void;
   forgetMe: () => void;
   nextParticle: (id?: string) => void;
@@ -93,6 +96,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   lastMessage: "",
   canvasWidth: 1200,
   canvasHeight: 800,
+  isRunning: true,
 
   addParticle: (text: string, description?: string) => {
     const cleanText = text.trim().slice(0, 200);
@@ -152,8 +156,6 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   setLastMessage: (msg: string) => set({ lastMessage: msg }),
 
   setSize: (width: number, height?: number) => {
-    // Called by ParticleCanvas on resize: setSize(w, h)
-    // Also supports setSize(size) — sets selected particle size
     if (typeof height === "number") {
       set({ canvasWidth: width, canvasHeight: height });
     } else {
@@ -167,6 +169,10 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       }
     }
   },
+
+  setIsRunning: (running: boolean) => set({ isRunning: running }),
+
+  toggleRunning: () => set((s) => ({ isRunning: !s.isRunning, lastMessage: s.isRunning ? "Paused." : "Running." })),
 
   loadFromStorage: () => {
     try {

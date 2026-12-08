@@ -2,6 +2,10 @@
 // Synthesis birth: 2 parents -> 1 child, $0, offline, deterministic.
 // Same pair = same child (so you can re-find it). Different pair = different child.
 
+import type { SynthesisResult } from "@/types";
+
+type LocalResult = SynthesisResult & { cost: 0 };
+
 const TEMPLATES = [
   (a: string, b: string) => `7-Day Test: Use ${a} to improve ${b} every morning. Track 1 number daily. On Day 7, keep what worked.`,
   (a: string, b: string) => `Reverse It: Do ${b} first, then use ${a} to fix the biggest problem.`,
@@ -30,7 +34,7 @@ function clean(s: string, fallback: string): string {
   return (s || "").trim().replace(/\?+$/, "").slice(0, 80) || fallback;
 }
 
-export function localFallback(ideaA: string, ideaB: string) {
+export function localFallback(ideaA: string, ideaB: string): LocalResult {
   const a = clean(ideaA, "this idea");
   const b = clean(ideaB, "that idea");
 
@@ -54,3 +58,5 @@ export function localFallback(ideaA: string, ideaB: string) {
     cost: 0,
   };
 }
+
+export default localFallback;

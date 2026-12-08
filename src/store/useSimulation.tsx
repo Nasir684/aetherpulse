@@ -15,6 +15,7 @@ export type Particle = {
   version: number;
   keywords: string[];
   parentIds: string[];
+  authorId: string;
   x: number;
   y: number;
   vx: number;
@@ -99,6 +100,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       version: 1,
       keywords: keywordsFrom(`${cleanText} ${cleanDesc}`),
       parentIds: [],
+      authorId: "anonymous",
       x: 100 + Math.random() * 600,
       y: 100 + Math.random() * 300,
       vx: (Math.random() - 0.5) * 2,
@@ -124,7 +126,6 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     })),
 
   setGalaxies: (galaxies: Galaxy[]) => {
-    // Backfill label from name for galaxies that don't have it yet
     const fixed = galaxies.map((g) => ({ ...g, label: g.label || g.name || g.id }));
     set({ galaxies: fixed });
   },
@@ -148,6 +149,7 @@ export const useSimulation = create<SimulationState>((set, get) => ({
             mass: p.mass ?? 1,
             version: p.version ?? 1,
             galaxyId: p.galaxyId || "",
+            authorId: p.authorId || "anonymous",
           })) as Particle[];
           set({ particles: fixed });
         }
@@ -159,7 +161,13 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     try {
       localStorage.removeItem("aetherpulse_particles");
     } catch { /* ignore */ }
-    set({ particles: [], missions: [], selectedId: null, lastMessage: "" });
+    // Anonymize author, keep ideas — matches "Forget Me" in page.tsx
+    set((s) => ({
+      particles: s.particles.map((p) => ({ ...p, authorId: "anonymous" })),
+      missions: [],
+      selectedId: null,
+      lastMessage: "Forgotten. Author set to Anonymous.",
+    }));
   },
 
   nextParticle: (id?: string) => {

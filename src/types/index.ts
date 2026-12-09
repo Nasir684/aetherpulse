@@ -59,3 +59,7 @@ export type AetherState = {
   memories: MemoryItem[];
   missions: Mission[];
 };
+// --- Backwards-compat for old v1.8 files still importing this ---
+// In v2, BlackHoleResult IS the synthesis result.
+export type SynthesisResult = BlackHoleResult;
+export type SynthesizeResult = BlackHoleResult;

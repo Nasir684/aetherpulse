@@ -1,74 +1,91 @@
-import { NextResponse } from "next/server";
-import { canSpend, addSpend, getCached, setCached } from "@/lib/billing";
-import { localFallback } from "@/lib/localFallback";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(req: Request) {
-  let body: any = {};
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function clean(s: string) {
+  return s.trim().replace(/\s+/g, " ").slice(0, 1000);
+}
+
+export async function POST(req: NextRequest) {
   try {
-    body = await req.json();
-  } catch {
-    body = {};
-  }
+    const body = await req.json().catch(() => ({}));
+    const a = clean(body.parentA || body.titleA || body.prompt || "");
+    const b = clean(body.parentB || body.titleB || body.memory || "");
 
-  const ideaA = String(body.ideaA || body.parentA || "").trim();
-  const ideaB = String(body.ideaB || body.parentB || "").trim();
-  const forceFresh = body.forceFresh === true;
-
-  if (!ideaA || !ideaB) {
-    return NextResponse.json(localFallback(ideaA || "Idea A", ideaB || "Idea B"));
-  }
-
-  // 1. CACHE FIRST - Save cost, fast response. Skip only if user asked for fresh.
-  if (!forceFresh) {
-    const cached = getCached(ideaA, ideaB);
-    if (cached) return NextResponse.json({ ...cached, source: "cache", cost: 0 });
-  }
-
-  // 2. FREE API SECOND - Try fresh Gemini only if cache missed
-  const apiKey = process.env.GEMINI_API_KEY || process.env.FREE_AI_KEY;
-
-  if (apiKey && canSpend(0.001)) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `Combine into 1 practical experiment: 1) ${ideaA} 2) ${ideaB}. Under 80 words. Give a clear title and a 7-day experiment.`,
-                  },
-                ],
-              },
-            ],
-          }),
-        }
+    if (!a) {
+      return NextResponse.json(
+        { ok: false, source: "error", error: "MISSING_INPUT: Need a claim or idea" },
+        { status: 400 }
       );
-
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        if (text.trim()) {
-          addSpend(0.001);
-          const result = {
-            title: `${ideaA} × ${ideaB}`,
-            content: text,
-            noveltyScore: 0.85,
-            source: "gemini",
-            cost: 0.001,
-          };
-          setCached(ideaA, ideaB, result);
-          return NextResponse.json(result);
-        }
-      }
-    } catch (e) {
-      console.error("Gemini synthesize failed:", e);
     }
-  }
 
-  // 3. LOCAL LAST - Never crash
-  return NextResponse.json(localFallback(ideaA, ideaB));
+    const apiKey = process.env.AI_API_KEY;
+    const baseUrl = (process.env.AI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/").replace(/\/$/, "");
+    const model = process.env.AI_MODEL || "gemini-2.5-flash-lite";
+
+    if (!apiKey) {
+      return NextResponse.json(
+        { ok: false, source: "error", error: "NO_API_KEY: AI_API_KEY is not set on Vercel" },
+        { status: 500 }
+      );
+    }
+
+    const prompt = `You are AetherPulse Black Hole, a truth-pressuring reasoning partner.
+Analyze this claim. Do NOT just agree. Extract claims, check evidence, give confidence and strongest counter-view.
+
+Claim / Input: ${a}
+User memory / context (use only if relevant): ${b || "None"}
+
+Return ONLY valid JSON, no markdown:
+{
+  "title": "Short direct answer, max 12 words",
+  "description": "2-3 sentences: what is supported, what is not",
+  "firstStep": "Strongest counter-view in 1-2 sentences",
+  "experiment": "What we don't know + one next step to verify",
+  "novelty": 70
+}`;
+
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: "You return only valid JSON." },
+          { role: "user", content: prompt },
+        ],
+        temperature: 0.7,
+        max_tokens: 600,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return NextResponse.json(
+        { ok: false, source: "error", error: `AI_HTTP_${res.status}: ${text.slice(0, 300)}` },
+        { status: 502 }
+      );
+    }
+
+    const data = await res.json();
+    const raw = data?.choices?.[0]?.message?.content || "";
+    const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());
+
+    return NextResponse.json({
+      ok: true,
+      source: "ai",
+      title: String(parsed.title || "Analysis").slice(0, 120),
+      description: String(parsed.description || "").slice(0, 1000),
+      firstStep: String(parsed.firstStep || "").slice(0, 500),
+      experiment: String(parsed.experiment || "").slice(0, 500),
+      novelty: Number(parsed.novelty) || 70,
+    });
+  } catch (e: any) {
+    return NextResponse.json(
+      { ok: false, source: "error", error: `SERVER_ERROR: ${e?.message || "Unknown"}` },
+      { status: 500 }
+    );
+  }
 }

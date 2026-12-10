@@ -13,27 +13,26 @@ export async function POST(req: NextRequest) {
     const a = clean(body.parentA || body.titleA || body.prompt || "");
     const b = clean(body.parentB || body.titleB || body.memory || "");
     if (!a) {
-      return NextResponse.json({ ok: false, source: "error", error: "MISSING_INPUT: Need a claim or idea" }, { status: 400 });
+      return NextResponse.json({ ok: false, source: "error", error: "MISSING_INPUT" }, { status: 400 });
     }
-    const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY || process.env.FREE_AI_KEY || process.env.GOOGLE_API_KEY;
-    const baseUrl = (process.env.AI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/").replace(/\/$/, "");
-    const model = process.env.AI_MODEL || "gemini-2.5-flash-lite";
+    const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY || process.env.FREE_AI_KEY;
     if (!apiKey) {
-      return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY: AI_API_KEY is not set on Vercel" }, { status: 500 });
+      return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY in aetherpulse-s569" }, { status: 500 });
     }
-    const prompt = `You are AetherPulse Black Hole, a truth-pressuring reasoning partner. Analyze this claim. Do NOT just agree. Extract claims, check evidence, give confidence and strongest counter-view. Claim: ${a} Context: ${b || "None"} Return ONLY valid JSON, no markdown: { "title": "Short direct answer, max 12 words", "description": "2-3 sentences: what is supported, what is not", "firstStep": "Strongest counter-view in 1-2 sentences", "experiment": "What we don't know + one next step to verify", "novelty": 70 }`;
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const model = process.env.AI_MODEL || "gemini-2.5-flash";
+    const prompt = `You are AetherPulse Black Hole. Analyze this claim. Do NOT just agree. Claim: ${a} Context: ${b || "None"} Return ONLY valid JSON: { "title": "Short direct answer, max 12 words", "description": "2-3 sentences: what is supported, what is not", "firstStep": "Strongest counter-view in 1-2 sentences", "experiment": "What we don't know + one next step", "novelty": 70 }`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: "You return only valid JSON." }, { role: "user", content: prompt }], temperature: 0.7, max_tokens: 600 }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 600 } }),
       signal: AbortSignal.timeout(25000),
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      return NextResponse.json({ ok: false, source: "error", error: `AI_HTTP_${res.status}: ${text.slice(0, 300)}` }, { status: 502 });
+      return NextResponse.json({ ok: false, source: "error", error: `AI_HTTP_${res.status}: ${text.slice(0, 400)}` }, { status: 502 });
     }
     const data = await res.json();
-    const raw = data?.choices?.[0]?.message?.content || "";
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());
     return NextResponse.json({ ok: true, source: "ai", title: String(parsed.title || "Analysis").slice(0, 120), description: String(parsed.description || "").slice(0, 1000), firstStep: String(parsed.firstStep || "").slice(0, 500), experiment: String(parsed.experiment || "").slice(0, 500), novelty: Number(parsed.novelty) || 70 });
   } catch (e: any) {

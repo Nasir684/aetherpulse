@@ -8,14 +8,7 @@ function clean(s: string) {
   return s.trim().replace(/\s+/g, " ").slice(0, 1000);
 }
 
-function parseAI(raw: string, fallbackTitle: string) {
-  const text = raw.trim();
-  if (!text) return null;
-  try { return JSON.parse(text.replace(/```json|```/g, "").trim()); } catch {}
-  const m = text.match(/\{[\s\S]*\}/);
-  if (m) { try { return JSON.parse(m[0]); } catch {} }
-  return { title: fallbackTitle.slice(0, 100), description: text.slice(0, 1000), firstStep: "Ask for the strongest counter-argument.", experiment: "Paste source text for deeper check.", novelty: 70 };
-}
+const HARDCODED_KEY = "PASTE_YOUR_KEY_HERE";
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,44 +17,37 @@ export async function POST(req: NextRequest) {
     const b = clean(body.parentB || body.titleB || body.memory || "");
     if (!a) return NextResponse.json({ ok: false, source: "error", error: "MISSING_INPUT" }, { status: 400 });
 
-    const apiKey = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || process.env.FREE_AI_KEY || "").trim();
-    if (!apiKey) return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY in aetherpulse-s569" }, { status: 500 });
+    const apiKey = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || HARDCODED_KEY || "").trim();
+    if (!apiKey || apiKey === "PASTE_YOUR_KEY_HERE") return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY - paste your key in HARDCODED_KEY" }, { status: 500 });
 
-    // PRIMARY: gemini-2.5-flash
-    const envModel = (process.env.AI_MODEL || "").trim().replace(/^models\//, "").replace(/["'\s]/g, "");
-    const models = envModel ? [envModel, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"] : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
-    const uniqueModels = [...new Set(models)];
-
+    const model = "gemini-3.5-flash-lite";
     const prompt = `Return ONLY JSON: {"title":"Short answer max 12 words","description":"2 sentences: supported vs not","firstStep":"Counter-view 1 sentence","experiment":"Unknown + next step","novelty":70} Claim: ${a} Context: ${b || "None"}`;
 
-    let lastError = "";
-    for (const model of uniqueModels) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 400 } }),
-          signal: AbortSignal.timeout(25000),
-        });
-        if (!res.ok) {
-          const t = await res.text().catch(() => "");
-          lastError = `Model ${model} -> AI_HTTP_${res.status}: ${t.slice(0, 300)}`;
-          console.log(lastError);
-          continue;
-        }
-        const data = await res.json();
-        const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-        if (!raw) { lastError = `Model ${model} -> EMPTY_AI_RESPONSE`; continue; }
-        const parsed = parseAI(raw, a);
-        if (!parsed) { lastError = `Model ${model} -> PARSE_FAILED`; continue; }
-        return NextResponse.json({ ok: true, source: "ai", modelUsed: model, title: String(parsed.title || "Analysis").slice(0, 120), description: String(parsed.description || raw).slice(0, 1000), firstStep: String(parsed.firstStep || "").slice(0, 500), experiment: String(parsed.experiment || "").slice(0, 500), novelty: Number(parsed.novelty) || 70 });
-      } catch (e: any) {
-        lastError = `Model ${model} -> ${e?.message || "Unknown"}`;
-        console.log(lastError);
-        continue;
-      }
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 400 } }),
+      signal: AbortSignal.timeout(25000),
+    });
+
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      return NextResponse.json({ ok: false, source: "error", error: `AI_HTTP_${res.status}: ${t.slice(0, 400)}` }, { status: 502 });
     }
-    return NextResponse.json({ ok: false, source: "error", error: `ALL_MODELS_FAILED: ${lastError}` }, { status: 502 });
+
+    const data = await res.json();
+    const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    if (!raw) return NextResponse.json({ ok: false, source: "error", error: "EMPTY_AI_RESPONSE" }, { status: 502 });
+
+    let parsed: any = null;
+    try { parsed = JSON.parse(raw.replace(/```json|```/g, "").trim()); }
+    catch {
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) { try { parsed = JSON.parse(m[0]); } catch {} }
+    }
+    if (!parsed) return NextResponse.json({ ok: true, source: "ai", title: a.slice(0, 100), description: raw.slice(0, 1000), firstStep: "Ask for counter-argument.", experiment: "Paste source.", novelty: 70 });
+
+    return NextResponse.json({ ok: true, source: "ai", title: String(parsed.title || "Analysis").slice(0, 120), description: String(parsed.description || raw).slice(0, 1000), firstStep: String(parsed.firstStep || "").slice(0, 500), experiment: String(parsed.experiment || "").slice(0, 500), novelty: Number(parsed.novelty) || 70 });
   } catch (e: any) {
     return NextResponse.json({ ok: false, source: "error", error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }

@@ -19,8 +19,7 @@ export async function POST(req: NextRequest) {
     if (!apiKey) {
       return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY in aetherpulse-s569" }, { status: 500 });
     }
-    // Sanitize model: strip models/, quotes, spaces - this fixes the 400 error
-    const model = (process.env.AI_MODEL || "gemini-2.5-flash").trim().replace(/^models\//, "").replace(/["'\s]/g, "") || "gemini-2.5-flash";
+    const model = (process.env.AI_MODEL || "gemini-3.8-flash").trim().replace(/^models\//, "").replace(/["'\s]/g, "") || "gemini-3.8-flash";
     const prompt = `You are AetherPulse Black Hole. Analyze this claim. Do NOT just agree. Claim: ${a} Context: ${b || "None"} Return ONLY valid JSON: { "title": "Short direct answer, max 12 words", "description": "2-3 sentences: what is supported, what is not", "firstStep": "Strongest counter-view in 1-2 sentences", "experiment": "What we don't know + one next step", "novelty": 70 }`;
 
     const callModel = async (m: string) => {
@@ -33,9 +32,8 @@ export async function POST(req: NextRequest) {
     };
 
     let res = await callModel(model);
-    // If first model fails with 400/404, auto-fallback to stable model
-    if (!res.ok && (res.status === 400 || res.status === 404) && model !== "gemini-2.0-flash") {
-      res = await callModel("gemini-2.0-flash");
+    if (!res.ok && (res.status === 400 || res.status === 404) && model !== "gemini-3.8-flash") {
+      res = await callModel("gemini-3.8-flash");
     }
     if (!res.ok) {
       const text = await res.text().catch(() => "");

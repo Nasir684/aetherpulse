@@ -101,7 +101,15 @@ export const useAether = create<State>((set, get) => ({
             usedMemory: mems.map(m => m.text).slice(0, 3),
           };
         } else {
-          throw new Error(data?.error || "AI failed");
+  const aiMsg: Message = {
+    id: uid(), galaxyId, role: "assistant",
+    text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`,
+    createdAt: Date.now(), source: "local",
+  };
+  set(s => ({ messages: [...s.messages, aiMsg] }));
+  get().persist();
+  return;
+}
         }
         const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: bh.answer, createdAt: Date.now(), blackHole: bh, source };
         set(s => ({ messages: [...s.messages, aiMsg] }));

@@ -25,11 +25,11 @@ export async function POST(req: NextRequest) {
     if (!a) return NextResponse.json({ ok: false, source: "error", error: "MISSING_INPUT" }, { status: 400 });
 
     const apiKey = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || process.env.FREE_AI_KEY || "").trim();
-    if (!apiKey) return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY in aetherpulse-s569 - set AI_API_KEY in Vercel > Settings > Env Vars > Production" }, { status: 500 });
+    if (!apiKey) return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY in aetherpulse-s569" }, { status: 500 });
 
+    // PRIMARY: gemini-2.5-flash
     const envModel = (process.env.AI_MODEL || "").trim().replace(/^models\//, "").replace(/["'\s]/g, "");
-    // Try fastest first, then fallback models
-    const models = envModel ? [envModel, "gemini-2.5-flash-lite", "gemini-3.8-flash"] : ["gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
+    const models = envModel ? [envModel, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"] : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
     const uniqueModels = [...new Set(models)];
 
     const prompt = `Return ONLY JSON: {"title":"Short answer max 12 words","description":"2 sentences: supported vs not","firstStep":"Counter-view 1 sentence","experiment":"Unknown + next step","novelty":70} Claim: ${a} Context: ${b || "None"}`;
@@ -47,16 +47,16 @@ export async function POST(req: NextRequest) {
           const t = await res.text().catch(() => "");
           lastError = `Model ${model} -> AI_HTTP_${res.status}: ${t.slice(0, 300)}`;
           console.log(lastError);
-          continue; // try next model
+          continue;
         }
         const data = await res.json();
         const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
         if (!raw) { lastError = `Model ${model} -> EMPTY_AI_RESPONSE`; continue; }
         const parsed = parseAI(raw, a);
-        if (!parsed) { lastError = `Model ${model} -> PARSE_FAILED: ${raw.slice(0, 200)}`; continue; }
+        if (!parsed) { lastError = `Model ${model} -> PARSE_FAILED`; continue; }
         return NextResponse.json({ ok: true, source: "ai", modelUsed: model, title: String(parsed.title || "Analysis").slice(0, 120), description: String(parsed.description || raw).slice(0, 1000), firstStep: String(parsed.firstStep || "").slice(0, 500), experiment: String(parsed.experiment || "").slice(0, 500), novelty: Number(parsed.novelty) || 70 });
       } catch (e: any) {
-        lastError = `Model ${model} -> ${e?.name === "TimeoutError" || e?.message?.includes("aborted") ? "TIMEOUT after 25s" : e?.message || "Unknown"}`;
+        lastError = `Model ${model} -> ${e?.message || "Unknown"}`;
         console.log(lastError);
         continue;
       }

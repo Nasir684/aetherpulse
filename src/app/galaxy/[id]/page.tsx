@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useAether } from "@/store/useAether";
@@ -11,6 +11,8 @@ export default function GalaxyPage() {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<"chat"|"blackhole">("blackhole");
   const [sending, setSending] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recogRef = useRef<any>(null);
   useEffect(()=>{ hydrate(); },[]);
 
   const galaxy = galaxies.find(g=>g.id===id);
@@ -23,6 +25,26 @@ export default function GalaxyPage() {
     const t = text; setText(""); setSending(true);
     await sendMessage(id, t, mode);
     setSending(false);
+  };
+
+  const toggleVoice = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { alert("Voice not supported in this browser. Use Chrome on Android."); return; }
+    if (listening) { recogRef.current?.stop(); setListening(false); return; }
+    const rec = new SR();
+    recogRef.current = rec;
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (e: any) => {
+      const spoken = e.results[0][0].transcript;
+      if (spoken) setText((prev) => (prev ? prev + " " + spoken : spoken));
+      setListening(false);
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    rec.start();
+    setListening(true);
   };
 
   return (
@@ -59,6 +81,7 @@ export default function GalaxyPage() {
           </div>
         ))}
         {sending && <div className="text-sm text-white/50">Black Hole is thinking...</div>}
+        {listening && <div className="text-sm text-red-400">🎤 Listening... speak now</div>}
       </div>
 
       <div className="p-3 border-t border-white/10 sticky bottom-0 bg-[#080b12]">
@@ -67,10 +90,11 @@ export default function GalaxyPage() {
           <button onClick={()=>setMode("blackhole")} className={`px-3 py-1 rounded-full text-sm ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>🕳️ Black Hole — Truth Mode</button>
         </div>
         <div className="flex gap-2">
+          <button onClick={toggleVoice} className={`px-3 rounded-lg text-xl ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "⏹️" : "🎤"}</button>
           <input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter") send();}} placeholder={mode==="blackhole"?"Paste a claim to pressure for truth...":"Type a message..."} className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 outline-none" />
           <button onClick={send} disabled={sending} className="bg-violet-600 px-4 rounded-lg">Send</button>
         </div>
-        <p className="text-[11px] text-white/30 mt-1">Voice: tap mic in your keyboard. Memory is only what you tell me.</p>
+        <p className="text-[11px] text-white/30 mt-1">Tap 🎤 to speak. Memory is only what you tell me.</p>
       </div>
     </div>
   );

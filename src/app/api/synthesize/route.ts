@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     if (!a) {
       return NextResponse.json({ ok: false, source: "error", error: "MISSING_INPUT: Need a claim or idea" }, { status: 400 });
     }
-    const apiKey = process.env.AI_API_KEY;
+    const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY || process.env.FREE_AI_KEY || process.env.GOOGLE_API_KEY;
     const baseUrl = (process.env.AI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/").replace(/\/$/, "");
     const model = process.env.AI_MODEL || "gemini-2.5-flash-lite";
     if (!apiKey) {

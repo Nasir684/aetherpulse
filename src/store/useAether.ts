@@ -69,41 +69,39 @@ export const useAether = create<State>((set, get) => ({
     get().persist();
     const mems = get().memories.filter(m => m.active);
     const memoryText = mems.map(m => `- [${m.category}] ${m.text}`).join("\n");
-    if (mode === "blackhole") {
-      try {
-        const res = await fetch("/api/synthesize", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ parentA: clean, parentB: memoryText || "No memory provided. Analyze the claim on its own." }),
-        });
-        const data = await res.json();
-        if (data?.ok && data?.title) {
+    try {
+      const res = await fetch("/api/synthesize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parentA: clean, parentB: memoryText || "No memory provided. Analyze the claim on its own." }),
+      });
+      const data = await res.json();
+      if (data?.ok && data?.title) {
+        if (mode === "blackhole") {
           const bh: BlackHoleResult = {
             answer: `${data.title}\n\n${data.description}`,
             claims: [{ claim: clean.slice(0, 200), evidence: "Weak", sourceNote: "AI analysis, no web search in V1." }],
             confidence: data.novelty ?? 70,
-            counterView: "Ask Black Hole: 'Give me the strongest counter-argument' for a steelman view.",
-            unknown: "Full evidence check needs source links + Deep Pressure (V2).",
-            nextStep: data.firstStep || data.experiment || "Paste the source text for a deeper check.",
+            counterView: data.firstStep || "Ask Black Hole: 'Give me the strongest counter-argument' for a steelman view.",
+            unknown: data.experiment || "Full evidence check needs source links + Deep Pressure (V2).",
+            nextStep: data.experiment || "Paste the source text for a deeper check.",
             usedMemory: mems.map(m => m.text).slice(0, 3),
           };
           const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: bh.answer, createdAt: Date.now(), blackHole: bh, source: "ai" };
           set(s => ({ messages: [...s.messages, aiMsg] }));
         } else {
-          const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
-          set(s => ({ messages: [...s.messages, errMsg] }));
+          // Normal Chat - conversational AI answer, no Black Hole card
+          const chatText = `${data.title}\n\n${data.description}${data.firstStep ? `\n\nCounter-view: ${data.firstStep}` : ""}`;
+          const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: chatText, createdAt: Date.now(), source: "ai" };
+          set(s => ({ messages: [...s.messages, aiMsg] }));
         }
-      } catch (e: any) {
-        const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API FAILED: ${e?.message || "fetch failed"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
+      } else {
+        const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
         set(s => ({ messages: [...s.messages, errMsg] }));
       }
-    } else {
-      const reply: Message = {
-        id: uid(), galaxyId, role: "assistant",
-        text: mems.length ? `Got it. Using your memory:\n${mems.slice(0, 3).map(m => `• ${m.text}`).join("\n")}\n\nWant me to run this through Black Hole for a truth-pressure check? Toggle Black Hole and resend.` : `Got it. I saved this in ${galaxyId}. Want a truth-pressure check? Toggle Black Hole and resend, or tap "Remember this" to save it to Memory.`,
-        createdAt: Date.now(), source: "local",
-      };
-      set(s => ({ messages: [...s.messages, reply] }));
+    } catch (e: any) {
+      const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API FAILED: ${e?.message || "fetch failed"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
+      set(s => ({ messages: [...s.messages, errMsg] }));
     }
     get().persist();
   },

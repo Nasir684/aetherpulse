@@ -69,15 +69,30 @@ export const useAether = create<State>((set, get) => ({
     get().persist();
     const mems = get().memories.filter(m => m.active);
     const memoryText = mems.map(m => `- [${m.category}] ${m.text}`).join("\n");
+    const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-6).map(m => ({ role: m.role, text: m.text }));
     try {
-      const res = await fetch("/api/synthesize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ parentA: clean, parentB: memoryText || "No memory provided. Analyze the claim on its own." }),
-      });
-      const data = await res.json();
-      if (data?.ok && data?.title) {
-        if (mode === "blackhole") {
+      if (mode === "chat") {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: clean, memory: memoryText, history }),
+        });
+        const data = await res.json();
+        if (data?.ok && data?.text) {
+          const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: data.text, createdAt: Date.now(), source: "ai" };
+          set(s => ({ messages: [...s.messages, aiMsg] }));
+        } else {
+          const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
+          set(s => ({ messages: [...s.messages, errMsg] }));
+        }
+      } else {
+        const res = await fetch("/api/synthesize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ parentA: clean, parentB: memoryText || "No memory provided. Analyze the claim on its own." }),
+        });
+        const data = await res.json();
+        if (data?.ok && data?.title) {
           const bh: BlackHoleResult = {
             answer: `${data.title}\n\n${data.description}`,
             claims: [{ claim: clean.slice(0, 200), evidence: "Weak", sourceNote: "AI analysis, no web search in V1." }],
@@ -90,14 +105,9 @@ export const useAether = create<State>((set, get) => ({
           const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: bh.answer, createdAt: Date.now(), blackHole: bh, source: "ai" };
           set(s => ({ messages: [...s.messages, aiMsg] }));
         } else {
-          // Normal Chat - conversational AI answer, no Black Hole card
-          const chatText = `${data.title}\n\n${data.description}${data.firstStep ? `\n\nCounter-view: ${data.firstStep}` : ""}`;
-          const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: chatText, createdAt: Date.now(), source: "ai" };
-          set(s => ({ messages: [...s.messages, aiMsg] }));
+          const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
+          set(s => ({ messages: [...s.messages, errMsg] }));
         }
-      } else {
-        const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
-        set(s => ({ messages: [...s.messages, errMsg] }));
       }
     } catch (e: any) {
       const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API FAILED: ${e?.message || "fetch failed"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };

@@ -24,8 +24,7 @@ export async function POST(req: NextRequest) {
     const model = "gemini-3.5-flash-lite";
     const historyText = history.map((h: any) => `${h.role === "user" ? "User" : "Assistant"}: ${String(h.text || "").slice(0, 500)}`).join("\n");
 
-    const prompt = `You are AetherPulse, a helpful, honest, friendly AI assistant. Answer conversationally, like ChatGPT. Be direct, useful, not overly formal. Use simple formatting, short paragraphs, bullet points when helpful. If you don't know, say so. Don't invent facts.
-
+    const prompt = `You are AetherPulse, a helpful, honest, friendly AI assistant. Answer conversationally, like ChatGPT. Be direct, useful, not overly formal. Use PLAIN TEXT ONLY. Do NOT use markdown, no **, no *, no #, no _. Use simple dashes - for lists. Short paragraphs. If you don't know, say so. Don't invent facts.
 ${memory ? `User's memory / context:\n${memory}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 User: ${msg}

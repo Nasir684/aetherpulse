@@ -47,12 +47,20 @@ export default function GalaxyPage() {
     setListening(true);
   };
 
+  const exportChat = () => {
+    const lines = msgs.map(x=>`${x.role==="user"?"YOU":"AI"}: ${x.text}`).join("\n\n---\n\n");
+    const blob = new Blob([`AetherPulse - ${galaxy.name}\nExported: ${new Date().toLocaleString()}\n\n${lines}`], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `${galaxy.name}-chat.txt`; a.click(); URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="min-h-screen bg-[#080b12] text-white max-w-3xl mx-auto flex flex-col">
       <header className="p-4 border-b border-white/10 sticky top-0 bg-[#080b12]">
         <Link href="/" className="text-sm text-white/50">← All Galaxies</Link>
         <h1 className="text-2xl font-bold mt-1">{galaxy.icon} {galaxy.name}</h1>
         <p className="text-sm text-white/60">{galaxy.summary || "Tell me what you're working on here."}</p>
+        <button onClick={exportChat} className="text-xs bg-white/10 px-3 py-1 rounded-full mt-2">⬇️ Export Chat (.txt)</button>
       </header>
 
       <div className="flex-1 p-4 space-y-3 overflow-y-auto">
@@ -72,10 +80,16 @@ export default function GalaxyPage() {
               </div>
             )}
             {m.role==="assistant" && (
-              <div className="flex gap-2 mt-2 text-xs">
+              <div className="flex gap-2 mt-2 text-xs flex-wrap">
                 <button onClick={()=>pinMessage(m.id)} className="bg-white/10 px-2 py-1 rounded">{m.pinned?"📌 Pinned":"📌 Pin"}</button>
                 <button onClick={()=>addMemory("personal", m.text, id)} className="bg-white/10 px-2 py-1 rounded">Remember this</button>
                 <button onClick={()=>addMission(m.text.slice(0,80), id, m.id)} className="bg-white/10 px-2 py-1 rounded">Make Mission</button>
+                <button onClick={()=>navigator.clipboard.writeText(m.text).then(()=>alert("Copied!"))} className="bg-white/10 px-2 py-1 rounded">📋 Copy</button>
+                <button onClick={async ()=>{
+                  const shareText = `AetherPulse - ${galaxy.name}\n\n${m.text}`;
+                  if (navigator.share) { try { await navigator.share({ title: "AetherPulse", text: shareText }); } catch {} }
+                  else { await navigator.clipboard.writeText(shareText); alert("Copied! Paste into WhatsApp."); }
+                }} className="bg-violet-600 px-2 py-1 rounded">📤 Share</button>
               </div>
             )}
           </div>
@@ -98,4 +112,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-}
+    }

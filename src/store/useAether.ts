@@ -95,7 +95,8 @@ export const useAether = create<State>((set, get) => ({
         if (data?.ok && data?.title) {
           const bh: BlackHoleResult = {
             answer: `${data.title}\n\n${data.description}${data.sources?.length ? `\n\nSources:\n${data.sources.map((s: string) => `- ${s}`).join("\n")}` : ""}`,
-            claims: [{ claim: clean.slice(0, 200), evidence: data.searched ? "Medium" : "Weak", sourceNote: data.sources?.length ? `Web search: ${data.sources.slice(0, 3).join(", ")}` : "AI analysis, web search returned no results." }],
+            claims: [{ claim: clean.slice(0, 200), evidence: data.searched ? "Strong" : "Weak", sourceNote: data.sources?.length ? `Web search: ${data.sources.slice(0, 3).join(", ")}` : "AI analysis, web search returned no results." }],
+            confidence: data.novelty ?? 70,
             counterView: data.firstStep || "Ask Black Hole: 'Give me the strongest counter-argument' for a steelman view.",
             unknown: data.experiment || "Full evidence check needs source links + Deep Pressure (V2).",
             nextStep: data.experiment || "Paste the source text for a deeper check.",

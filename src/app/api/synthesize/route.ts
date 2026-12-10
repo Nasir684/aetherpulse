@@ -10,7 +10,6 @@ function clean(s: string) {
 
 const HARDCODED_KEY = "PASTE_YOUR_KEY_HERE";
 
-// --- 1. Tavily = Grok-like real web search (needs TAVILY_API_KEY) ---
 async function tavilySearch(query: string) {
   const key = (process.env.TAVILY_API_KEY || "").trim();
   if (!key) return null;
@@ -34,14 +33,11 @@ async function tavilySearch(query: string) {
   } catch { return null; }
 }
 
-// --- 2. Multi-source free fallback: Wikipedia + HackerNews + OpenAlex ---
 async function multiSearch(query: string) {
   const q = encodeURIComponent(query.slice(0, 200));
   const lines: string[] = [];
   const links: string[] = [];
-
   const jobs = [
-    // Wikipedia
     (async () => {
       try {
         const res = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${q}&format=json&origin=*&srlimit=3`, { headers: { "User-Agent": "AetherPulse/1.0" }, signal: AbortSignal.timeout(8000) });
@@ -51,14 +47,12 @@ async function multiSearch(query: string) {
           if (r.title && snippet) lines.push(`[Wikipedia - ${r.title}]: ${snippet}`);
           if (r.title) links.push(`https://en.wikipedia.org/wiki/${encodeURIComponent(r.title.replace(/ /g, "_"))}`);
         }
-        // Full summary of top hit
         if (d?.query?.search?.[0]?.title) {
           const w = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(d.query.search[0].title)}`, { signal: AbortSignal.timeout(8000) });
           if (w.ok) { const wd = await w.json(); if (wd.extract) lines.unshift(`[Wikipedia Summary]: ${wd.extract}`); }
         }
       } catch {}
     })(),
-    // HackerNews - tech / news / startups discussion
     (async () => {
       try {
         const res = await fetch(`https://hn.algolia.com/api/v1/search?query=${q}&tags=story&hitsPerPage=3`, { signal: AbortSignal.timeout(8000) });
@@ -69,7 +63,6 @@ async function multiSearch(query: string) {
         }
       } catch {}
     })(),
-    // OpenAlex - science / papers / research
     (async () => {
       try {
         const res = await fetch(`https://api.openalex.org/works?search=${q}&per-page=3`, { signal: AbortSignal.timeout(8000) });
@@ -117,6 +110,13 @@ export async function POST(req: NextRequest) {
     const model = "gemini-3.5-flash-lite";
     const prompt = `You are AetherPulse Black Hole. Analyze this claim using WEB EVIDENCE below. Do NOT just agree. If evidence is weak, say so. Cite what the evidence supports. Evidence comes from multiple sources (Wikipedia, HackerNews, Research, Web).
 
+KNOWN LOCAL FACTS (trusted, from app owner - use these when claim is about AetherPulse itself):
+- AetherPulse is a private personal agent app built by Nasir Khan in 2026 at aetherpulse.wanalab.org.
+- It has Galaxies, Memory, Missions, Chat and Black Hole truth mode.
+- Nasir Khan is the inventor and builder of AetherPulse.
+- If user asks about AetherPulse itself, use these facts + say public web evidence is still limited because it is new/private. Do NOT deny it exists. Do NOT say "no evidence Nasir invented it".
+- For all OTHER claims (news, science, history, etc), ignore local facts and judge ONLY on web evidence. Be strict.
+
 Claim: ${a}
 User context: ${b || "None"}
 Web evidence (${search.source}):
@@ -153,4 +153,4 @@ Return ONLY JSON: {"title":"Short direct answer max 12 words","description":"2-3
   } catch (e: any) {
     return NextResponse.json({ ok: false, source: "error", error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-      }
+    }

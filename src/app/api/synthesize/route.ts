@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 function clean(s: string) {
   return s.trim().replace(/\s+/g, " ").slice(0, 1000);
@@ -20,14 +21,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY in aetherpulse-s569" }, { status: 500 });
     }
     const model = (process.env.AI_MODEL || "gemini-3.8-flash").trim().replace(/^models\//, "").replace(/["'\s]/g, "") || "gemini-3.8-flash";
-    const prompt = `You are AetherPulse Black Hole. Analyze this claim. Do NOT just agree. Claim: ${a} Context: ${b || "None"} Return ONLY valid JSON, no markdown, no extra text: {"title":"Short direct answer, max 12 words","description":"2-3 sentences: what is supported, what is not","firstStep":"Strongest counter-view in 1-2 sentences","experiment":"What we don't know + one next step","novelty":70}`;
+    const prompt = `Return ONLY JSON: {"title":"Short answer max 12 words","description":"2 sentences: supported vs not","firstStep":"Counter-view 1 sentence","experiment":"Unknown + next step","novelty":70} Claim: ${a} Context: ${b || "None"}`;
 
     const callModel = async (m: string) => {
       return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 800, responseMimeType: "application/json" } }),
-        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 400 } }),
+        signal: AbortSignal.timeout(9000),
       });
     };
 
@@ -44,7 +45,6 @@ export async function POST(req: NextRequest) {
     if (!raw) {
       return NextResponse.json({ ok: false, source: "error", error: "EMPTY_AI_RESPONSE" }, { status: 502 });
     }
-    // Robust parse: try direct, then extract {...}, then fallback to raw text
     let parsed: any = null;
     try { parsed = JSON.parse(raw.replace(/```json|```/g, "").trim()); }
     catch {
@@ -52,7 +52,6 @@ export async function POST(req: NextRequest) {
       if (match) { try { parsed = JSON.parse(match[0]); } catch {} }
     }
     if (!parsed) {
-      // Model gave plain text - use it as description instead of crashing
       return NextResponse.json({ ok: true, source: "ai", title: a.slice(0, 100), description: raw.slice(0, 1000), firstStep: "Ask for the strongest counter-argument.", experiment: "Paste source text for deeper check.", novelty: 70 });
     }
     return NextResponse.json({ ok: true, source: "ai", title: String(parsed.title || "Analysis").slice(0, 120), description: String(parsed.description || raw).slice(0, 1000), firstStep: String(parsed.firstStep || "").slice(0, 500), experiment: String(parsed.experiment || "").slice(0, 500), novelty: Number(parsed.novelty) || 70 });

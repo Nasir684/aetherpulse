@@ -19,9 +19,19 @@ export default function GalaxyPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0);
   const [attached, setAttached] = useState<string | null>(null);
+
+  // FREE PRO VOICE (Phone Voice) - Now
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceRate, setVoiceRate] = useState(1);
+  const [voiceLang, setVoiceLang] = useState<"en-US" | "ur-PK">("en-US");
+  // REAL PRO VOICE (Realtime API) - Later, just flip to true when we launch
+  const [realtimePro, setRealtimePro] = useState(false);
+
   const recogRef = useRef<any>(null);
   const wakeRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const voiceModeRef = useRef(false);
 
   useEffect(()=>{
     hydrate();
@@ -30,7 +40,7 @@ export default function GalaxyPage() {
       localStorage.removeItem(`aether_pending_${id}`);
       setTimeout(async () => { await sendMessage(id, pending, "chat"); }, 600);
     }
-    return () => { try { wakeRef.current?.stop(); } catch {} };
+    return () => { try { wakeRef.current?.stop(); } catch {}; try { window.speechSynthesis?.cancel(); } catch {} };
   },[]);
 
   const galaxy = galaxies.find(g=>g.id===id);
@@ -95,6 +105,71 @@ export default function GalaxyPage() {
     setWakeOn(true);
   };
 
+  // ===== FREE PRO VOICE (Phone - No Cost) =====
+  const speakText = (txt: string) => {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = voiceLang;
+    u.rate = voiceRate;
+    u.pitch = 1;
+    const voices = window.speechSynthesis.getVoices();
+    const v = voices.find(v => v.lang === voiceLang && v.name.includes("Google")) || voices.find(v => v.lang.startsWith(voiceLang.slice(0,2)));
+    if (v) u.voice = v;
+    u.onstart = () => setSpeaking(true);
+    u.onend = () => { setSpeaking(false); if (voiceModeRef.current) setTimeout(() => startListeningLoop(), 300); };
+    u.onerror = () => { setSpeaking(false); if (voiceModeRef.current) setTimeout(() => startListeningLoop(), 300); };
+    window.speechSynthesis.speak(u);
+  };
+
+  const startListeningLoop = () => {
+    if (!voiceModeRef.current) return;
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { alert("Voice not supported. Use Chrome on Android."); setVoiceMode(false); voiceModeRef.current = false; return; }
+    const rec = new SR();
+    recogRef.current = rec;
+    rec.lang = voiceLang;
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.onresult = async (e: any) => {
+      const spoken = e.results[0][0].transcript || "";
+      if (!spoken.trim()) { startListeningLoop(); return; }
+      if (spoken.toLowerCase().includes("stop") || spoken.includes("ruk") || spoken.includes("bas")) {
+        window.speechSynthesis.cancel(); setSpeaking(false); return;
+      }
+      setSending(true);
+      await sendMessage(id, spoken, mode);
+      setSending(false);
+      // Speak latest AI reply
+      const all = messages.filter(m=>m.galaxyId===id && m.role==="assistant");
+      const last = all[all.length - 1];
+      // Fallback: if store not updated yet, use msgs
+      const toSpeak = last?.text || msgs.filter(m=>m.role==="assistant").slice(-1)[0]?.text;
+      if (toSpeak) speakText(toSpeak.slice(0, 600));
+      else startListeningLoop();
+    };
+    rec.onerror = () => { if (voiceModeRef.current) setTimeout(() => startListeningLoop(), 600); };
+    rec.onend = () => {};
+    try { rec.start(); setListening(true); } catch {}
+  };
+
+  const toggleProVoice = () => {
+    if (realtimePro) { alert("Real-time Pro Voice coming soon. You are on Free Voice now."); return; }
+    if (voiceMode) {
+      setVoiceMode(false); voiceModeRef.current = false;
+      window.speechSynthesis.cancel();
+      setSpeaking(false); setListening(false);
+      try { recogRef.current?.stop(); } catch {}
+      return;
+    }
+    setVoiceMode(true); voiceModeRef.current = true;
+    setTimeout(() => startListeningLoop(), 300);
+  };
+
+  const interruptAI = () => {
+    if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); if (voiceModeRef.current) startListeningLoop(); }
+  };
+
   const copyText = async (content: string, msgId: string) => {
     try { await navigator.clipboard.writeText(content); } catch {
       const ta = document.createElement("textarea"); ta.value = content; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
@@ -124,14 +199,13 @@ export default function GalaxyPage() {
             <button onClick={() => { if(confirm("Delete this galaxy?")){ deleteGalaxy(id); router.push("/"); } }} className="text-xs text-red-400 bg-red-500/10 px-3 py-1.5 rounded-full ml-1">Delete</button>
           </div>
         </div>
-        {/* FIXED: No 2nd logo, only name */}
         <h1 className="text-lg sm:text-xl font-bold mt-2 truncate select-text">{galaxy.name}</h1>
         <p className="text-xs text-white/60 truncate select-text">{galaxy.summary || "Tell me what you're working on here."}</p>
         <button onClick={exportChat} className="text-xs bg-white/10 px-3 py-1.5 rounded-full mt-2">Export Chat (.txt)</button>
       </header>
 
-      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-44 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
-        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try: Paste a claim or article and tap Send in Black Hole mode.<br/>Example: “Is this headline reliable?”</div>}
+      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-48 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
+        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try Pro Voice: Tap Pro Voice and just talk.<br/>Example: “Hey Aether, is this headline reliable?”</div>}
         {msgs.length > 10 && !showAll && <button onClick={() => setShowAll(true)} className="w-full text-xs text-violet-300 bg-white/5 py-2.5 rounded-full">Load {msgs.length - 10} older messages</button>}
         {visibleMsgs.map(m=>(
           <div key={m.id} className={`rounded-2xl p-3 max-w-[92%] sm:max-w-[90%] ${m.role==="user"?"bg-violet-600 ml-auto":"bg-white/5"}`}>
@@ -153,6 +227,7 @@ export default function GalaxyPage() {
                 <button onClick={()=>addMemory("personal", m.text, id)} className="bg-white/10 px-2 py-1 rounded">Remember this</button>
                 <button onClick={()=>addMission(m.text.slice(0,80), id, m.id)} className="bg-white/10 px-2 py-1 rounded">Make Mission</button>
                 <button onClick={()=>copyText(m.text, m.id)} className="bg-white/10 px-2 py-1 rounded">{copiedId===m.id ? "Copied" : "Copy"}</button>
+                <button onClick={() => speakText(m.text.slice(0, 600))} className="bg-white/10 px-2 py-1 rounded">🔊 Listen</button>
                 <button onClick={async ()=>{
                   const shareText = `AetherPulse - ${galaxy.name}\n\n${m.text}`;
                   if (navigator.share) { try { await navigator.share({ title: "AetherPulse", text: shareText }); } catch {} }
@@ -163,7 +238,7 @@ export default function GalaxyPage() {
           </div>
         ))}
         {sending && <div className="text-xs text-white/50">Black Hole is thinking...</div>}
-        {listening && <div className="text-xs text-red-400">Listening... speak now</div>}
+        {listening && !voiceMode && <div className="text-xs text-red-400">Listening... speak now</div>}
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 bg-[#080b12]/95 backdrop-blur border-t border-white/10 p-3">
@@ -174,18 +249,41 @@ export default function GalaxyPage() {
               <button onClick={() => setAttached(null)} className="text-xs text-red-400">✕ Remove</button>
             </div>
           )}
-          <div className="flex gap-2 mb-2 flex-wrap">
+          <div className="flex gap-2 mb-2 flex-wrap items-center">
             <button onClick={()=>setMode("chat")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="chat"?"bg-white text-black":"bg-white/10"}`}>Chat</button>
             <button onClick={()=>setMode("blackhole")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>Black Hole — Truth Mode</button>
             <button onClick={toggleWakeWord} className={`px-3 py-1.5 rounded-full text-xs ${wakeOn ? "bg-violet-600 text-white" : "bg-white/10"}`}>{wakeOn ? "Hey Aether: ON" : "Hey Aether"}</button>
           </div>
+
+          {/* FREE PRO VOICE */}
+          <div className="flex gap-2 mb-2 flex-wrap items-center">
+            <button onClick={toggleProVoice} className={`px-4 py-2 rounded-full text-xs font-medium ${voiceMode ? "bg-green-600 text-white" : "bg-white/10"}`}>{voiceMode ? "🟢 Pro Voice ON — Tap to Stop" : "🎙️ Pro Voice (Free)"}</button>
+            {voiceMode && (
+              <>
+                <select value={voiceLang} onChange={e => setVoiceLang(e.target.value as any)} className="bg-white/10 rounded-full px-2 py-2 text-xs outline-none">
+                  <option value="en-US">English</option>
+                  <option value="ur-PK">Urdu</option>
+                </select>
+                <select value={voiceRate} onChange={e => setVoiceRate(Number(e.target.value))} className="bg-white/10 rounded-full px-2 py-2 text-xs outline-none">
+                  <option value={0.8}>Slow</option>
+                  <option value={1}>Normal</option>
+                  <option value={1.25}>Fast</option>
+                </select>
+                {speaking && <button onClick={interruptAI} className="px-3 py-2 rounded-full text-xs bg-red-600">⏹️ Interrupt AI</button>}
+              </>
+            )}
+            {/* Later: Real-time Pro - just enable this when we launch */}
+            <button onClick={() => alert("Real-time Pro Voice (OpenAI Realtime) coming soon. Free Pro Voice is ON for now.")} className="px-3 py-2 rounded-full text-xs bg-white/5 text-white/40 border border-white/10">⚡ Realtime Pro — Soon</button>
+          </div>
+
           <div className="flex gap-2 items-center">
-            <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "⏹️" : "🎤"}</button>
+            <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening && !voiceMode ? "bg-red-600" : "bg-white/10"}`}>{listening && !voiceMode ? "⏹️" : "🎤"}</button>
             <ChatInput value={text} onChange={setText} onSend={send} placeholder={mode==="blackhole"?"Paste a claim...":"Ask anything..."} buttonText="Send" onFile={(f) => { setAttached(f.name); setText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`); }} />
           </div>
-          {wakeOn && <div className="text-xs text-violet-300 mt-2">Listening for “Hey Aether...” — just speak, no tap needed</div>}
+          {voiceMode && <div className="text-xs mt-2 text-green-300">{speaking ? "🔊 Aether is speaking... tap Interrupt to cut in" : sending ? "🧠 Thinking..." : "🎤 Listening... just speak"}</div>}
+          {wakeOn && !voiceMode && <div className="text-xs text-violet-300 mt-2">Listening for “Hey Aether...” — just speak, no tap needed</div>}
         </div>
       </div>
     </div>
   );
-        }
+      }

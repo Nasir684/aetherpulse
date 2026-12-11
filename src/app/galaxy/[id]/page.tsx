@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAether } from "@/store/useAether";
+import ChatInput from "@/components/ChatInput";
 
 export default function GalaxyPage() {
   const params = useParams();
@@ -68,15 +69,12 @@ export default function GalaxyPage() {
     setListening(true);
   };
 
-  // HEY AETHER - Wake Word
   const toggleWakeWord = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { alert("Voice not supported. Use Chrome on Android."); return; }
     if (wakeOn) {
       try { wakeRef.current?.stop(); } catch {}
-      setWakeOn(false);
-      setListening(false);
-      return;
+      setWakeOn(false); setListening(false); return;
     }
     const rec = new SR();
     wakeRef.current = rec;
@@ -98,12 +96,7 @@ export default function GalaxyPage() {
       }
     };
     rec.onerror = () => {};
-    rec.onend = () => {
-      // Keep listening if still ON
-      if (wakeRef.current === rec) {
-        try { rec.start(); } catch {}
-      }
-    };
+    rec.onend = () => { if (wakeRef.current === rec) { try { rec.start(); } catch {} } };
     rec.start();
     setWakeOn(true);
   };
@@ -180,14 +173,14 @@ export default function GalaxyPage() {
             <button onClick={()=>setMode("blackhole")} className={`px-3 py-1.5 rounded-full text-sm ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>Black Hole — Truth Mode</button>
             <button onClick={toggleWakeWord} className={`px-3 py-1.5 rounded-full text-sm ${wakeOn ? "bg-violet-600 text-white" : "bg-white/10"}`}>{wakeOn ? "Hey Aether: ON" : "Hey Aether"}</button>
           </div>
-          <div className="flex gap-2">
-            <button onClick={toggleVoice} className={`px-3 rounded-lg text-xl shrink-0 ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "⏹️" : "🎤"}</button>
-            <input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter") send();}} placeholder={mode==="blackhole"?"Paste a claim to pressure for truth...":"Type a message..."} className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 outline-none text-sm" />
-            <button onClick={send} disabled={sending} className="bg-violet-600 px-4 rounded-lg shrink-0">Send</button>
+          {/* SAME SEARCH BAR AS HOME */}
+          <div className="flex gap-2 items-center">
+            <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-xl ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "⏹️" : "🎤"}</button>
+            <ChatInput value={text} onChange={setText} onSend={send} placeholder={mode==="blackhole"?"Paste a claim to pressure for truth...":"Ask anything..."} buttonText="Send" />
           </div>
           {wakeOn && <div className="text-xs text-violet-300 mt-2">Listening for “Hey Aether...” — just speak, no tap needed</div>}
         </div>
       </div>
     </div>
   );
-                    }
+        }

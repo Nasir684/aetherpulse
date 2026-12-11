@@ -1,12 +1,13 @@
 {
-  "name": "AetherPulse - Knowledge Universe",
+  "name": "AetherPulse",
   "short_name": "AetherPulse",
-  "description": "Drag ideas together, watch new ideas evolve. Explore 120 Galaxies, Learn Anything, Shop Offers, Export & Publish.",
+  "description": "Private thinking space. Quick Chat, Galaxies as Stars, Daily Pulse, Memory & Missions. Local-first.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#080b12",
-  "theme_color": "#7c3aed",
+  "theme_color": "#080b12",
   "orientation": "any",
+  "categories": ["productivity", "utilities", "lifestyle"],
   "icons": [
     {
       "src": "/icon-192.png",

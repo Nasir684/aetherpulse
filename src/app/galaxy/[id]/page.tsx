@@ -13,12 +13,13 @@ export default function GalaxyPage() {
   const [mode, setMode] = useState<"chat"|"blackhole">("blackhole");
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
+  const [wakeOn, setWakeOn] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const recogRef = useRef<any>(null);
+  const wakeRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Quick Chat auto-send from Home
   useEffect(()=>{
     hydrate();
     const pending = localStorage.getItem(`aether_pending_${id}`);
@@ -26,13 +27,13 @@ export default function GalaxyPage() {
       localStorage.removeItem(`aether_pending_${id}`);
       setTimeout(async () => { await sendMessage(id, pending, "chat"); }, 600);
     }
+    return () => { try { wakeRef.current?.stop(); } catch {} };
   },[]);
 
   const galaxy = galaxies.find(g=>g.id===id);
   const msgs = messages.filter(m=>m.galaxyId===id).sort((a,b)=> new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   const visibleMsgs = showAll ? msgs : msgs.slice(-10);
 
-  // Auto-scroll to latest
   useEffect(() => {
     setTimeout(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, 150);
   }, [msgs.length, hydrated, showAll]);
@@ -67,6 +68,46 @@ export default function GalaxyPage() {
     setListening(true);
   };
 
+  // HEY AETHER - Wake Word
+  const toggleWakeWord = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { alert("Voice not supported. Use Chrome on Android."); return; }
+    if (wakeOn) {
+      try { wakeRef.current?.stop(); } catch {}
+      setWakeOn(false);
+      setListening(false);
+      return;
+    }
+    const rec = new SR();
+    wakeRef.current = rec;
+    rec.lang = "en-US";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (e: any) => {
+      const transcript = Array.from(e.results).map((r: any) => r[0].transcript).join(" ").toLowerCase();
+      if (transcript.includes("hey aether")) {
+        const idx = transcript.lastIndexOf("hey aether");
+        const command = transcript.slice(idx + "hey aether".length).trim();
+        if (command.length > 3) {
+          setSending(true);
+          sendMessage(id, command, mode).then(() => setSending(false));
+        } else {
+          setListening(true);
+          setTimeout(() => setListening(false), 5000);
+        }
+      }
+    };
+    rec.onerror = () => {};
+    rec.onend = () => {
+      // Keep listening if still ON
+      if (wakeRef.current === rec) {
+        try { rec.start(); } catch {}
+      }
+    };
+    rec.start();
+    setWakeOn(true);
+  };
+
   const copyText = async (content: string, msgId: string) => {
     try { await navigator.clipboard.writeText(content); } catch {
       const ta = document.createElement("textarea"); ta.value = content; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
@@ -96,7 +137,7 @@ export default function GalaxyPage() {
         <button onClick={exportChat} className="text-xs bg-white/10 px-3 py-1.5 rounded-full mt-2">Export Chat (.txt)</button>
       </header>
 
-      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-32">
+      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-36">
         {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-sm text-white/70">Try: Paste a claim or article and tap Send in Black Hole mode.<br/>Example: “Is this headline reliable?”</div>}
         {msgs.length > 10 && !showAll && <button onClick={() => setShowAll(true)} className="w-full text-xs text-violet-300 bg-white/5 py-2.5 rounded-full">Load {msgs.length - 10} older messages</button>}
         {visibleMsgs.map(m=>(
@@ -137,14 +178,16 @@ export default function GalaxyPage() {
           <div className="flex gap-2 mb-2 flex-wrap">
             <button onClick={()=>setMode("chat")} className={`px-3 py-1.5 rounded-full text-sm ${mode==="chat"?"bg-white text-black":"bg-white/10"}`}>Chat</button>
             <button onClick={()=>setMode("blackhole")} className={`px-3 py-1.5 rounded-full text-sm ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>Black Hole — Truth Mode</button>
+            <button onClick={toggleWakeWord} className={`px-3 py-1.5 rounded-full text-sm ${wakeOn ? "bg-violet-600 text-white" : "bg-white/10"}`}>{wakeOn ? "Hey Aether: ON" : "Hey Aether"}</button>
           </div>
           <div className="flex gap-2">
             <button onClick={toggleVoice} className={`px-3 rounded-lg text-xl shrink-0 ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "⏹️" : "🎤"}</button>
             <input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter") send();}} placeholder={mode==="blackhole"?"Paste a claim to pressure for truth...":"Type a message..."} className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 outline-none text-sm" />
             <button onClick={send} disabled={sending} className="bg-violet-600 px-4 rounded-lg shrink-0">Send</button>
           </div>
+          {wakeOn && <div className="text-xs text-violet-300 mt-2">Listening for “Hey Aether...” — just speak, no tap needed</div>}
         </div>
       </div>
     </div>
   );
-                                                                                                      }
+                    }

@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
+import { useRealtimeVoice } from "@/hooks/useRealtimeVoice";
 
 export default function GalaxyPage() {
   const params = useParams();
@@ -19,14 +20,15 @@ export default function GalaxyPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0);
   const [attached, setAttached] = useState<string | null>(null);
-
-  // FREE PRO VOICE (Phone Voice) - Now
   const [voiceMode, setVoiceMode] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voiceRate, setVoiceRate] = useState(1);
   const [voiceLang, setVoiceLang] = useState<"en-US" | "ur-PK">("en-US");
-  // REAL PRO VOICE (Realtime API) - Later, just flip to true when we launch
-  const [realtimePro, setRealtimePro] = useState(false);
+
+  // REALTIME PRO
+  const { connected: rtConnected, speaking: rtSpeaking, connect: rtConnect, disconnect: rtDisconnect, interrupt: rtInterrupt } = useRealtimeVoice(async (txt, role) => {
+    if (role === "user" && txt.trim()) await sendMessage(id, txt, mode);
+  });
 
   const recogRef = useRef<any>(null);
   const wakeRef = useRef<any>(null);
@@ -105,14 +107,11 @@ export default function GalaxyPage() {
     setWakeOn(true);
   };
 
-  // ===== FREE PRO VOICE (Phone - No Cost) =====
   const speakText = (txt: string) => {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(txt);
-    u.lang = voiceLang;
-    u.rate = voiceRate;
-    u.pitch = 1;
+    u.lang = voiceLang; u.rate = voiceRate; u.pitch = 1;
     const voices = window.speechSynthesis.getVoices();
     const v = voices.find(v => v.lang === voiceLang && v.name.includes("Google")) || voices.find(v => v.lang.startsWith(voiceLang.slice(0,2)));
     if (v) u.voice = v;
@@ -128,22 +127,16 @@ export default function GalaxyPage() {
     if (!SR) { alert("Voice not supported. Use Chrome on Android."); setVoiceMode(false); voiceModeRef.current = false; return; }
     const rec = new SR();
     recogRef.current = rec;
-    rec.lang = voiceLang;
-    rec.continuous = false;
-    rec.interimResults = false;
+    rec.lang = voiceLang; rec.continuous = false; rec.interimResults = false;
     rec.onresult = async (e: any) => {
       const spoken = e.results[0][0].transcript || "";
       if (!spoken.trim()) { startListeningLoop(); return; }
-      if (spoken.toLowerCase().includes("stop") || spoken.includes("ruk") || spoken.includes("bas")) {
-        window.speechSynthesis.cancel(); setSpeaking(false); return;
-      }
+      if (spoken.toLowerCase().includes("stop") || spoken.includes("ruk") || spoken.includes("bas")) { window.speechSynthesis.cancel(); setSpeaking(false); return; }
       setSending(true);
       await sendMessage(id, spoken, mode);
       setSending(false);
-      // Speak latest AI reply
       const all = messages.filter(m=>m.galaxyId===id && m.role==="assistant");
       const last = all[all.length - 1];
-      // Fallback: if store not updated yet, use msgs
       const toSpeak = last?.text || msgs.filter(m=>m.role==="assistant").slice(-1)[0]?.text;
       if (toSpeak) speakText(toSpeak.slice(0, 600));
       else startListeningLoop();
@@ -154,11 +147,9 @@ export default function GalaxyPage() {
   };
 
   const toggleProVoice = () => {
-    if (realtimePro) { alert("Real-time Pro Voice coming soon. You are on Free Voice now."); return; }
     if (voiceMode) {
       setVoiceMode(false); voiceModeRef.current = false;
-      window.speechSynthesis.cancel();
-      setSpeaking(false); setListening(false);
+      window.speechSynthesis.cancel(); setSpeaking(false); setListening(false);
       try { recogRef.current?.stop(); } catch {}
       return;
     }
@@ -204,7 +195,7 @@ export default function GalaxyPage() {
         <button onClick={exportChat} className="text-xs bg-white/10 px-3 py-1.5 rounded-full mt-2">Export Chat (.txt)</button>
       </header>
 
-      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-48 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
+      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-52 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
         {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try Pro Voice: Tap Pro Voice and just talk.<br/>Example: “Hey Aether, is this headline reliable?”</div>}
         {msgs.length > 10 && !showAll && <button onClick={() => setShowAll(true)} className="w-full text-xs text-violet-300 bg-white/5 py-2.5 rounded-full">Load {msgs.length - 10} older messages</button>}
         {visibleMsgs.map(m=>(
@@ -255,7 +246,6 @@ export default function GalaxyPage() {
             <button onClick={toggleWakeWord} className={`px-3 py-1.5 rounded-full text-xs ${wakeOn ? "bg-violet-600 text-white" : "bg-white/10"}`}>{wakeOn ? "Hey Aether: ON" : "Hey Aether"}</button>
           </div>
 
-          {/* FREE PRO VOICE */}
           <div className="flex gap-2 mb-2 flex-wrap items-center">
             <button onClick={toggleProVoice} className={`px-4 py-2 rounded-full text-xs font-medium ${voiceMode ? "bg-green-600 text-white" : "bg-white/10"}`}>{voiceMode ? "🟢 Pro Voice ON — Tap to Stop" : "🎙️ Pro Voice (Free)"}</button>
             {voiceMode && (
@@ -272,8 +262,15 @@ export default function GalaxyPage() {
                 {speaking && <button onClick={interruptAI} className="px-3 py-2 rounded-full text-xs bg-red-600">⏹️ Interrupt AI</button>}
               </>
             )}
-            {/* Later: Real-time Pro - just enable this when we launch */}
-            <button onClick={() => alert("Real-time Pro Voice (OpenAI Realtime) coming soon. Free Pro Voice is ON for now.")} className="px-3 py-2 rounded-full text-xs bg-white/5 text-white/40 border border-white/10">⚡ Realtime Pro — Soon</button>
+            {!rtConnected ? (
+              <button onClick={rtConnect} className="px-3 py-2 rounded-full text-xs bg-gradient-to-r from-violet-600 to-fuchsia-600 font-medium">⚡ Realtime Pro — Connect</button>
+            ) : (
+              <div className="flex gap-2 items-center flex-wrap">
+                <span className="text-xs text-fuchsia-300">⚡ Realtime Live {rtSpeaking ? "🔊 Speaking..." : "🎤 Listening..."}</span>
+                {rtSpeaking && <button onClick={rtInterrupt} className="px-3 py-1.5 rounded-full text-xs bg-red-600">Interrupt</button>}
+                <button onClick={rtDisconnect} className="px-3 py-1.5 rounded-full text-xs bg-white/10">Disconnect</button>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 items-center">
@@ -286,4 +283,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-      }
+        }

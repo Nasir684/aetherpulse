@@ -17,6 +17,8 @@ export default function GalaxyPage() {
   const [wakeOn, setWakeOn] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(0);
+  const [attached, setAttached] = useState<string | null>(null);
   const recogRef = useRef<any>(null);
   const wakeRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -51,7 +53,7 @@ export default function GalaxyPage() {
 
   const toggleVoice = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) { alert("Voice not supported in this browser. Use Chrome on Android."); return; }
+    if (!SR) { alert("Voice not supported. Use Chrome on Android."); return; }
     if (listening) { recogRef.current?.stop(); setListening(false); return; }
     const rec = new SR();
     recogRef.current = rec;
@@ -72,10 +74,7 @@ export default function GalaxyPage() {
   const toggleWakeWord = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { alert("Voice not supported. Use Chrome on Android."); return; }
-    if (wakeOn) {
-      try { wakeRef.current?.stop(); } catch {}
-      setWakeOn(false); setListening(false); return;
-    }
+    if (wakeOn) { try { wakeRef.current?.stop(); } catch {} setWakeOn(false); setListening(false); return; }
     const rec = new SR();
     wakeRef.current = rec;
     rec.lang = "en-US";
@@ -86,13 +85,8 @@ export default function GalaxyPage() {
       if (transcript.includes("hey aether")) {
         const idx = transcript.lastIndexOf("hey aether");
         const command = transcript.slice(idx + "hey aether".length).trim();
-        if (command.length > 3) {
-          setSending(true);
-          sendMessage(id, command, mode).then(() => setSending(false));
-        } else {
-          setListening(true);
-          setTimeout(() => setListening(false), 5000);
-        }
+        if (command.length > 3) { setSending(true); sendMessage(id, command, mode).then(() => setSending(false)); }
+        else { setListening(true); setTimeout(() => setListening(false), 5000); }
       }
     };
     rec.onerror = () => {};
@@ -116,31 +110,37 @@ export default function GalaxyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080b12] text-white w-full max-w-3xl mx-auto flex flex-col">
+    <div className="min-h-screen bg-[#080b12] text-white w-full max-w-3xl mx-auto flex flex-col select-text">
       <header className="p-3 sm:p-4 border-b border-white/10 sticky top-0 bg-[#080b12] z-10">
         <div className="flex items-center gap-2">
           <Link href="/" className="flex items-center gap-2 shrink-0">
             <img src="/icon-512.png" alt="AetherPulse" className="w-7 h-7 rounded-full object-cover" />
             <span className="text-sm text-white/50">← All Galaxies</span>
           </Link>
-          <button onClick={() => { if(confirm("Delete this galaxy?")){ deleteGalaxy(id); router.push("/"); } }} className="ml-auto text-xs text-red-400 bg-red-500/10 px-3 py-1.5 rounded-full shrink-0">Delete</button>
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+            <button onClick={() => setZoom(z => Math.max(-2, z - 1))} className="w-7 h-7 bg-white/10 rounded-full text-xs">A-</button>
+            <button onClick={() => setZoom(0)} className="text-[11px] px-1 text-white/50">{100 + zoom * 10}%</button>
+            <button onClick={() => setZoom(z => Math.min(4, z + 1))} className="w-7 h-7 bg-white/10 rounded-full text-xs">A+</button>
+            <button onClick={() => { if(confirm("Delete this galaxy?")){ deleteGalaxy(id); router.push("/"); } }} className="text-xs text-red-400 bg-red-500/10 px-3 py-1.5 rounded-full ml-1">Delete</button>
+          </div>
         </div>
-        <h1 className="text-xl sm:text-2xl font-bold mt-2 truncate">{galaxy.icon} {galaxy.name}</h1>
-        <p className="text-sm text-white/60 truncate">{galaxy.summary || "Tell me what you're working on here."}</p>
+        {/* FIXED: No 2nd logo, only name */}
+        <h1 className="text-lg sm:text-xl font-bold mt-2 truncate select-text">{galaxy.name}</h1>
+        <p className="text-xs text-white/60 truncate select-text">{galaxy.summary || "Tell me what you're working on here."}</p>
         <button onClick={exportChat} className="text-xs bg-white/10 px-3 py-1.5 rounded-full mt-2">Export Chat (.txt)</button>
       </header>
 
-      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-36">
-        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-sm text-white/70">Try: Paste a claim or article and tap Send in Black Hole mode.<br/>Example: “Is this headline reliable?”</div>}
+      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-44 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
+        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try: Paste a claim or article and tap Send in Black Hole mode.<br/>Example: “Is this headline reliable?”</div>}
         {msgs.length > 10 && !showAll && <button onClick={() => setShowAll(true)} className="w-full text-xs text-violet-300 bg-white/5 py-2.5 rounded-full">Load {msgs.length - 10} older messages</button>}
         {visibleMsgs.map(m=>(
           <div key={m.id} className={`rounded-2xl p-3 max-w-[92%] sm:max-w-[90%] ${m.role==="user"?"bg-violet-600 ml-auto":"bg-white/5"}`}>
             {m.source==="local" && m.role==="assistant" && <div className="text-[11px] text-amber-300 mb-1">Offline / Local — AI not connected</div>}
             {m.source==="ai" && <div className="text-[11px] text-emerald-300 mb-1">Source: AI</div>}
-            <p className="text-sm whitespace-pre-wrap break-words">{m.text}</p>
+            <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words select-text" style={{ WebkitTouchCallout: "default", userSelect: "text" }}>{m.text}</p>
             {m.blackHole && (
-              <div className="mt-3 text-sm space-y-2 border-t border-white/10 pt-2">
-                <div><b>Claims:</b>{m.blackHole.claims.map((c,i)=>(<div key={i} className="text-white/80">• {c.claim} — <span className="text-white/50">Evidence: {c.evidence} • {c.sourceNote}</span></div>))}</div>
+              <div className="mt-3 text-xs space-y-2 border-t border-white/10 pt-2 select-text">
+                <div><b>Claims:</b>{m.blackHole.claims.map((c,i)=>(<div key={i} className="text-white/80 select-text">• {c.claim} — <span className="text-white/50">Evidence: {c.evidence} • {c.sourceNote}</span></div>))}</div>
                 <div><b>Confidence:</b> {m.blackHole.confidence}%</div>
                 <div><b>Strongest counter-view:</b> {m.blackHole.counterView}</div>
                 <div><b>What we don&apos;t know:</b> {m.blackHole.unknown}</div>
@@ -162,21 +162,26 @@ export default function GalaxyPage() {
             )}
           </div>
         ))}
-        {sending && <div className="text-sm text-white/50">Black Hole is thinking...</div>}
-        {listening && <div className="text-sm text-red-400">Listening... speak now</div>}
+        {sending && <div className="text-xs text-white/50">Black Hole is thinking...</div>}
+        {listening && <div className="text-xs text-red-400">Listening... speak now</div>}
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 bg-[#080b12]/95 backdrop-blur border-t border-white/10 p-3">
         <div className="max-w-3xl mx-auto">
+          {attached && (
+            <div className="flex items-center gap-2 pb-2">
+              <span className="text-xs bg-violet-600/20 text-violet-200 px-3 py-1 rounded-full truncate">📎 {attached}</span>
+              <button onClick={() => setAttached(null)} className="text-xs text-red-400">✕ Remove</button>
+            </div>
+          )}
           <div className="flex gap-2 mb-2 flex-wrap">
-            <button onClick={()=>setMode("chat")} className={`px-3 py-1.5 rounded-full text-sm ${mode==="chat"?"bg-white text-black":"bg-white/10"}`}>Chat</button>
-            <button onClick={()=>setMode("blackhole")} className={`px-3 py-1.5 rounded-full text-sm ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>Black Hole — Truth Mode</button>
-            <button onClick={toggleWakeWord} className={`px-3 py-1.5 rounded-full text-sm ${wakeOn ? "bg-violet-600 text-white" : "bg-white/10"}`}>{wakeOn ? "Hey Aether: ON" : "Hey Aether"}</button>
+            <button onClick={()=>setMode("chat")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="chat"?"bg-white text-black":"bg-white/10"}`}>Chat</button>
+            <button onClick={()=>setMode("blackhole")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>Black Hole — Truth Mode</button>
+            <button onClick={toggleWakeWord} className={`px-3 py-1.5 rounded-full text-xs ${wakeOn ? "bg-violet-600 text-white" : "bg-white/10"}`}>{wakeOn ? "Hey Aether: ON" : "Hey Aether"}</button>
           </div>
-          {/* SAME SEARCH BAR AS HOME */}
           <div className="flex gap-2 items-center">
-            <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-xl ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "⏹️" : "🎤"}</button>
-            <ChatInput value={text} onChange={setText} onSend={send} placeholder={mode==="blackhole"?"Paste a claim to pressure for truth...":"Ask anything..."} buttonText="Send" />
+            <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "⏹️" : "🎤"}</button>
+            <ChatInput value={text} onChange={setText} onSend={send} placeholder={mode==="blackhole"?"Paste a claim...":"Ask anything..."} buttonText="Send" onFile={(f) => { setAttached(f.name); setText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`); }} />
           </div>
           {wakeOn && <div className="text-xs text-violet-300 mt-2">Listening for “Hey Aether...” — just speak, no tap needed</div>}
         </div>

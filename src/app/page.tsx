@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAether } from "@/store/useAether";
+import ChatInput from "@/components/ChatInput";
 
 export default function Home() {
   const { galaxies, messages, missions, memories, hydrate, hydrated, createGalaxy } = useAether();
@@ -62,11 +63,9 @@ export default function Home() {
           <Link href="/missions" className="flex-1 sm:flex-none text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Missions ({openMissions})</Link>
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-3 mb-8 max-w-2xl mx-auto w-full">
-          <div className="flex gap-2">
-            <input value={quickText} onChange={e=>setQuickText(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter") startQuickChat(); }} placeholder="Ask anything..." className="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base placeholder:text-white/30" />
-            <button onClick={startQuickChat} className="bg-violet-600 px-4 sm:px-5 py-2.5 rounded-xl text-sm shrink-0">Ask</button>
-          </div>
+        {/* SAME SEARCH BAR */}
+        <div className="max-w-2xl mx-auto w-full mb-8">
+          <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder="Ask anything..." buttonText="Ask" />
         </div>
 
         <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-x-2 gap-y-6 py-2">

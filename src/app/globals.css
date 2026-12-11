@@ -5,9 +5,6 @@
 :root { color-scheme: dark; }
 
 * { box-sizing: border-box; }
-/* FIX: Old code had overflow: hidden on html, body.
-   That broke scrolling on About / Privacy / Terms / Contact / Synthesize pages.
-   Scrolling is now allowed by default. Only the canvas home page uses overflow hidden. */
 html, body { height: 100%; background: #080b12; }
 body {
   color: #eef2f8;
@@ -16,7 +13,6 @@ body {
   overflow-x: hidden;
 }
 
-/* Use this class on the home canvas page wrapper to keep the old full-screen canvas behavior */
 .canvas-page, .canvas-page body { overflow: hidden; }
 
 .control-shell { position: absolute; z-index: 20; top: 24px; left: 24px; width: min(390px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: thin; }
@@ -63,7 +59,6 @@ body {
 .guidance-card p { margin: 0; color: #8792a2; font-size: 10px; line-height: 1.55; }
 .panel-footer { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 11px; border-top: 1px solid rgba(148,163,184,.09); font-size: 8px; letter-spacing: .1em; }
 
-/* Particle detail cards keep the visual language consistent with the workspace. */
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(148,163,184,.2); }
@@ -77,12 +72,14 @@ body {
   .guidance-card { margin-top: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
-/* v1.8 additions — NEXT / KEEP / DO IT / PUBLISH / HIDE + Show More */
 .control-row { flex-wrap: wrap; }
 .control-row .icon-button { width: auto; min-width: 38px; padding: 0 10px; display: flex; gap: 6px; font-size: 11px; font-weight: 550; }
 .control-row .run-button { flex: 1 1 90px; }
-/* Mobile fix — FIXED: Old code forced max-width: 100vw on ALL divs, which broke canvas + panels.
-   Now we only prevent horizontal scroll on body. */
 @media (max-width: 640px) {
   body { overflow-x: hidden !important; }
-              }
+}
+
+/* AetherPulse - Manual Text Selection Fix */
+* { -webkit-tap-highlight-color: transparent; }
+p, div, span, h1, h2, h3, li { user-select: text; -webkit-user-select: text; }
+input, textarea { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }

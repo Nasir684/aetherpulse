@@ -44,7 +44,12 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080b12] text-white">
+    <div className="min-h-screen bg-[#080b12] text-white select-text">
+      <style>{`
+        @keyframes twinkle { 0%,100% { opacity:1; transform:scale(1); filter:brightness(1); } 50% { opacity:0.6; transform:scale(0.92); filter:brightness(1.6); } }
+        @keyframes shine { 0% { box-shadow:0 0 8px var(--glow); } 50% { box-shadow:0 0 22px var(--glow), 0 0 34px var(--glow); } 100% { box-shadow:0 0 8px var(--glow); } }
+        .galaxy-star { animation: twinkle 2.8s ease-in-out infinite, shine 2.8s ease-in-out infinite; }
+      `}</style>
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
         <header className="pt-6 sm:pt-10 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -63,36 +68,38 @@ export default function Home() {
           <Link href="/missions" className="flex-1 sm:flex-none text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Missions ({openMissions})</Link>
         </div>
 
-        {/* SAME SEARCH BAR */}
+        {/* SAME SEARCH BAR + UPLOAD / CAPTURE */}
         <div className="max-w-2xl mx-auto w-full mb-8">
-          <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder="Ask anything..." buttonText="Ask" />
+          <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder="Ask anything..." buttonText="Ask" onFile={(f) => setQuickText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`)} />
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-x-2 gap-y-6 py-2">
-          {galaxies.map(g => {
+        {/* SMALL, SHINY, BLINKING - FAR AWAY */}
+        <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-6 gap-x-2 gap-y-6 py-4">
+          {galaxies.map((g, i) => {
             const msgs = messages.filter(m=>m.galaxyId===g.id);
             const open = missions.filter(m=>m.galaxyId===g.id && m.status==="open").length;
-            const size = Math.min(56 + msgs.length * 3, 96);
             const color = g.color || "#7c3aed";
+            const size = Math.min(36 + msgs.length * 1.5, 52);
             return (
               <Link key={g.id} href={`/galaxy/${g.id}`} className="flex flex-col items-center min-w-0">
-                <div className="rounded-full flex items-center justify-center text-2xl sm:text-3xl transition-transform hover:scale-105 aspect-square" style={{ width: size, height: size, maxWidth: "100%", background: `radial-gradient(circle at 35% 35%, ${color}, #080b12 75%)`, boxShadow: `0 0 ${16 + msgs.length * 2}px ${color}`, border: `1px solid ${color}88` }}>{g.icon}</div>
-                <div className="text-xs sm:text-sm font-medium mt-2.5 text-center truncate w-full px-1">{g.name}</div>
-                <div className="text-[11px] text-white/40 mt-0.5 text-center">{msgs.length} messages {open > 0 ? `• ${open} open` : ""}</div>
+                <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 aspect-square" style={{ width: size, height: size, // @ts-ignore
+                  "--glow": color, animationDelay: `${(i % 5) * 0.4}s`, background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${color} 35%, #080b12 78%)`, border: `1px solid ${color}99`, fontSize: size * 0.45 }}>{g.icon}</div>
+                <div className="text-[11px] sm:text-xs font-medium mt-2.5 text-center truncate w-full px-1 select-text">{g.name}</div>
+                <div className="text-[10px] text-white/40 mt-0.5 text-center">{msgs.length} msgs {open > 0 ? `• ${open} open` : ""}</div>
               </Link>
             );
           })}
         </div>
 
-        {galaxies.length === 0 && <p className="text-center text-white/40 text-sm py-6">No galaxies yet. Ask above to create one.</p>}
+        {galaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet. Ask above to create one.</p>}
 
         <div className="max-w-md mx-auto mt-8 w-full">
           <div className="flex gap-2">
-            <input value={name} onChange={e=>setName(e.target.value)} placeholder="New galaxy name" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-full px-4 py-3 outline-none text-sm placeholder:text-white/30" />
+            <input value={name} onChange={e=>setName(e.target.value)} placeholder="New galaxy name" autoComplete="off" autoCorrect="off" spellCheck={false} name="aether-galaxy-name" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-full px-4 py-3 outline-none text-sm placeholder:text-white/30 select-text" />
             <button onClick={()=>{ if(name.trim()){ createGalaxy(name); setName(""); } }} className="bg-white text-black px-5 rounded-full text-sm font-medium shrink-0">Create</button>
           </div>
         </div>
       </div>
     </div>
   );
-}
+      }

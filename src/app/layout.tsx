@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "AetherPulse",
-  description: "Private thinking space",
+  description: "Private thinking space. Quick Chat, Galaxies as Stars, Daily Pulse, Memory & Missions. Local-first.",
   manifest: "/manifest.json",
   themeColor: "#080b12",
   icons: {

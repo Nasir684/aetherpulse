@@ -11,6 +11,7 @@ export default function Home() {
   const [quickText, setQuickText] = useState("");
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstall, setShowInstall] = useState(false);
+  const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => { hydrate(); }, []);
@@ -30,6 +31,11 @@ export default function Home() {
     setDeferredPrompt(null);
   };
 
+  const showPopup = (id: string) => {
+    setActiveTooltip(id);
+    setTimeout(() => setActiveTooltip((cur) => (cur === id ? null : cur)), 2200);
+  };
+
   if (!hydrated) return <div className="min-h-screen bg-[#080b12] text-white p-6">Loading...</div>;
   const openMissions = missions.filter(m => m.status === "open").length;
   const activeMemories = memories.filter(m=>m.active).length;
@@ -47,7 +53,7 @@ export default function Home() {
     <div className="min-h-screen bg-[#080b12] text-white select-text">
       <style>{`
         @keyframes twinkle { 0%,100% { opacity:1; transform:scale(1); filter:brightness(1); } 50% { opacity:0.6; transform:scale(0.92); filter:brightness(1.6); } }
-        @keyframes shine { 0% { box-shadow:0 0 8px var(--glow); } 50% { box-shadow:0 0 22px var(--glow), 0 0 34px var(--glow); } 100% { box-shadow:0 0 8px var(--glow); } }
+        @keyframes shine { 0% { box-shadow:0 0 6px var(--glow); } 50% { box-shadow:0 0 14px var(--glow), 0 0 20px var(--glow); } 100% { box-shadow:0 0 6px var(--glow); } }
         .galaxy-star { animation: twinkle 2.8s ease-in-out infinite, shine 2.8s ease-in-out infinite; }
       `}</style>
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
@@ -68,25 +74,49 @@ export default function Home() {
           <Link href="/missions" className="flex-1 sm:flex-none text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Missions ({openMissions})</Link>
         </div>
 
-        {/* SAME SEARCH BAR + UPLOAD / CAPTURE */}
         <div className="max-w-2xl mx-auto w-full mb-8">
           <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder="Ask anything..." buttonText="Ask" onFile={(f) => setQuickText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`)} />
         </div>
 
-        {/* SMALL, SHINY, BLINKING - FAR AWAY */}
-        <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-6 gap-x-2 gap-y-6 py-4">
+        {/* SMALLER GALAXIES + TAP / HOVER POPUP IN SMALL TEXT */}
+        <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2">
           {galaxies.map((g, i) => {
             const msgs = messages.filter(m=>m.galaxyId===g.id);
             const open = missions.filter(m=>m.galaxyId===g.id && m.status==="open").length;
             const color = g.color || "#7c3aed";
-            const size = Math.min(36 + msgs.length * 1.5, 52);
+            // SMALLER: 26px to 36px (was 36 to 52)
+            const size = Math.min(26 + msgs.length * 1, 36);
+            const isActive = activeTooltip === g.id;
             return (
-              <Link key={g.id} href={`/galaxy/${g.id}`} className="flex flex-col items-center min-w-0">
-                <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 aspect-square" style={{ width: size, height: size, // @ts-ignore
-                  "--glow": color, animationDelay: `${(i % 5) * 0.4}s`, background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${color} 35%, #080b12 78%)`, border: `1px solid ${color}99`, fontSize: size * 0.45 }}>{g.icon}</div>
-                <div className="text-[11px] sm:text-xs font-medium mt-2.5 text-center truncate w-full px-1 select-text">{g.name}</div>
-                <div className="text-[10px] text-white/40 mt-0.5 text-center">{msgs.length} msgs {open > 0 ? `• ${open} open` : ""}</div>
-              </Link>
+              <div key={g.id} className="relative flex flex-col items-center min-w-0">
+                <Link
+                  href={`/galaxy/${g.id}`}
+                  onMouseEnter={() => setActiveTooltip(g.id)}
+                  onMouseLeave={() => setActiveTooltip(null)}
+                  onClick={() => {
+                    // On touch: first tap shows popup, second tap opens (Link handles second tap)
+                    if (!isActive) {
+                      showPopup(g.id);
+                    }
+                  }}
+                  className="flex flex-col items-center min-w-0"
+                >
+                  <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 active:scale-95 aspect-square" style={{ width: size, height: size, // @ts-ignore
+                    "--glow": color, animationDelay: `${(i % 5) * 0.4}s`, background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${color} 35%, #080b12 78%)`, border: `1px solid ${color}99`, fontSize: size * 0.45 }}>{g.icon}</div>
+                  {/* Tiny label under icon - first word only, 8px */}
+                  <div className="text-[8px] sm:text-[9px] text-white/50 mt-1.5 text-center truncate w-full px-0.5 select-text leading-none">{g.name.split(" ")[0]}</div>
+                </Link>
+
+                {/* Small popup - Full name in small text */}
+                {isActive && (
+                  <div className="absolute left-1/2 -translate-x-1/2 -top-1 -translate-y-full z-30 w-[132px] bg-[#1a1d28] border border-white/15 rounded-lg p-2 shadow-xl pointer-events-none">
+                    <p className="text-[11px] font-medium leading-tight text-white">{g.name}</p>
+                    <p className="text-[9px] text-white/60 leading-tight mt-1">{g.summary || "Tap again to open"}</p>
+                    <p className="text-[8px] text-white/40 mt-1">{msgs.length} msgs {open > 0 ? `• ${open} open` : ""}</p>
+                    <div className="absolute left-1/2 -translate-x-1/2 -bottom-1 w-2 h-2 bg-[#1a1d28] border-b border-r border-white/15 rotate-45"></div>
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
@@ -102,4 +132,4 @@ export default function Home() {
       </div>
     </div>
   );
-      }
+}

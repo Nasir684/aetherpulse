@@ -103,6 +103,40 @@ export async function POST(req: NextRequest) {
     const b = clean(body.parentB || body.titleB || body.memory || "");
     if (!a) return NextResponse.json({ ok: false, source: "error", error: "MISSING_INPUT" }, { status: 400 });
 
+    // ADDED: WEATHER SHORTCUT - Do NOT use Wikipedia / Tavily for weather. Use live Open-Meteo.
+    const lower = a.toLowerCase();
+    const isWeather = /rain|weather|temperature|barish|mausam|hot|cold|cloud/i.test(lower);
+    if (isWeather) {
+      let lat = 32.30, lon = 69.59, city = "Wana";
+      if (/dera|d\.i\.khan|ismail/i.test(lower)) { lat = 31.83; lon = 70.90; city = "Dera Ismail Khan"; }
+      if (/peshawar/i.test(lower)) { lat = 34.00; lon = 71.58; city = "Peshawar"; }
+      if (/lahore/i.test(lower)) { lat = 31.54; lon = 74.34; city = "Lahore"; }
+      if (/karachi/i.test(lower)) { lat = 24.86; lon = 67.00; city = "Karachi"; }
+      if (/islamabad/i.test(lower)) { lat = 33.68; lon = 73.05; city = "Islamabad"; }
+      try {
+        const y = new Date(); y.setDate(y.getDate() - 1);
+        const yStr = y.toISOString().slice(0, 10);
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=precipitation_sum,temperature_2m_max,temperature_2m_min&timezone=Asia%2FKarachi&start_date=${yStr}&end_date=${todayStr}`);
+        const w = await wRes.json();
+        const yRain = w?.daily?.precipitation_sum?.[0] ?? 0;
+        const tRain = w?.daily?.precipitation_sum?.[1] ?? 0;
+        const yTemp = w?.daily?.temperature_2m_max?.[0];
+        const didRain = yRain > 0.5;
+        return NextResponse.json({
+          ok: true, source: "weather",
+          title: didRain ? `Yes, it rained in ${city} yesterday.` : `No, it did not rain much in ${city} yesterday.`,
+          description: `Live Weather for ${city}:\nYesterday rain: ${yRain} mm\nToday rain: ${tRain} mm\nYesterday max temp: ${yTemp}°C\n${didRain ? "Yes, rain was recorded." : "No significant rain was recorded."}`,
+          firstStep: "Weather data is from live Open-Meteo, not Wikipedia.",
+          experiment: "Check today's forecast the same way for tomorrow planning.",
+          novelty: didRain ? 88 : 85,
+          sources: [`Open-Meteo Live Weather - ${city}`, "https://open-meteo.com"],
+          searched: true,
+          weather: true,
+        });
+      } catch {}
+    }
+
     const apiKey = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || HARDCODED_KEY || "").trim();
     if (!apiKey || apiKey === "PASTE_YOUR_KEY_HERE") return NextResponse.json({ ok: false, source: "error", error: "NO_API_KEY" }, { status: 500 });
 
@@ -141,16 +175,25 @@ Return ONLY JSON: {"title":"Short direct answer max 12 words","description":"2-3
     const parsed = parseAI(raw, a);
     if (!parsed) return NextResponse.json({ ok: true, source: "ai", title: a.slice(0, 100), description: raw.slice(0, 1000), firstStep: "Ask for counter-argument.", experiment: "Paste source.", novelty: 70, sources: search.links });
 
+    // ADDED: Real confidence - If Gemini returns default 70, recalculate from evidence
+    let finalNovelty = Number(parsed.novelty) || 70;
+    if (finalNovelty === 70) {
+      if (search.links.length >= 3) finalNovelty = 85;
+      else if (search.links.length === 2) finalNovelty = 80;
+      else if (search.links.length === 1) finalNovelty = 72;
+      else finalNovelty = 35;
+    }
+
     return NextResponse.json({
       ok: true, source: "ai", title: String(parsed.title || "Analysis").slice(0, 120),
       description: String(parsed.description || raw).slice(0, 1000),
       firstStep: String(parsed.firstStep || "").slice(0, 500),
       experiment: String(parsed.experiment || "").slice(0, 500),
-      novelty: Number(parsed.novelty) || 70,
+      novelty: finalNovelty,
       sources: search.links,
       searched: search.text ? true : false,
     });
   } catch (e: any) {
     return NextResponse.json({ ok: false, source: "error", error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-    }
+}

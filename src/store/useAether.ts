@@ -29,9 +29,9 @@ const DEFAULT_GALAXIES: Galaxy[] = [
   { id: "news", name: "News & Current Events", icon: "📰", color: "#f59e0b", summary: "Claims to pressure for truth", createdAt: Date.now() },
   { id: "personal", name: "Personal Decisions", icon: "🧭", color: "#a78bfa", summary: "Decisions + what matters to you", createdAt: Date.now() },
   { id: "learning", name: "Learning", icon: "📚", color: "#34d399", summary: "What you're learning", createdAt: Date.now() },
+  { id: "tutor", name: "Aether Tutor - For Nishaal & All Kids", icon: "🎓", color: "#f59e0b", summary: "Home tutor for kids - Homework, Diary, Tests, Science", createdAt: Date.now() },
 ];
 
-// FIX: Detect when user wants WRITING, not truth-checking
 function isWritingRequest(text: string) {
   const t = text.toLowerCase();
   return (
@@ -41,7 +41,9 @@ function isWritingRequest(text: string) {
     t.includes("speech") || t.includes("taqreer") || t.includes("assignment") ||
     t.includes("paragraph") || t.includes("article") || t.includes("summary") ||
     t.includes("make a") || t.includes("create a") || t.includes("explain in detail") ||
-    t.includes("long") || t.includes("detailed") || t.includes("full")
+    t.includes("long") || t.includes("detailed") || t.includes("full") ||
+    t.includes("samjhao") || t.includes("samjha") || t.includes("homework") || t.includes("test") ||
+    t.includes("quiz") || t.includes("diary") || t.includes("nishaal")
   );
 }
 
@@ -92,23 +94,19 @@ export const useAether = create<State>((set, get) => ({
     const mems = get().memories.filter(m => m.active);
     const memoryText = mems.map(m => `- [${m.category}] ${m.text}`).join("\n");
     const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-10).map(m => ({ role: m.role, text: m.text }));
-
-    // FIX: User's request wins over mode
-    // If user asks for essay/writing in Black Hole mode, use Chat (writing) not Synthesize (truth-check)
     const writing = isWritingRequest(clean);
     const truthCheck = isTruthCheckRequest(clean);
     const effectiveMode = writing && !truthCheck ? "chat" : mode;
-
-    // FIX: Tell API to follow user exactly
     const followInstruction = `FOLLOW USER EXACTLY. User is boss.
+REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa, Pakistan. Nishaal is his beloved daughter. AetherPulse is dedicated to Nishaal, made for all kids. If asked about Nishaal, answer with love: She is Nasir's daughter and the inspiration of this app.
     - If user says essay, write FULL essay 600-1000 words: Introduction, 4-5 body paragraphs, Conclusion. Do NOT shorten, do NOT give summary.
     - If user says long/detailed/full, give LONG detailed answer.
     - If user says short, give short.
-    - If user asks story/poem/letter/application/speech/assignment, WRITE IT FULLY in that format. Do not explain about it.
+    - If user asks story/poem/letter/application/speech/assignment/homework/test/quiz/diary, WRITE IT FULLY in that format. Teach step-by-step, do not just give answer.
+    - If user is a kid / tutor mode, explain like a kind teacher, easy words, encouragement. Urdu / Roman Urdu if user uses Urdu.
     - If user says write in Urdu, write in Urdu. English = English. Roman Urdu = Roman Urdu.
     - Never say "here is a brief overview" when user asked for full.
     - Match format user asked: headings, points, paragraphs.`;
-
     try {
       if (effectiveMode === "chat") {
         const res = await fetch("/api/chat", {

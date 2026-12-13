@@ -14,7 +14,7 @@ type State = {
   createGalaxy: (name: string, icon?: string, color?: string) => string;
   updateGalaxySummary: (id: string, summary: string) => void;
   deleteGalaxy: (id: string) => void;
-  sendMessage: (galaxyId: string, text: string, mode: "chat" | "blackhole") => Promise<void>;
+  sendMessage: (galaxyId: string, text: string, mode: "chat" | "blackhole") => Promise<string | null>;
   pinMessage: (id: string) => void;
   addMemory: (category: MemoryItem["category"], text: string, galaxyId?: string) => void;
   deleteMemory: (id: string) => void;
@@ -98,7 +98,7 @@ export const useAether = create<State>((set, get) => ({
   },
   sendMessage: async (galaxyId, text, mode) => {
     const clean = text.trim();
-    if (!clean) return;
+    if (!clean) return null;
     const userMsg: Message = { id: uid(), galaxyId, role: "user", text: clean, createdAt: Date.now() };
     set(s => ({ messages: [...s.messages, userMsg] }));
     get().persist();
@@ -107,7 +107,7 @@ export const useAether = create<State>((set, get) => ({
     const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-10).map(m => ({ role: m.role, text: m.text }));
     const writing = isWritingRequest(clean);
     const truthCheck = isTruthCheckRequest(clean);
-    const effectiveMode = galaxyId === "tutor" && !truthCheck ? "chat" : (writing && !truthCheck ? "chat" : mode);
+    const effectiveMode = truthCheck ? "blackhole" : (galaxyId === "tutor" ? "chat" : (writing ? "chat" : mode));
     const detectLangForAI = (txt: string) => {
       if (/[\u0600-\u06FF]/.test(txt)) return "Urdu script";
       const t = txt.toLowerCase();
@@ -116,13 +116,14 @@ export const useAether = create<State>((set, get) => ({
       return "English";
     };
     const userLang = detectLangForAI(clean);
-    const followInstruction = `LANGUAGE RULE - VERY IMPORTANT:
+    const nowPK = new Date().toLocaleString("en-PK", { timeZone: "Asia/Karachi", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+    const followInstruction = `CURRENT TIME IN PAKISTAN: ${nowPK}. If user asks what time is it, answer with this exact time. Never say you don't know the time.
+LANGUAGE RULE - VERY IMPORTANT:
 - User language is: ${userLang}
 - Reply in EXACTLY the same language as the user.
 - If user wrote in Urdu script, reply in Urdu script.
 - If user wrote in Roman Urdu, reply in Roman Urdu.
 - If user wrote in English, reply in English.
-- If user wrote in any other language, reply in that language.
 - Default language is English if language is unclear.
 - Never switch language unless user switches.
 FOLLOW USER EXACTLY. User is boss.
@@ -132,7 +133,6 @@ REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa,
     - If user says short, give short.
     - If user asks story/poem/letter/application/speech/assignment/homework/test/quiz/diary, WRITE IT FULLY in that format. Teach step-by-step, do not just give answer.
     - If user is a kid / tutor mode, explain like a kind teacher, easy words, encouragement. Urdu / Roman Urdu if user uses Urdu.
-    - If user says write in Urdu, write in Urdu. English = English. Roman Urdu = Roman Urdu.
     - Never say "here is a brief overview" when user asked for full.
     - Match format user asked: headings, points, paragraphs.
 CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
@@ -140,9 +140,9 @@ CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
 - If user asks for CSV: Return data as lines with comma separator. First line is header. No extra text. CRITICAL: Each student = ONE line only. Never break a name across lines. Never wrap. Example: Fatima Ahmed,102,Mathematics,92,A+ on ONE line.
 - If user asks for Excel / Sheet / Spreadsheet: Return data as lines with | separator: e.g. Name | Age | Class. First line is header. No extra text. CRITICAL: Each student = ONE line only. Never break a name across lines. Example: Fatima Ahmed | 102 | Mathematics on ONE line.
 - If user asks for PDF / Word / Doc / Document: Return clean full document with headings # and ##, no markdown symbols like **. Full content.
-- If user asks for Graph / Chart: Return data as: Label: Number per line. E.g. Math: 85. No extra text.
+- If user asks for Graph / Chart: Return ONLY lines like Math: 85, English: 90. No intro, no description, no image prompt, no extra words. Each subject on its own line.
 - If user asks for Essay / Article: Write full 600-1000 words, Introduction, 4-5 paragraphs, Conclusion.
-- If user asks for Photo / Image / Picture / Draw: Start your reply with "IMAGE PROMPT: " then describe the image in detail in one paragraph, visual, colorful, for kids.
+- If user asks for Photo / Image / Picture / Draw: Start your reply with "IMAGE PROMPT: " then describe the image in detail in one paragraph, visual, colorful, for kids. CRITICAL: Never ask for text, letters, words, certificate, book page in the image. AI cannot draw text. Describe only visual scene.
 - If user asks for Video: Return a full video script: Scene 1, Scene 2, Narration, Visuals. Say "This script can be used in CapCut to make video."`;
     try {
       if (effectiveMode === "chat") {
@@ -155,9 +155,13 @@ CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
         if (data?.ok && data?.text) {
           const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: data.text, createdAt: Date.now(), source: "ai" };
           set(s => ({ messages: [...s.messages, aiMsg] }));
+          get().persist();
+          return data.text as string;
         } else {
           const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
           set(s => ({ messages: [...s.messages, errMsg] }));
+          get().persist();
+          return null;
         }
       } else {
         const res = await fetch("/api/synthesize", {
@@ -167,10 +171,19 @@ CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
         });
         const data = await res.json();
         if (data?.ok && data?.title) {
+          let confidence = 50;
+          const sources = data.sources || [];
+          if (sources.length >= 2) confidence += 15;
+          if (sources.length >= 3) confidence += 10;
+          if (data.searched) confidence += 10;
+          if (data.weather) confidence += 10;
+          if (data.irrelevant) confidence -= 25;
+          if (sources.length === 0) confidence -= 20;
+          confidence = Math.max(15, Math.min(95, data.novelty ?? confidence));
           const bh: BlackHoleResult = {
-            answer: `${data.title}\n\n${data.description}${data.sources?.length ? `\n\nSources:\n${data.sources.map((s: string) => `- ${s}`).join("\n")}` : ""}`,
-            claims: [{ claim: clean.slice(0, 200), evidence: data.searched ? "Strong" : "Weak", sourceNote: data.sources?.length ? `Web search: ${data.sources.slice(0, 3).join(", ")}` : "AI analysis, web search returned no results." }],
-            confidence: data.novelty ?? 70,
+            answer: `${data.title}\n\n${data.description}${sources.length ? `\n\nSources:\n${sources.map((s: string) => `- ${s}`).join("\n")}` : ""}`,
+            claims: [{ claim: clean.slice(0, 200), evidence: data.searched ? "Strong" : "Weak", sourceNote: sources.length ? `Web search: ${sources.slice(0, 3).join(", ")}` : "AI analysis, web search returned no results." }],
+            confidence,
             counterView: data.firstStep || "Ask Black Hole: 'Give me the strongest counter-argument' for a steelman view.",
             unknown: data.experiment || "Full evidence check needs source links + Deep Pressure (V2).",
             nextStep: data.experiment || "Paste the source text for a deeper check.",
@@ -178,16 +191,21 @@ CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
           };
           const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: bh.answer, createdAt: Date.now(), blackHole: bh, source: "ai" };
           set(s => ({ messages: [...s.messages, aiMsg] }));
+          get().persist();
+          return bh.answer;
         } else {
           const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
           set(s => ({ messages: [...s.messages, errMsg] }));
+          get().persist();
+          return null;
         }
       }
     } catch (e: any) {
       const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `API FAILED: ${e?.message || "fetch failed"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
       set(s => ({ messages: [...s.messages, errMsg] }));
+      get().persist();
+      return null;
     }
-    get().persist();
   },
   pinMessage: (id) => {
     set(s => ({ messages: s.messages.map(m => m.id === id ? { ...m, pinned: !m.pinned } : m) }));

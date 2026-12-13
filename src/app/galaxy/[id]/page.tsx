@@ -43,7 +43,6 @@ export default function GalaxyPage() {
   const audioQueue = useRef<string[]>([]);
   const isPlayingQueue = useRef(false);
 
-  // FIXED: msgs defined BEFORE useEffect
   const galaxy = galaxies.find(g => g.id === id);
   const msgs = messages.filter(m => m.galaxyId === id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   const visibleMsgs = showAll ? msgs : msgs.slice(-10);
@@ -153,7 +152,12 @@ export default function GalaxyPage() {
       if (format === "image") {
         setGeneratingImage(true);
         setCreatorStatus("Generating image...");
-        const prompt = aiText.replace(/^IMAGE PROMPT:\s*/i, "").slice(0, 500) || userText;
+        // FIXED: Use USER words, not AI reply. AI reply confuses image model and makes document image.
+        let prompt = userText
+          .replace(/make image of|make photo of|make picture of|make image|make photo|image of|photo of|picture of|draw/gi, "")
+          .trim();
+        if (!prompt) prompt = "cute cat in a garden";
+        prompt = `${prompt}, cute, colorful, clear illustration, no text, no words, no letters`;
         const res = await fetch("/api/image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
         if (res.ok) {
           const blob = await res.blob();

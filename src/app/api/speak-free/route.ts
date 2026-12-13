@@ -13,9 +13,7 @@ export async function GET(req: Request) {
     });
     if (!res.ok) return new Response("TTS failed", { status: 500 });
     const buffer = await res.arrayBuffer();
-    return new Response(buffer, {
-      headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
-    });
+    return new Response(buffer, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   } catch (e: any) {
     return new Response(e.message, { status: 500 });
   }

@@ -43,6 +43,11 @@ export default function GalaxyPage() {
   const audioQueue = useRef<string[]>([]);
   const isPlayingQueue = useRef(false);
 
+  // FIXED: msgs defined BEFORE useEffect
+  const galaxy = galaxies.find(g => g.id === id);
+  const msgs = messages.filter(m => m.galaxyId === id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const visibleMsgs = showAll ? msgs : msgs.slice(-10);
+
   useEffect(() => {
     hydrate();
     const pending = localStorage.getItem(`aether_pending_${id}`);
@@ -78,10 +83,6 @@ export default function GalaxyPage() {
     const topics = msgs.filter(m => m.role === "user").slice(-3).map(m => m.text).join(" | ");
     if (topics) localStorage.setItem("aether_last_topics", topics);
   }, [msgs.length]);
-
-  const galaxy = galaxies.find(g => g.id === id);
-  const msgs = messages.filter(m => m.galaxyId === id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  const visibleMsgs = showAll ? msgs : msgs.slice(-10);
 
   useEffect(() => {
     setTimeout(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, 150);
@@ -540,4 +541,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-                                }
+    }

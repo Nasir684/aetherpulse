@@ -11,7 +11,8 @@ export default function GalaxyPage() {
   const router = useRouter();
   const { galaxies, messages, hydrate, hydrated, sendMessage, pinMessage, addMemory, addMission, deleteGalaxy } = useAether();
   const [text, setText] = useState("");
-  const [mode, setMode] = useState<"chat"|"blackhole">("blackhole");
+  // FIX A: Tutor Galaxy = Chat + Tutor ON by default. Others = Black Hole as before.
+  const [mode, setMode] = useState<"chat"|"blackhole">(id === "tutor" ? "chat" : "blackhole");
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -30,7 +31,7 @@ export default function GalaxyPage() {
   const [studentClass, setStudentClass] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 7" : "Class 7");
   const [homework, setHomework] = useState<{ id: string; task: string; done: boolean; score?: string }[]>([]);
   const [showParentSetup, setShowParentSetup] = useState(false);
-  const [tutorMode, setTutorMode] = useState(false);
+  const [tutorMode, setTutorMode] = useState(id === "tutor");
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [tutorLang, setTutorLang] = useState<"ur-PK" | "en-US">("ur-PK");
 
@@ -55,9 +56,6 @@ export default function GalaxyPage() {
   useEffect(() => {
     setTimeout(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, 150);
   }, [msgs.length, hydrated, showAll]);
-
-  if (!hydrated) return <div className="p-6 text-white">Loading...</div>;
-  if (!galaxy) return <div className="p-6 text-white">Galaxy not found. <Link href="/" className="underline">Home</Link></div>;
 
   const speakInTutorLang = (txt: string) => {
     if (!("speechSynthesis" in window)) return;
@@ -104,23 +102,33 @@ export default function GalaxyPage() {
     if (tasks.length) setHomework(tasks);
   };
 
+  // FIX: Report works WITH or WITHOUT diary / homework
   const generateReport = () => {
     const done = homework.filter(h => h.done);
     const pending = homework.filter(h => !h.done);
     const today = new Date().toLocaleDateString("en-PK", { day: "numeric", month: "short" });
+    const todayChats = msgs.filter(m => m.role === "user").slice(-5).map(m => m.text.slice(0, 80));
+    const aiReplies = msgs.filter(m => m.role === "assistant").length;
     let report = `📊 AETHER TUTOR - DAILY REPORT\n`;
     report += `👧 ${studentName} - ${studentClass} - ${today}\n\n`;
-    report += `✅ Homework Done: ${done.length}/${homework.length}\n`;
-    if (done.length) { report += `\n✅ DONE:\n`; done.forEach(h => report += `- ${h.task} ${h.score ? `(${h.score})` : ""}\n`); }
-    if (pending.length) { report += `\n❌ PENDING:\n`; pending.forEach(h => report += `- ${h.task}\n`); }
-    report += `\n⭐ Aether Note: ${pending.length === 0 ? "All homework completed. Great work!" : "Please complete pending homework tomorrow morning."}\n`;
+    if (homework.length > 0) {
+      report += `✅ Homework Done: ${done.length}/${homework.length}\n`;
+      if (done.length) { report += `\n✅ DONE:\n`; done.forEach(h => report += `- ${h.task} ${h.score ? `(${h.score})` : ""}\n`); }
+      if (pending.length) { report += `\n❌ PENDING:\n`; pending.forEach(h => report += `- ${h.task}\n`); }
+    } else {
+      report += `📚 Aaj ki Study (Diary ke baghair):\n`;
+      if (todayChats.length) { todayChats.forEach(q => report += `- Poocha: ${q}\n`); }
+      else { report += `- Aaj koi homework list nahi thi, bache ne Aether se general study ki.\n`; }
+      report += `\n💬 Aether se ${aiReplies} jawab liye.\n`;
+    }
+    report += `\n⭐ Aether Note: ${pending.length === 0 && homework.length > 0 ? "All homework completed. Great work!" : pending.length > 0 ? "Please complete pending homework tomorrow morning." : `${studentName} ne aaj mehnat ki. Kal diary ho to homework list bana kar bhejenge.`}\n`;
     report += `\n- Sent via AetherPulse Tutor - Dedicated to Nishaal`;
     return report;
   };
 
+  // FIX: Diary NOT required. Only parent number required.
   const sendReportToParent = () => {
     if (!parentNumber.trim()) { setShowParentSetup(true); alert("Pehle parent ka WhatsApp number add karein."); return; }
-    if (homework.length === 0) { alert("Abhi koi homework list nahi hai. Pehle diary upload karein."); return; }
     const report = generateReport();
     let num = parentNumber.replace(/[^0-9]/g, "");
     if (num.startsWith("0")) num = "92" + num.slice(1);
@@ -250,6 +258,9 @@ export default function GalaxyPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = `${galaxy.name}-chat.txt`; a.click(); URL.revokeObjectURL(url);
   };
+
+  if (!hydrated) return <div className="p-6 text-white">Loading...</div>;
+  if (!galaxy) return <div className="p-6 text-white">Galaxy not found. <Link href="/" className="underline">Home</Link></div>;
 
   return (
     <div className="min-h-screen bg-[#080b12] text-white w-full max-w-3xl mx-auto flex flex-col select-text">

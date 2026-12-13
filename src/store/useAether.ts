@@ -2,7 +2,6 @@
 import { create } from "zustand";
 import type { Galaxy, Message, MemoryItem, Mission, BlackHoleResult } from "@/types";
 import { loadPersisted, savePersisted, uid } from "@/lib/storage";
-import { localBlackHole } from "@/lib/blackhole";
 
 type State = {
   galaxies: Galaxy[];
@@ -64,13 +63,11 @@ export const useAether = create<State>((set, get) => ({
   hydrate: () => {
     const saved = loadPersisted();
     if (saved) {
-      // FIX: Merge missing defaults - old users get Tutor Galaxy even if saved before Tutor existed
       const savedGalaxies: Galaxy[] = saved.galaxies ?? [];
       const merged = [...savedGalaxies];
       for (const d of DEFAULT_GALAXIES) {
         if (!merged.find(g => g.id === d.id)) merged.push(d);
       }
-      // Tutor first for kids
       merged.sort((a, b) => (a.id === "tutor" ? -1 : b.id === "tutor" ? 1 : 0));
       set({ galaxies: merged, messages: saved.messages ?? [], memories: saved.memories ?? [], missions: saved.missions ?? [], hydrated: true });
     }
@@ -106,9 +103,25 @@ export const useAether = create<State>((set, get) => ({
     const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-10).map(m => ({ role: m.role, text: m.text }));
     const writing = isWritingRequest(clean);
     const truthCheck = isTruthCheckRequest(clean);
-    // FIX A: Tutor Galaxy NEVER goes to Black Hole unless user explicitly asks truth-check
     const effectiveMode = galaxyId === "tutor" && !truthCheck ? "chat" : (writing && !truthCheck ? "chat" : mode);
-    const followInstruction = `FOLLOW USER EXACTLY. User is boss.
+    const detectLangForAI = (txt: string) => {
+      if (/[\u0600-\u06FF]/.test(txt)) return "Urdu script";
+      const t = txt.toLowerCase();
+      const romanUrdu = ["kya", "kaise", "kyun", "kab", "kahan", "kis", "mera", "meri", "tumhara", "samjhao", "batao", "karo", "hai", "hain", "nahi", "acha"];
+      if (romanUrdu.some(w => t.split(/\s+/).includes(w))) return "Roman Urdu";
+      return "English";
+    };
+    const userLang = detectLangForAI(clean);
+    const followInstruction = `LANGUAGE RULE - VERY IMPORTANT:
+- User language is: ${userLang}
+- Reply in EXACTLY the same language as the user.
+- If user wrote in Urdu script, reply in Urdu script.
+- If user wrote in Roman Urdu, reply in Roman Urdu.
+- If user wrote in English, reply in English.
+- If user wrote in any other language, reply in that language.
+- Default language is English if language is unclear.
+- Never switch language unless user switches.
+FOLLOW USER EXACTLY. User is boss.
 REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa, Pakistan. Nishaal is his beloved daughter. AetherPulse is dedicated to Nishaal, made for all kids. If asked about Nishaal, answer with love: She is Nasir's daughter and the inspiration of this app.
     - If user says essay, write FULL essay 600-1000 words: Introduction, 4-5 body paragraphs, Conclusion. Do NOT shorten, do NOT give summary.
     - If user says long/detailed/full, give LONG detailed answer.
@@ -123,14 +136,14 @@ REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa,
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: clean, memory: memoryText, history, instruction: followInstruction, isWriting: writing }),
+          body: JSON.stringify({ message: clean, memory: memoryText, history, instruction: followInstruction, isWriting: writing, language: userLang }),
         });
         const data = await res.json();
         if (data?.ok && data?.text) {
           const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: data.text, createdAt: Date.now(), source: "ai" };
           set(s => ({ messages: [...s.messages, aiMsg] }));
         } else {
-          const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
+          const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
           set(s => ({ messages: [...s.messages, errMsg] }));
         }
       } else {
@@ -153,12 +166,12 @@ REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa,
           const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: bh.answer, createdAt: Date.now(), blackHole: bh, source: "ai" };
           set(s => ({ messages: [...s.messages, aiMsg] }));
         } else {
-          const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
+          const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
           set(s => ({ messages: [...s.messages, errMsg] }));
         }
       }
     } catch (e: any) {
-      const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `⚠️ API FAILED: ${e?.message || "fetch failed"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
+      const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `API FAILED: ${e?.message || "fetch failed"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };
       set(s => ({ messages: [...s.messages, errMsg] }));
     }
     get().persist();

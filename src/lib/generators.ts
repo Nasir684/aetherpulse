@@ -55,18 +55,18 @@ export async function makePPT(title: string, content: string) {
     }
   });
 
+  // FIXED: Force correct PowerPoint MIME type so Android opens in PowerPoint, not as ZIP
   const blob = await pptx.write({ outputType: "blob" }) as Blob;
-  downloadBlob(blob, `${title.slice(0, 30)}.pptx`);
+  const fixedBlob = new Blob([blob], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+  downloadBlob(fixedBlob, `${title.slice(0, 30)}.pptx`);
 }
 
 export function makeCSV(title: string, content: string) {
   const clean = cleanText(content);
   let csv = clean;
-  // If content has | separators, convert to commas
   if (clean.includes("|")) {
     csv = clean.split("\n").map(line => line.split("|").map(c => c.trim().replace(/,/g, " ")).join(",")).join("\n");
   }
-  // If content has Label: Number, convert to CSV
   if (/:\s*\d+/.test(clean) && !clean.includes(",")) {
     const lines = clean.split("\n").filter(l => l.includes(":"));
     if (lines.length > 0) {
@@ -81,7 +81,6 @@ export function makeCSV(title: string, content: string) {
 }
 
 export function makeExcel(title: string, content: string) {
-  // Use CSV logic then build Excel via xlsx
   import("xlsx").then((XLSX) => {
     const clean = cleanText(content);
     const rows = clean.split("\n").filter(l => l.trim()).map(line => {
@@ -122,5 +121,6 @@ export async function makeDocx(title: string, content: string) {
     sections: [{ children: [new Paragraph({ text: title, heading: HeadingLevel.TITLE }), ...paragraphs] }],
   });
   const blob = await Packer.toBlob(doc);
-  downloadBlob(blob, `${title.slice(0, 30)}.docx`);
-                                                     }
+  const fixedBlob = new Blob([blob], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  downloadBlob(fixedBlob, `${title.slice(0, 30)}.docx`);
+}

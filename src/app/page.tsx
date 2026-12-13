@@ -93,9 +93,10 @@ export default function Home() {
                   href={`/galaxy/${g.id}`}
                   onMouseEnter={() => setActiveTooltip(g.id)}
                   onMouseLeave={() => setActiveTooltip(null)}
-                  onClick={() => {
-                    // On touch: first tap shows popup, second tap opens (Link handles second tap)
+                  onClick={(e) => {
+                    // Phone: First tap = Show popup only, do NOT open. Second tap = Open.
                     if (!isActive) {
+                      e.preventDefault();
                       showPopup(g.id);
                     }
                   }}

@@ -137,8 +137,8 @@ REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa,
     - Match format user asked: headings, points, paragraphs.
 CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
 - If user asks for PPT / Slides / Presentation: Return content as: # Slide Title on first line, then bullet points with - . One section per slide. 6-8 slides max. No extra intro.
-- If user asks for CSV: Return data as lines with comma separator. First line is header. No extra text.
-- If user asks for Excel / Sheet / Spreadsheet: Return data as lines with | separator: e.g. Name | Age | Class. First line is header. No extra text.
+- If user asks for CSV: Return data as lines with comma separator. First line is header. No extra text. CRITICAL: Each student = ONE line only. Never break a name across lines. Never wrap. Example: Fatima Ahmed,102,Mathematics,92,A+ on ONE line.
+- If user asks for Excel / Sheet / Spreadsheet: Return data as lines with | separator: e.g. Name | Age | Class. First line is header. No extra text. CRITICAL: Each student = ONE line only. Never break a name across lines. Example: Fatima Ahmed | 102 | Mathematics on ONE line.
 - If user asks for PDF / Word / Doc / Document: Return clean full document with headings # and ##, no markdown symbols like **. Full content.
 - If user asks for Graph / Chart: Return data as: Label: Number per line. E.g. Math: 85. No extra text.
 - If user asks for Essay / Article: Write full 600-1000 words, Introduction, 4-5 paragraphs, Conclusion.

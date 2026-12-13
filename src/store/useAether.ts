@@ -42,7 +42,11 @@ function isWritingRequest(text: string) {
     t.includes("make a") || t.includes("create a") || t.includes("explain in detail") ||
     t.includes("long") || t.includes("detailed") || t.includes("full") ||
     t.includes("samjhao") || t.includes("samjha") || t.includes("homework") || t.includes("test") ||
-    t.includes("quiz") || t.includes("diary") || t.includes("nishaal")
+    t.includes("quiz") || t.includes("diary") || t.includes("nishaal") ||
+    t.includes("ppt") || t.includes("slides") || t.includes("presentation") ||
+    t.includes("pdf") || t.includes("word") || t.includes("docx") || t.includes("excel") ||
+    t.includes("csv") || t.includes("sheet") || t.includes("chart") || t.includes("graph") ||
+    t.includes("photo") || t.includes("image") || t.includes("picture")
   );
 }
 
@@ -130,7 +134,16 @@ REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa,
     - If user is a kid / tutor mode, explain like a kind teacher, easy words, encouragement. Urdu / Roman Urdu if user uses Urdu.
     - If user says write in Urdu, write in Urdu. English = English. Roman Urdu = Roman Urdu.
     - Never say "here is a brief overview" when user asked for full.
-    - Match format user asked: headings, points, paragraphs.`;
+    - Match format user asked: headings, points, paragraphs.
+CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
+- If user asks for PPT / Slides / Presentation: Return content as: # Slide Title on first line, then bullet points with - . One section per slide. 6-8 slides max. No extra intro.
+- If user asks for CSV: Return data as lines with comma separator. First line is header. No extra text.
+- If user asks for Excel / Sheet / Spreadsheet: Return data as lines with | separator: e.g. Name | Age | Class. First line is header. No extra text.
+- If user asks for PDF / Word / Doc / Document: Return clean full document with headings # and ##, no markdown symbols like **. Full content.
+- If user asks for Graph / Chart: Return data as: Label: Number per line. E.g. Math: 85. No extra text.
+- If user asks for Essay / Article: Write full 600-1000 words, Introduction, 4-5 paragraphs, Conclusion.
+- If user asks for Photo / Image / Picture / Draw: Start your reply with "IMAGE PROMPT: " then describe the image in detail in one paragraph, visual, colorful, for kids.
+- If user asks for Video: Return a full video script: Scene 1, Scene 2, Narration, Visuals. Say "This script can be used in CapCut to make video."`;
     try {
       if (effectiveMode === "chat") {
         const res = await fetch("/api/chat", {

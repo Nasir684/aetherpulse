@@ -31,6 +31,28 @@ const DEFAULT_GALAXIES: Galaxy[] = [
   { id: "learning", name: "Learning", icon: "📚", color: "#34d399", summary: "What you're learning", createdAt: Date.now() },
 ];
 
+// FIX: Detect when user wants WRITING, not truth-checking
+function isWritingRequest(text: string) {
+  const t = text.toLowerCase();
+  return (
+    t.includes("essay") || t.includes("mazmoon") || t.includes("write") || t.includes("likh") ||
+    t.includes("story") || t.includes("kahani") || t.includes("poem") || t.includes("poetry") ||
+    t.includes("letter") || t.includes("application") || t.includes("dar khwast") ||
+    t.includes("speech") || t.includes("taqreer") || t.includes("assignment") ||
+    t.includes("paragraph") || t.includes("article") || t.includes("summary") ||
+    t.includes("make a") || t.includes("create a") || t.includes("explain in detail") ||
+    t.includes("long") || t.includes("detailed") || t.includes("full")
+  );
+}
+
+function isTruthCheckRequest(text: string) {
+  const t = text.toLowerCase();
+  return (
+    t.includes("is this true") || t.includes("is this headline") || t.includes("fact check") ||
+    t.includes("verify") || t.includes("is it reliable") || t.includes("kya ye sach")
+  );
+}
+
 export const useAether = create<State>((set, get) => ({
   galaxies: DEFAULT_GALAXIES,
   messages: [],
@@ -69,13 +91,30 @@ export const useAether = create<State>((set, get) => ({
     get().persist();
     const mems = get().memories.filter(m => m.active);
     const memoryText = mems.map(m => `- [${m.category}] ${m.text}`).join("\n");
-    const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-6).map(m => ({ role: m.role, text: m.text }));
+    const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-10).map(m => ({ role: m.role, text: m.text }));
+
+    // FIX: User's request wins over mode
+    // If user asks for essay/writing in Black Hole mode, use Chat (writing) not Synthesize (truth-check)
+    const writing = isWritingRequest(clean);
+    const truthCheck = isTruthCheckRequest(clean);
+    const effectiveMode = writing && !truthCheck ? "chat" : mode;
+
+    // FIX: Tell API to follow user exactly
+    const followInstruction = `FOLLOW USER EXACTLY. User is boss.
+    - If user says essay, write FULL essay 600-1000 words: Introduction, 4-5 body paragraphs, Conclusion. Do NOT shorten, do NOT give summary.
+    - If user says long/detailed/full, give LONG detailed answer.
+    - If user says short, give short.
+    - If user asks story/poem/letter/application/speech/assignment, WRITE IT FULLY in that format. Do not explain about it.
+    - If user says write in Urdu, write in Urdu. English = English. Roman Urdu = Roman Urdu.
+    - Never say "here is a brief overview" when user asked for full.
+    - Match format user asked: headings, points, paragraphs.`;
+
     try {
-      if (mode === "chat") {
+      if (effectiveMode === "chat") {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: clean, memory: memoryText, history }),
+          body: JSON.stringify({ message: clean, memory: memoryText, history, instruction: followInstruction, isWriting: writing }),
         });
         const data = await res.json();
         if (data?.ok && data?.text) {

@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
+import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx } from "@/lib/generators";
 
 export default function GalaxyPage() {
   const params = useParams();
@@ -31,6 +32,9 @@ export default function GalaxyPage() {
   const [handsFree, setHandsFree] = useState(false);
   const [revision, setRevision] = useState<string | null>(null);
   const [quizSent, setQuizSent] = useState(false);
+  const [generatedImage, setGeneratedImage] = useState<string | null>(null);
+  const [generatingImage, setGeneratingImage] = useState(false);
+  const [creatorStatus, setCreatorStatus] = useState<string | null>(null);
 
   const recogRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -92,13 +96,7 @@ export default function GalaxyPage() {
   };
 
   const cleanForSpeech = (txt: string) => {
-    return txt
-      .replace(/\*\*/g, "").replace(/##+/g, "").replace(/#{1,6}\s/g, "")
-      .replace(/[`*_~]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-      .replace(/https?:\/\/\S+/g, "")
-      .replace(/\n+/g, ". ").replace(/\s+/g, " ")
-      .replace(/([.!?])\s+/g, "$1 ... ")
-      .trim().slice(0, 1500);
+    return txt.replace(/\*\*/g, "").replace(/##+/g, "").replace(/#{1,6}\s/g, "").replace(/[`*_~]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/\n+/g, ". ").replace(/\s+/g, " ").replace(/([.!?])\s+/g, "$1 ... ").trim().slice(0, 1500);
   };
 
   const stopAllSpeech = () => {
@@ -146,6 +144,42 @@ export default function GalaxyPage() {
     await playQueue();
   };
 
+  const handleCreator = async (userText: string, aiText: string) => {
+    const format = detectFormat(userText);
+    if (!format) return;
+    const title = userText.slice(0, 40) || "Aether";
+    try {
+      if (format === "image") {
+        setGeneratingImage(true);
+        setCreatorStatus("Generating image...");
+        const prompt = aiText.replace(/^IMAGE PROMPT:\s*/i, "").slice(0, 500) || userText;
+        const res = await fetch("/api/image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          setGeneratedImage(url);
+          setCreatorStatus("Image ready. Tap to download.");
+        } else {
+          setCreatorStatus("Image failed. Try again.");
+        }
+        setGeneratingImage(false);
+        return;
+      }
+      setCreatorStatus(`Creating ${format.toUpperCase()} file...`);
+      if (format === "ppt") await makePPT(title, aiText);
+      if (format === "xlsx") makeExcel(title, aiText);
+      if (format === "csv") makeCSV(title, aiText);
+      if (format === "pdf") makePDF(title, aiText);
+      if (format === "docx") await makeDocx(title, aiText);
+      if (format === "chart") makeCSV(title, aiText);
+      if (format === "essay") await makeDocx(title, aiText);
+      setCreatorStatus(`${format.toUpperCase()} downloaded.`);
+      setTimeout(() => setCreatorStatus(null), 4000);
+    } catch {
+      setCreatorStatus("File creation failed. Try again.");
+    }
+  };
+
   const send = async (overrideText?: string) => {
     const raw = overrideText ?? text;
     if (!raw.trim() || sending) return;
@@ -153,6 +187,11 @@ export default function GalaxyPage() {
     setTutorLang(detectLanguage(t));
     await sendMessage(id, t, blackHoleMode ? "blackhole" : "chat");
     setSending(false);
+    setTimeout(() => {
+      const all = messages.filter(m => m.galaxyId === id && m.role === "assistant");
+      const last = all[all.length - 1];
+      if (last?.text) handleCreator(t, last.text);
+    }, 800);
     if (autoSpeak && !blackHoleMode) {
       setTimeout(() => {
         const all = messages.filter(m => m.galaxyId === id && m.role === "assistant");
@@ -221,13 +260,11 @@ export default function GalaxyPage() {
     if (t) await send(`Revise yesterday topics with 3 quick questions: ${t}. Ask one by one.`);
   };
 
-  // UNIVERSAL FILE READER - Any image or file
   const handleFile = async (f: File) => {
     setAttached(f.name);
     setReadingFile(true);
     try {
       const name = f.name.toLowerCase();
-
       if (f.type.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".md") || name.endsWith(".csv") || name.endsWith(".json")) {
         const txt = await f.text();
         const cleaned = `File: ${f.name}\n${txt.slice(0, 12000)}`;
@@ -236,7 +273,6 @@ export default function GalaxyPage() {
         setReadingFile(false);
         return;
       }
-
       if (name.endsWith(".pdf") || f.type === "application/pdf") {
         const arrayBuffer = await f.arrayBuffer();
         const pdfjs: any = await import("pdfjs-dist");
@@ -256,7 +292,6 @@ export default function GalaxyPage() {
         setReadingFile(false);
         return;
       }
-
       if (name.endsWith(".docx")) {
         const arrayBuffer = await f.arrayBuffer();
         const mammoth: any = await import("mammoth");
@@ -268,13 +303,11 @@ export default function GalaxyPage() {
         setReadingFile(false);
         return;
       }
-
       if (name.endsWith(".doc")) {
         alert("Old .doc format. Please save as .docx or PDF and upload again for best reading.");
         setReadingFile(false);
         return;
       }
-
       if (f.type.startsWith("image/") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png") || name.endsWith(".webp") || name.endsWith(".heic")) {
         const base64 = await new Promise<string>((resolve) => {
           const reader = new FileReader();
@@ -306,7 +339,6 @@ export default function GalaxyPage() {
         setReadingFile(false);
         return;
       }
-
       setText(prev => prev ? prev + ` [Attached: ${f.name} - ${f.type || "file"}]` : `[Attached: ${f.name}]`);
     } catch (e) {
       setText(prev => prev + ` [Attached: ${f.name} - Could not read file]`);
@@ -385,9 +417,22 @@ export default function GalaxyPage() {
           <button onClick={startAutoQuiz} className="bg-amber-500 text-black px-3 py-1.5 rounded-full ml-2 shrink-0">Start Quiz</button>
         </div>
       )}
+      {creatorStatus && (
+        <div className="mx-3 mt-2 bg-violet-600/20 border border-violet-400/40 rounded-xl p-3 text-xs text-center">{creatorStatus}</div>
+      )}
+      {generatingImage && <div className="mx-3 mt-2 bg-white/5 rounded-xl p-3 text-xs text-center">Generating image... please wait</div>}
+      {generatedImage && (
+        <div className="mx-3 mt-2 bg-white/5 rounded-xl p-3">
+          <img src={generatedImage} alt="Generated" className="w-full rounded-lg" />
+          <div className="flex gap-2 mt-2">
+            <a href={generatedImage} download="aether-image.jpg" className="flex-1 bg-violet-600 text-center py-2 rounded-lg text-xs">Download Image</a>
+            <button onClick={() => setGeneratedImage(null)} className="px-3 bg-white/10 py-2 rounded-lg text-xs">Close</button>
+          </div>
+        </div>
+      )}
 
       <div ref={scrollRef} className="flex-1 min-h-0 p-3 sm:p-4 space-y-3 overflow-y-auto select-text" style={{ height: "70vh" }}>
-        {msgs.length === 0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try Tutor: Upload a diary photo, homework list will be made automatically.<br />Example: Explain photosynthesis</div>}
+        {msgs.length === 0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try Creator: Ask for PPT, PDF, Word, Excel, CSV, Graph, Photo.<br />Example: Make PPT on Photosynthesis</div>}
         {msgs.length > 10 && !showAll && <button onClick={() => setShowAll(true)} className="w-full text-xs text-violet-300 bg-white/5 py-2.5 rounded-full">Load {msgs.length - 10} older messages</button>}
         {visibleMsgs.map(m => (
           <div key={m.id} className={`rounded-2xl p-3 max-w-[92%] sm:max-w-[90%] ${m.role === "user" ? "bg-violet-600 ml-auto" : "bg-white/5"}`}>
@@ -475,7 +520,7 @@ export default function GalaxyPage() {
 
           <div className="flex gap-2 items-center">
             <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "Stop" : "Mic"}</button>
-            <ChatInput value={text} onChange={setText} onSend={() => send()} placeholder={blackHoleMode ? "Paste a claim to check..." : handsFree ? "Hands-Free is ON - Just speak" : "Ask Tutor... e.g. Explain photosynthesis"} buttonText="Send" onFile={handleFile} />
+            <ChatInput value={text} onChange={setText} onSend={() => send()} placeholder={blackHoleMode ? "Paste a claim to check..." : handsFree ? "Hands-Free is ON - Just speak" : "Ask Tutor... e.g. Make PPT on Photosynthesis"} buttonText="Send" onFile={handleFile} />
           </div>
           {handsFree && <div className="text-xs mt-2 text-green-300">Hands-Free: Aether speaks, then listens automatically. Just talk.</div>}
         </div>
@@ -495,4 +540,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-            }
+                                }

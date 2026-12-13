@@ -63,7 +63,17 @@ export const useAether = create<State>((set, get) => ({
   hydrated: false,
   hydrate: () => {
     const saved = loadPersisted();
-    if (saved) set({ galaxies: saved.galaxies ?? DEFAULT_GALAXIES, messages: saved.messages ?? [], memories: saved.memories ?? [], missions: saved.missions ?? [], hydrated: true });
+    if (saved) {
+      // FIX: Merge missing defaults - old users get Tutor Galaxy even if saved before Tutor existed
+      const savedGalaxies: Galaxy[] = saved.galaxies ?? [];
+      const merged = [...savedGalaxies];
+      for (const d of DEFAULT_GALAXIES) {
+        if (!merged.find(g => g.id === d.id)) merged.push(d);
+      }
+      // Tutor first for kids
+      merged.sort((a, b) => (a.id === "tutor" ? -1 : b.id === "tutor" ? 1 : 0));
+      set({ galaxies: merged, messages: saved.messages ?? [], memories: saved.memories ?? [], missions: saved.missions ?? [], hydrated: true });
+    }
     else set({ hydrated: true });
   },
   persist: () => {
@@ -96,7 +106,8 @@ export const useAether = create<State>((set, get) => ({
     const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-10).map(m => ({ role: m.role, text: m.text }));
     const writing = isWritingRequest(clean);
     const truthCheck = isTruthCheckRequest(clean);
-    const effectiveMode = writing && !truthCheck ? "chat" : mode;
+    // FIX A: Tutor Galaxy NEVER goes to Black Hole unless user explicitly asks truth-check
+    const effectiveMode = galaxyId === "tutor" && !truthCheck ? "chat" : (writing && !truthCheck ? "chat" : mode);
     const followInstruction = `FOLLOW USER EXACTLY. User is boss.
 REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa, Pakistan. Nishaal is his beloved daughter. AetherPulse is dedicated to Nishaal, made for all kids. If asked about Nishaal, answer with love: She is Nasir's daughter and the inspiration of this app.
     - If user says essay, write FULL essay 600-1000 words: Introduction, 4-5 body paragraphs, Conclusion. Do NOT shorten, do NOT give summary.

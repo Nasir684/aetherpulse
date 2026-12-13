@@ -1,106 +1,126 @@
-// Creator Engine - Turns AI text into real files
-import PptxGenJS from "pptxgenjs";
-import * as XLSX from "xlsx";
-import { jsPDF } from "jspdf";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
-
-export type GenFormat = "ppt" | "csv" | "xlsx" | "pdf" | "docx" | "txt" | "chart" | "article" | "essay";
+export type GenFormat = "ppt" | "xlsx" | "csv" | "pdf" | "docx" | "chart" | "essay" | "image";
 
 export function detectFormat(text: string): GenFormat | null {
   const t = text.toLowerCase();
-  if (t.includes("ppt") || t.includes("powerpoint") || t.includes("slides") || t.includes("presentation")) return "ppt";
-  if (t.includes("csv") || t.includes("spreadsheet") || t.includes("sheet") || t.includes("excel")) return "xlsx";
-  if (t.includes("pdf") || t.includes("make pdf")) return "pdf";
-  if (t.includes("word") || t.includes("doc") || t.includes("document")) return "docx";
-  if (t.includes("graph") || t.includes("chart") || t.includes("bar chart") || t.includes("pie chart")) return "chart";
-  if (t.includes("essay") || t.includes("article")) return "essay";
+  if (t.includes("ppt") || t.includes("slide") || t.includes("presentation")) return "ppt";
+  if (t.includes("photo") || t.includes("image") || t.includes("picture") || t.includes("draw") || t.includes("tasveer")) return "image";
+  if (t.includes("excel") || t.includes("xlsx") || t.includes("spreadsheet") || t.includes("sheet")) return "xlsx";
+  if (t.includes("csv")) return "csv";
+  if (t.includes("chart") || t.includes("graph")) return "chart";
+  if (t.includes("pdf")) return "pdf";
+  if (t.includes("essay") || t.includes("mazmoon") || t.includes("article")) return "essay";
+  if (t.includes("word") || t.includes("docx") || t.includes("document") || t.includes("letter") || t.includes("application")) return "docx";
   return null;
+}
+
+function cleanText(txt: string) {
+  return txt.replace(/\*\*/g, "").replace(/##/g, "").replace(/IMAGE PROMPT:\s*/i, "").trim();
 }
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = filename; a.click();
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-// 1. PPT - From AI text, split by headings
-export async function makePPT(title: string, aiText: string) {
+export async function makePPT(title: string, content: string) {
+  const PptxGenJS = (await import("pptxgenjs")).default;
   const pptx = new PptxGenJS();
-  pptx.defineLayout({ name: "WIDE", width: 13.33, height: 7.5 });
-  pptx.layout = "WIDE";
+  const clean = cleanText(content);
+  const sections = clean.split(/^#\s/m).filter(s => s.trim());
+  if (sections.length === 0) sections.push(title + "\n" + clean);
+
   // Title slide
   const titleSlide = pptx.addSlide();
-  titleSlide.background = { color: "080B12" };
-  titleSlide.addText(title, { x: 0.5, y: 2.5, w: 12, h: 1, fontSize: 36, bold: true, color: "FFFFFF", align: "center" });
-  titleSlide.addText("Made by AetherPulse - For Nishaal", { x: 0.5, y: 4, w: 12, h: 0.5, fontSize: 14, color: "A78BFA", align: "center" });
-  // Content slides - Split by ## or lines
-  const sections = aiText.split(/\n##\s|\n#\s/).filter(s => s.trim());
-  sections.slice(0, 10).forEach((sec) => {
+  titleSlide.background = { color: "080b12" };
+  titleSlide.addText(title, { x: 0.5, y: 2.2, w: 9, h: 1, fontSize: 32, bold: true, color: "FFFFFF", align: "center" });
+  titleSlide.addText("Made with AetherPulse", { x: 0.5, y: 3.5, w: 9, h: 0.5, fontSize: 14, color: "A78BFA", align: "center" });
+
+  sections.slice(0, 8).forEach((sec) => {
     const lines = sec.split("\n").filter(l => l.trim());
-    const heading = lines[0]?.replace(/#/g, "").trim() || "Slide";
-    const bullets = lines.slice(1).map(l => ({ text: l.replace(/^[-*]\s/, ""), options: { breakLine: true, fontSize: 18 } }));
+    const slideTitle = lines[0]?.slice(0, 60) || title;
+    const bullets = lines.slice(1).filter(l => l.trim()).slice(0, 6).map(l => ({ text: l.replace(/^[-•*]\s*/, "").slice(0, 120), options: { bullet: true } }));
     const slide = pptx.addSlide();
     slide.background = { color: "FFFFFF" };
-    slide.addText(heading, { x: 0.5, y: 0.3, w: 12, h: 0.8, fontSize: 28, bold: true, color: "7C3AED" });
-    slide.addText(bullets.length ? bullets : [{ text: sec.slice(0, 500) }], { x: 0.5, y: 1.3, w: 12, h: 5.5, fontSize: 18, color: "1F2937", valign: "top" });
+    slide.addText(slideTitle, { x: 0.5, y: 0.3, w: 9, h: 0.8, fontSize: 24, bold: true, color: "080b12" });
+    if (bullets.length > 0) {
+      slide.addText(bullets as any, { x: 0.5, y: 1.3, w: 9, h: 4.5, fontSize: 16, color: "333333" });
+    } else {
+      slide.addText(sec.slice(0, 500), { x: 0.5, y: 1.3, w: 9, h: 4.5, fontSize: 16, color: "333333" });
+    }
   });
-  const blob = await pptx.write({ outputType: "blob" }) as unknown as Blob;
+
+  const blob = await pptx.write({ outputType: "blob" }) as Blob;
   downloadBlob(blob, `${title.slice(0, 30)}.pptx`);
 }
 
-// 2. CSV / Excel
-export function makeCSV(title: string, aiText: string) {
-  const lines = aiText.split("\n").filter(l => l.trim());
-  const csv = lines.map(l => `"${l.replace(/"/g, '""')}"`).join("\n");
-  downloadBlob(new Blob([csv], { type: "text/csv" }), `${title.slice(0, 30)}.csv`);
+export function makeCSV(title: string, content: string) {
+  const clean = cleanText(content);
+  let csv = clean;
+  // If content has | separators, convert to commas
+  if (clean.includes("|")) {
+    csv = clean.split("\n").map(line => line.split("|").map(c => c.trim().replace(/,/g, " ")).join(",")).join("\n");
+  }
+  // If content has Label: Number, convert to CSV
+  if (/:\s*\d+/.test(clean) && !clean.includes(",")) {
+    const lines = clean.split("\n").filter(l => l.includes(":"));
+    if (lines.length > 0) {
+      csv = "Label,Value\n" + lines.map(l => {
+        const parts = l.split(":");
+        return `${parts[0].trim()},${parts[1]?.trim() || ""}`;
+      }).join("\n");
+    }
+  }
+  const blob = new Blob([csv], { type: "text/csv" });
+  downloadBlob(blob, `${title.slice(0, 30)}.csv`);
 }
 
-export function makeExcel(title: string, aiText: string) {
-  const rows = aiText.split("\n").filter(l => l.trim()).map(l => {
-    // Split by | or , or : for columns
-    if (l.includes("|")) return l.split("|").map(c => c.trim());
-    if (l.includes(",")) return l.split(",").map(c => c.trim());
-    return [l];
+export function makeExcel(title: string, content: string) {
+  // Use CSV logic then build Excel via xlsx
+  import("xlsx").then((XLSX) => {
+    const clean = cleanText(content);
+    const rows = clean.split("\n").filter(l => l.trim()).map(line => {
+      if (line.includes("|")) return line.split("|").map(c => c.trim());
+      if (line.includes(",")) return line.split(",").map(c => c.trim());
+      if (line.includes(":")) return line.split(":").map(c => c.trim());
+      return [line.trim()];
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows.length ? rows : [[title]]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    XLSX.writeFile(wb, `${title.slice(0, 30)}.xlsx`);
   });
-  const ws = XLSX.utils.aoa_to_sheet([[title], [], ...rows]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-  XLSX.writeFile(wb, `${title.slice(0, 30)}.xlsx`);
 }
 
-// 3. PDF
-export function makePDF(title: string, aiText: string) {
-  const doc = new jsPDF();
-  doc.setFontSize(20);
-  doc.text(title.slice(0, 60), 15, 20);
-  doc.setFontSize(11);
-  const split = doc.splitTextToSize(aiText.replace(/[#*`]/g, ""), 180);
-  doc.text(split, 15, 35);
-  doc.save(`${title.slice(0, 30)}.pdf`);
+export function makePDF(title: string, content: string) {
+  import("jspdf").then(({ jsPDF }) => {
+    const doc = new jsPDF();
+    const clean = cleanText(content);
+    doc.setFontSize(20);
+    doc.text(title.slice(0, 60), 10, 15);
+    doc.setFontSize(11);
+    const lines = doc.splitTextToSize(clean.slice(0, 8000), 190);
+    doc.text(lines, 10, 25);
+    doc.save(`${title.slice(0, 30)}.pdf`);
+  });
 }
 
-// 4. Word Doc
-export async function makeDocx(title: string, aiText: string) {
-  const paragraphs = aiText.split("\n").map(line => {
+export async function makeDocx(title: string, content: string) {
+  const { Document, Packer, Paragraph, HeadingLevel } = await import("docx");
+  const clean = cleanText(content);
+  const paragraphs = clean.split("\n").filter(l => l.trim()).map(line => {
     if (line.startsWith("# ")) return new Paragraph({ text: line.replace("# ", ""), heading: HeadingLevel.HEADING_1 });
     if (line.startsWith("## ")) return new Paragraph({ text: line.replace("## ", ""), heading: HeadingLevel.HEADING_2 });
-    return new Paragraph({ children: [new TextRun(line)] });
+    return new Paragraph({ text: line });
   });
   const doc = new Document({
     sections: [{ children: [new Paragraph({ text: title, heading: HeadingLevel.TITLE }), ...paragraphs] }],
   });
   const blob = await Packer.toBlob(doc);
   downloadBlob(blob, `${title.slice(0, 30)}.docx`);
-}
-
-// 5. Chart - Returns data for chart, rendered as image via canvas
-export function makeChartData(aiText: string) {
-  // AI should return data like: Label: Value per line
-  const rows: { label: string; value: number }[] = [];
-  aiText.split("\n").forEach(line => {
-    const m = line.match(/(.+):\s*(\d+)/);
-    if (m) rows.push({ label: m[1].trim().replace(/^[-*]\s/, ""), value: parseInt(m[2]) });
-  });
-  return rows;
-}
+                                                     }

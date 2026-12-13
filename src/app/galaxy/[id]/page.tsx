@@ -11,7 +11,6 @@ export default function GalaxyPage() {
   const router = useRouter();
   const { galaxies, messages, hydrate, hydrated, sendMessage, pinMessage, addMemory, addMission, deleteGalaxy } = useAether();
   const [text, setText] = useState("");
-  // FIX A: Tutor Galaxy = Chat + Tutor ON by default. Others = Black Hole as before.
   const [mode, setMode] = useState<"chat"|"blackhole">(id === "tutor" ? "chat" : "blackhole");
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
@@ -102,7 +101,6 @@ export default function GalaxyPage() {
     if (tasks.length) setHomework(tasks);
   };
 
-  // FIX: Report works WITH or WITHOUT diary / homework
   const generateReport = () => {
     const done = homework.filter(h => h.done);
     const pending = homework.filter(h => !h.done);
@@ -126,7 +124,6 @@ export default function GalaxyPage() {
     return report;
   };
 
-  // FIX: Diary NOT required. Only parent number required.
   const sendReportToParent = () => {
     if (!parentNumber.trim()) { setShowParentSetup(true); alert("Pehle parent ka WhatsApp number add karein."); return; }
     const report = generateReport();
@@ -253,10 +250,11 @@ export default function GalaxyPage() {
   };
 
   const exportChat = () => {
+    const gName = galaxy?.name ?? "Aether";
     const lines = msgs.map(x=>`${x.role==="user"?"YOU":"AI"}: ${x.text}`).join("\n\n---\n\n");
-    const blob = new Blob([`AetherPulse - ${galaxy.name}\nExported: ${new Date().toLocaleString()}\n\n${lines}`], { type: "text/plain" });
+    const blob = new Blob([`AetherPulse - ${gName}\nExported: ${new Date().toLocaleString()}\n\n${lines}`], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = `${galaxy.name}-chat.txt`; a.click(); URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href = url; a.download = `${gName}-chat.txt`; a.click(); URL.revokeObjectURL(url);
   };
 
   if (!hydrated) return <div className="p-6 text-white">Loading...</div>;

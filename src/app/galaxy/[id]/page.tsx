@@ -22,11 +22,17 @@ export default function GalaxyPage() {
   const [speaking, setSpeaking] = useState(false);
   const [voiceRate, setVoiceRate] = useState(1);
   const [voiceLang, setVoiceLang] = useState<"en-US" | "ur-PK">("en-US");
-
-  // FILE READING + TOGGLES
   const [fileMode, setFileMode] = useState<"read" | "summarize" | "extract">("read");
   const [autoRead, setAutoRead] = useState(true);
   const [readingFile, setReadingFile] = useState(false);
+  const [parentNumber, setParentNumber] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_parent_number") || "" : "");
+  const [studentName, setStudentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Nishaal" : "Nishaal");
+  const [studentClass, setStudentClass] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 7" : "Class 7");
+  const [homework, setHomework] = useState<{ id: string; task: string; done: boolean; score?: string }[]>([]);
+  const [showParentSetup, setShowParentSetup] = useState(false);
+  const [tutorMode, setTutorMode] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [tutorLang, setTutorLang] = useState<"ur-PK" | "en-US">("ur-PK");
 
   const recogRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -53,14 +59,74 @@ export default function GalaxyPage() {
   if (!hydrated) return <div className="p-6 text-white">Loading...</div>;
   if (!galaxy) return <div className="p-6 text-white">Galaxy not found. <Link href="/" className="underline">Home</Link></div>;
 
+  const speakInTutorLang = (txt: string) => {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = tutorLang;
+    u.rate = tutorLang === "ur-PK" ? 0.85 : 1;
+    u.pitch = 1.1;
+    const voices = window.speechSynthesis.getVoices();
+    const v = voices.find(v => v.lang === "ur-PK") || voices.find(v => v.lang === "ur-IN") || voices.find(v => v.lang.startsWith("ur")) || voices.find(v => v.lang === "hi-IN" && tutorLang === "ur-PK") || voices.find(v => v.lang === tutorLang);
+    if (v) u.voice = v;
+    u.onstart = () => setSpeaking(true);
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(u);
+  };
+
   const send = async () => {
     if(!text.trim() || sending) return;
     const t = text; setText(""); setSending(true);
     await sendMessage(id, t, mode);
     setSending(false);
+    if (tutorMode && autoSpeak) {
+      setTimeout(() => {
+        const all = messages.filter(m=>m.galaxyId===id && m.role==="assistant");
+        const last = all[all.length - 1];
+        const toSpeak = last?.text || msgs.filter(m=>m.role==="assistant").slice(-1)[0]?.text;
+        if (toSpeak) speakInTutorLang(toSpeak.slice(0, 800));
+      }, 600);
+    }
   };
 
-  // ===== FILE READING - THIS IS THE FIX =====
+  const saveParentSettings = () => {
+    localStorage.setItem("aether_parent_number", parentNumber);
+    localStorage.setItem("aether_student_name", studentName);
+    localStorage.setItem("aether_student_class", studentClass);
+    setShowParentSetup(false);
+    alert("Parent WhatsApp saved!");
+  };
+
+  const addHomeworkFromDiary = (diaryText: string) => {
+    const lines = diaryText.split("\n").filter(l => l.trim().length > 3).slice(0, 6);
+    const tasks = lines.map((t, i) => ({ id: `${Date.now()}-${i}`, task: t.trim(), done: false }));
+    if (tasks.length) setHomework(tasks);
+  };
+
+  const generateReport = () => {
+    const done = homework.filter(h => h.done);
+    const pending = homework.filter(h => !h.done);
+    const today = new Date().toLocaleDateString("en-PK", { day: "numeric", month: "short" });
+    let report = `📊 AETHER TUTOR - DAILY REPORT\n`;
+    report += `👧 ${studentName} - ${studentClass} - ${today}\n\n`;
+    report += `✅ Homework Done: ${done.length}/${homework.length}\n`;
+    if (done.length) { report += `\n✅ DONE:\n`; done.forEach(h => report += `- ${h.task} ${h.score ? `(${h.score})` : ""}\n`); }
+    if (pending.length) { report += `\n❌ PENDING:\n`; pending.forEach(h => report += `- ${h.task}\n`); }
+    report += `\n⭐ Aether Note: ${pending.length === 0 ? "All homework completed. Great work!" : "Please complete pending homework tomorrow morning."}\n`;
+    report += `\n- Sent via AetherPulse Tutor - Dedicated to Nishaal`;
+    return report;
+  };
+
+  const sendReportToParent = () => {
+    if (!parentNumber.trim()) { setShowParentSetup(true); alert("Pehle parent ka WhatsApp number add karein."); return; }
+    if (homework.length === 0) { alert("Abhi koi homework list nahi hai. Pehle diary upload karein."); return; }
+    const report = generateReport();
+    let num = parentNumber.replace(/[^0-9]/g, "");
+    if (num.startsWith("0")) num = "92" + num.slice(1);
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(report)}`, "_blank");
+  };
+
   const handleFile = async (f: File) => {
     setAttached(f.name);
     setReadingFile(true);
@@ -103,7 +169,7 @@ export default function GalaxyPage() {
     if (listening) { recogRef.current?.stop(); setListening(false); return; }
     const rec = new SR();
     recogRef.current = rec;
-    rec.lang = "en-US";
+    rec.lang = tutorMode ? tutorLang : "en-US";
     rec.interimResults = false;
     rec.continuous = false;
     rec.onresult = (e: any) => {
@@ -205,8 +271,8 @@ export default function GalaxyPage() {
         <button onClick={exportChat} className="text-xs bg-white/10 px-3 py-1.5 rounded-full mt-2">Export Chat (.txt)</button>
       </header>
 
-      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-56 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
-        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try: Attach a photo / file, it will be read automatically.<br/>Example: Take photo of a bill → Tap Summarize → Ask “Is this correct?”</div>}
+      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-72 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
+        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try Tutor: Turn on Tutor Mode, upload diary photo, Aether will make homework list and speak in Urdu.<br/>Example: “Photosynthesis samjhao”</div>}
         {msgs.length > 10 && !showAll && <button onClick={() => setShowAll(true)} className="w-full text-xs text-violet-300 bg-white/5 py-2.5 rounded-full">Load {msgs.length - 10} older messages</button>}
         {visibleMsgs.map(m=>(
           <div key={m.id} className={`rounded-2xl p-3 max-w-[92%] sm:max-w-[90%] ${m.role==="user"?"bg-violet-600 ml-auto":"bg-white/5"}`}>
@@ -228,7 +294,7 @@ export default function GalaxyPage() {
                 <button onClick={()=>addMemory("personal", m.text, id)} className="bg-white/10 px-2 py-1 rounded">Remember this</button>
                 <button onClick={()=>addMission(m.text.slice(0,80), id, m.id)} className="bg-white/10 px-2 py-1 rounded">Make Mission</button>
                 <button onClick={()=>copyText(m.text, m.id)} className="bg-white/10 px-2 py-1 rounded">{copiedId===m.id ? "Copied" : "Copy"}</button>
-                <button onClick={() => speakText(m.text.slice(0, 600))} className="bg-white/10 px-2 py-1 rounded">🔊 Listen</button>
+                <button onClick={() => tutorMode ? speakInTutorLang(m.text.slice(0, 800)) : speakText(m.text.slice(0, 600))} className="bg-white/10 px-2 py-1 rounded">🔊 Suno</button>
                 <button onClick={async ()=>{
                   const shareText = `AetherPulse - ${galaxy.name}\n\n${m.text}`;
                   if (navigator.share) { try { await navigator.share({ title: "AetherPulse", text: shareText }); } catch {} }
@@ -240,6 +306,7 @@ export default function GalaxyPage() {
         ))}
         {sending && <div className="text-xs text-white/50">Black Hole is thinking...</div>}
         {listening && !voiceMode && <div className="text-xs text-red-400">Listening... speak now</div>}
+        {speaking && tutorMode && <div className="text-xs text-amber-300">🔊 Aether bol raha hai... suno</div>}
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 bg-[#080b12]/95 backdrop-blur border-t border-white/10 p-3">
@@ -248,7 +315,54 @@ export default function GalaxyPage() {
             <div className="flex items-center gap-2 pb-2 flex-wrap">
               <span className="text-xs bg-violet-600/20 text-violet-200 px-3 py-1 rounded-full truncate">📎 {attached}</span>
               {readingFile && <span className="text-xs text-amber-300">⏳ Reading file...</span>}
+              <button onClick={() => { setAttached(null); if (text.includes("[Image Read") || text.includes("[File:")) addHomeworkFromDiary(text); }} className="text-xs bg-emerald-600 px-2 py-1 rounded">📓 Make Homework List</button>
               <button onClick={() => setAttached(null)} className="text-xs text-red-400">✕ Remove</button>
+            </div>
+          )}
+
+          <div className="flex gap-2 mb-2 flex-wrap items-center">
+            <button onClick={() => setTutorMode(!tutorMode)} className={`px-3 py-1.5 rounded-full text-xs ${tutorMode ? "bg-amber-500 text-black font-medium" : "bg-white/10"}`}>{tutorMode ? "🎓 Tutor ON" : "🎓 Tutor Mode"}</button>
+            {tutorMode && (
+              <>
+                <button onClick={() => setAutoSpeak(!autoSpeak)} className={`px-3 py-1.5 rounded-full text-xs ${autoSpeak ? "bg-emerald-600" : "bg-white/10"}`}>{autoSpeak ? "🔊 Auto Voice ON" : "🔇 Auto Voice OFF"}</button>
+                <select value={tutorLang} onChange={e => setTutorLang(e.target.value as any)} className="bg-white/10 rounded-full px-2 py-1.5 text-xs outline-none">
+                  <option value="ur-PK">🗣️ Urdu Mein Bolen</option>
+                  <option value="en-US">🗣️ English Mein Bolen</option>
+                </select>
+                {speaking && <button onClick={() => { window.speechSynthesis.cancel(); setSpeaking(false); }} className="px-3 py-1.5 rounded-full text-xs bg-red-600">⏹️ Stop Bolna</button>}
+              </>
+            )}
+            <button onClick={() => setShowParentSetup(!showParentSetup)} className="px-3 py-1.5 rounded-full text-xs bg-white/10">👨‍👩‍👦 Parent: {parentNumber ? parentNumber : "Add WhatsApp"}</button>
+            <button onClick={sendReportToParent} className="px-3 py-1.5 rounded-full text-xs bg-green-600 font-medium">📤 Send Report to Parent</button>
+          </div>
+
+          {showParentSetup && (
+            <div className="bg-white/5 rounded-xl p-3 mb-2 space-y-2">
+              <p className="text-xs font-medium">Parent WhatsApp Setup</p>
+              <input value={studentName} onChange={e => setStudentName(e.target.value)} placeholder="Bache ka naam - e.g. Nishaal" className="w-full bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
+              <input value={studentClass} onChange={e => setStudentClass(e.target.value)} placeholder="Class - e.g. Class 7" className="w-full bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
+              <input value={parentNumber} onChange={e => setParentNumber(e.target.value)} placeholder="Parent WhatsApp - e.g. 03001234567" className="w-full bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
+              <button onClick={saveParentSettings} className="w-full bg-violet-600 py-2 rounded-lg text-xs">Save</button>
+              <p className="text-[11px] text-white/50">Number sirf is phone mein save hoga. Kisi ko nahi bheja jayega.</p>
+            </div>
+          )}
+
+          {homework.length > 0 && (
+            <div className="bg-white/5 rounded-xl p-3 mb-2">
+              <div className="flex justify-between items-center mb-2">
+                <p className="text-xs font-medium">📓 Aaj ka Homework - {studentName}</p>
+                <span className="text-xs text-emerald-300">{homework.filter(h=>h.done).length}/{homework.length} Done</span>
+              </div>
+              {homework.map(h => (
+                <label key={h.id} className="flex items-center gap-2 py-1.5 text-xs">
+                  <input type="checkbox" checked={h.done} onChange={() => setHomework(prev => prev.map(x => x.id===h.id ? {...x, done: !x.done} : x))} className="w-4 h-4 accent-green-500" />
+                  <span className={h.done ? "line-through text-white/50" : ""}>{h.task}</span>
+                </label>
+              ))}
+              <div className="flex gap-2 mt-2">
+                <button onClick={sendReportToParent} className="flex-1 bg-green-600 py-2 rounded-lg text-xs">📤 WhatsApp Report Bhejo</button>
+                <button onClick={() => { const t = prompt("Naya homework likhein:"); if(t) setHomework(prev => [...prev, { id: String(Date.now()), task: t, done: false }]); }} className="px-3 bg-white/10 py-2 rounded-lg text-xs">+ Add</button>
+              </div>
             </div>
           )}
 
@@ -281,11 +395,11 @@ export default function GalaxyPage() {
 
           <div className="flex gap-2 items-center">
             <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening && !voiceMode ? "bg-red-600" : "bg-white/10"}`}>{listening && !voiceMode ? "⏹️" : "🎤"}</button>
-            <ChatInput value={text} onChange={setText} onSend={send} placeholder={mode==="blackhole"?"Paste a claim...":"Ask anything..."} buttonText="Send" onFile={handleFile} />
+            <ChatInput value={text} onChange={setText} onSend={send} placeholder={tutorMode ? "Tutor se poocho... e.g. Photosynthesis samjhao" : mode==="blackhole"?"Paste a claim...":"Ask anything..."} buttonText="Send" onFile={handleFile} />
           </div>
           {voiceMode && <div className="text-xs mt-2 text-green-300">{speaking ? "🔊 Aether is speaking... tap Interrupt to cut in" : sending ? "🧠 Thinking..." : "🎤 Listening... just speak"}</div>}
         </div>
       </div>
     </div>
   );
-    }
+      }

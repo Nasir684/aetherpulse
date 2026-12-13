@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
-import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx } from "@/lib/generators";
+import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx, makeChart } from "@/lib/generators";
 
 export default function GalaxyPage() {
   const params = useParams();
@@ -152,10 +152,7 @@ export default function GalaxyPage() {
       if (format === "image") {
         setGeneratingImage(true);
         setCreatorStatus("Generating image...");
-        // FIXED: Use USER words, not AI reply. AI reply confuses image model and makes document image.
-        let prompt = userText
-          .replace(/make image of|make photo of|make picture of|make image|make photo|image of|photo of|picture of|draw/gi, "")
-          .trim();
+        let prompt = userText.replace(/make image of|make photo of|make picture of|make image|make photo|image of|photo of|picture of|draw/gi, "").trim();
         if (!prompt) prompt = "cute cat in a garden";
         prompt = `${prompt}, cute, colorful, clear illustration, no text, no words, no letters`;
         const res = await fetch("/api/image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
@@ -164,6 +161,7 @@ export default function GalaxyPage() {
           const url = URL.createObjectURL(blob);
           setGeneratedImage(url);
           setCreatorStatus("Image ready. Tap to download.");
+          setTimeout(() => setCreatorStatus(null), 10000);
         } else {
           setCreatorStatus("Image failed. Try again.");
         }
@@ -176,7 +174,7 @@ export default function GalaxyPage() {
       if (format === "csv") makeCSV(title, aiText);
       if (format === "pdf") makePDF(title, aiText);
       if (format === "docx") await makeDocx(title, aiText);
-      if (format === "chart") makeCSV(title, aiText);
+      if (format === "chart") makeChart(title, aiText);
       if (format === "essay") await makeDocx(title, aiText);
       setCreatorStatus(`${format.toUpperCase()} downloaded.`);
       setTimeout(() => setCreatorStatus(null), 4000);
@@ -189,22 +187,23 @@ export default function GalaxyPage() {
     const raw = overrideText ?? text;
     if (!raw.trim() || sending) return;
     const t = raw; if (!overrideText) setText(""); setSending(true);
+    stopAllSpeech();
+    setCreatorStatus(null);
     setTutorLang(detectLanguage(t));
-    await sendMessage(id, t, blackHoleMode ? "blackhole" : "chat");
+    const aiText = await sendMessage(id, t, blackHoleMode ? "blackhole" : "chat");
     setSending(false);
-    setTimeout(() => {
-      const all = messages.filter(m => m.galaxyId === id && m.role === "assistant");
-      const last = all[all.length - 1];
-      if (last?.text) handleCreator(t, last.text);
-    }, 800);
-    if (autoSpeak && !blackHoleMode) {
-      setTimeout(() => {
-        const all = messages.filter(m => m.galaxyId === id && m.role === "assistant");
-        const last = all[all.length - 1];
-        const toSpeak = last?.text || msgs.filter(m => m.role === "assistant").slice(-1)[0]?.text;
-        if (toSpeak) speakInTutorLang(toSpeak.slice(0, 1500));
-      }, 600);
+    if (aiText) {
+      if (!blackHoleMode) handleCreator(t, aiText);
+      if (autoSpeak && !blackHoleMode) speakInTutorLang(aiText.slice(0, 1500));
     }
+  };
+
+  const toggleBlackHole = () => {
+    setBlackHoleMode(!blackHoleMode);
+    setCreatorStatus(null);
+    setGeneratedImage(null);
+    setGeneratingImage(false);
+    stopAllSpeech();
   };
 
   const saveParentSettings = () => {
@@ -532,17 +531,12 @@ export default function GalaxyPage() {
       </div>
 
       <button
-        onClick={() => setBlackHoleMode(!blackHoleMode)}
+        onClick={toggleBlackHole}
         title={blackHoleMode ? "Black Hole ON - Tap to turn OFF" : "Black Hole - Truth Check"}
         className={`fixed bottom-24 right-3 z-50 w-9 h-9 rounded-full text-[13px] flex items-center justify-center shadow-lg border ${blackHoleMode ? "bg-black text-white border-violet-400" : "bg-white/10 text-white/60 border-white/10"}`}
       >
         {blackHoleMode ? "●" : "○"}
       </button>
-      {blackHoleMode && (
-        <div className="fixed bottom-36 right-3 z-50 bg-black border border-violet-400/50 text-[11px] px-2 py-1 rounded-full">
-          Black Hole ON - Tap circle to turn OFF
-        </div>
-      )}
     </div>
   );
-    }
+}

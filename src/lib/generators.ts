@@ -28,6 +28,33 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// FIX: Join broken rows - e.g. "Fatima" + "Ahmed,102,..." = "Fatima Ahmed,102,..."
+function fixBrokenRows(lines: string[]): string[] {
+  if (lines.length < 2 || !lines[0].includes(",")) return lines;
+  const expectedCols = lines[0].split(",").length;
+  const fixed: string[] = [lines[0]];
+  let pending = "";
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    const cols = line.split(",").length;
+    if (pending) {
+      const joined = pending + " " + line;
+      if (joined.split(",").length >= expectedCols) {
+        fixed.push(joined);
+        pending = "";
+      } else {
+        pending = joined;
+      }
+    } else if (cols < expectedCols) {
+      pending = line;
+    } else {
+      fixed.push(line);
+    }
+  }
+  if (pending) fixed.push(pending);
+  return fixed;
+}
+
 export async function makePPT(title: string, content: string) {
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pptx = new PptxGenJS();
@@ -35,7 +62,6 @@ export async function makePPT(title: string, content: string) {
   const sections = clean.split(/^#\s/m).filter(s => s.trim());
   if (sections.length === 0) sections.push(title + "\n" + clean);
 
-  // Title slide
   const titleSlide = pptx.addSlide();
   titleSlide.background = { color: "080b12" };
   titleSlide.addText(title, { x: 0.5, y: 2.2, w: 9, h: 1, fontSize: 32, bold: true, color: "FFFFFF", align: "center" });
@@ -55,7 +81,6 @@ export async function makePPT(title: string, content: string) {
     }
   });
 
-  // FIXED: Force correct PowerPoint MIME type so Android opens in PowerPoint, not as ZIP
   const blob = await pptx.write({ outputType: "blob" }) as Blob;
   const fixedBlob = new Blob([blob], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
   downloadBlob(fixedBlob, `${title.slice(0, 30)}.pptx`);
@@ -63,14 +88,17 @@ export async function makePPT(title: string, content: string) {
 
 export function makeCSV(title: string, content: string) {
   const clean = cleanText(content);
-  let csv = clean;
+  let lines = clean.split("\n").map(l => l.trim()).filter(l => l.length > 0);
   if (clean.includes("|")) {
-    csv = clean.split("\n").map(line => line.split("|").map(c => c.trim().replace(/,/g, " ")).join(",")).join("\n");
+    lines = lines.map(line => line.split("|").map(c => c.trim().replace(/,/g, " ")).join(","));
   }
+  // FIXED: Join broken rows here
+  lines = fixBrokenRows(lines);
+  let csv = lines.join("\n");
   if (/:\s*\d+/.test(clean) && !clean.includes(",")) {
-    const lines = clean.split("\n").filter(l => l.includes(":"));
-    if (lines.length > 0) {
-      csv = "Label,Value\n" + lines.map(l => {
+    const dataLines = clean.split("\n").filter(l => l.includes(":"));
+    if (dataLines.length > 0) {
+      csv = "Label,Value\n" + dataLines.map(l => {
         const parts = l.split(":");
         return `${parts[0].trim()},${parts[1]?.trim() || ""}`;
       }).join("\n");
@@ -83,8 +111,13 @@ export function makeCSV(title: string, content: string) {
 export function makeExcel(title: string, content: string) {
   import("xlsx").then((XLSX) => {
     const clean = cleanText(content);
-    const rows = clean.split("\n").filter(l => l.trim()).map(line => {
-      if (line.includes("|")) return line.split("|").map(c => c.trim());
+    let rawLines = clean.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+    if (clean.includes("|")) {
+      rawLines = rawLines.map(line => line.split("|").map(c => c.trim()).join(","));
+    }
+    // FIXED: Same broken-row fix for Excel
+    rawLines = fixBrokenRows(rawLines);
+    const rows = rawLines.map(line => {
       if (line.includes(",")) return line.split(",").map(c => c.trim());
       if (line.includes(":")) return line.split(":").map(c => c.trim());
       return [line.trim()];

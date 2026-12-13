@@ -4,7 +4,6 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
-import { useRealtimeVoice } from "@/hooks/useRealtimeVoice";
 
 export default function GalaxyPage() {
   const params = useParams();
@@ -15,7 +14,6 @@ export default function GalaxyPage() {
   const [mode, setMode] = useState<"chat"|"blackhole">("blackhole");
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
-  const [wakeOn, setWakeOn] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0);
@@ -25,13 +23,12 @@ export default function GalaxyPage() {
   const [voiceRate, setVoiceRate] = useState(1);
   const [voiceLang, setVoiceLang] = useState<"en-US" | "ur-PK">("en-US");
 
-  // REALTIME PRO
-  const { connected: rtConnected, speaking: rtSpeaking, connect: rtConnect, disconnect: rtDisconnect, interrupt: rtInterrupt } = useRealtimeVoice(async (txt, role) => {
-    if (role === "user" && txt.trim()) await sendMessage(id, txt, mode);
-  });
+  // FILE READING + TOGGLES
+  const [fileMode, setFileMode] = useState<"read" | "summarize" | "extract">("read");
+  const [autoRead, setAutoRead] = useState(true);
+  const [readingFile, setReadingFile] = useState(false);
 
   const recogRef = useRef<any>(null);
-  const wakeRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const voiceModeRef = useRef(false);
 
@@ -42,7 +39,7 @@ export default function GalaxyPage() {
       localStorage.removeItem(`aether_pending_${id}`);
       setTimeout(async () => { await sendMessage(id, pending, "chat"); }, 600);
     }
-    return () => { try { wakeRef.current?.stop(); } catch {}; try { window.speechSynthesis?.cancel(); } catch {} };
+    return () => { try { window.speechSynthesis?.cancel(); } catch {} };
   },[]);
 
   const galaxy = galaxies.find(g=>g.id===id);
@@ -63,6 +60,43 @@ export default function GalaxyPage() {
     setSending(false);
   };
 
+  // ===== FILE READING - THIS IS THE FIX =====
+  const handleFile = async (f: File) => {
+    setAttached(f.name);
+    setReadingFile(true);
+    try {
+      if (f.type.startsWith("text/") || f.name.endsWith(".txt") || f.name.endsWith(".md") || f.name.endsWith(".csv") || f.name.endsWith(".json")) {
+        const txt = await f.text();
+        setText(prev => prev ? prev + `\n\n[File: ${f.name}]\n${txt.slice(0, 8000)}` : `[File: ${f.name}]\n${txt.slice(0, 8000)}`);
+        setReadingFile(false);
+        return;
+      }
+      if (f.type.startsWith("image/")) {
+        const base64 = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(f);
+        });
+        if (autoRead) {
+          const res = await fetch("/api/read-file", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ imageBase64: base64, fileName: f.name, mode: fileMode }),
+          }).then(r => r.json());
+          setText(prev => prev ? prev + `\n\n[Image Read: ${f.name}]\n${res.text}` : `[Image Read: ${f.name}]\n${res.text}`);
+        } else {
+          setText(prev => prev ? prev + ` [Attached Image: ${f.name}]` : `[Attached Image: ${f.name}]`);
+        }
+        setReadingFile(false);
+        return;
+      }
+      setText(prev => prev ? prev + ` [Attached: ${f.name} - ${f.type || "file"}]` : `[Attached: ${f.name}]`);
+    } catch (e) {
+      setText(prev => prev + ` [Attached: ${f.name}]`);
+    }
+    setReadingFile(false);
+  };
+
   const toggleVoice = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { alert("Voice not supported. Use Chrome on Android."); return; }
@@ -81,30 +115,6 @@ export default function GalaxyPage() {
     rec.onend = () => setListening(false);
     rec.start();
     setListening(true);
-  };
-
-  const toggleWakeWord = () => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) { alert("Voice not supported. Use Chrome on Android."); return; }
-    if (wakeOn) { try { wakeRef.current?.stop(); } catch {} setWakeOn(false); setListening(false); return; }
-    const rec = new SR();
-    wakeRef.current = rec;
-    rec.lang = "en-US";
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.onresult = (e: any) => {
-      const transcript = Array.from(e.results).map((r: any) => r[0].transcript).join(" ").toLowerCase();
-      if (transcript.includes("hey aether")) {
-        const idx = transcript.lastIndexOf("hey aether");
-        const command = transcript.slice(idx + "hey aether".length).trim();
-        if (command.length > 3) { setSending(true); sendMessage(id, command, mode).then(() => setSending(false)); }
-        else { setListening(true); setTimeout(() => setListening(false), 5000); }
-      }
-    };
-    rec.onerror = () => {};
-    rec.onend = () => { if (wakeRef.current === rec) { try { rec.start(); } catch {} } };
-    rec.start();
-    setWakeOn(true);
   };
 
   const speakText = (txt: string) => {
@@ -195,8 +205,8 @@ export default function GalaxyPage() {
         <button onClick={exportChat} className="text-xs bg-white/10 px-3 py-1.5 rounded-full mt-2">Export Chat (.txt)</button>
       </header>
 
-      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-52 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
-        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try Pro Voice: Tap Pro Voice and just talk.<br/>Example: “Hey Aether, is this headline reliable?”</div>}
+      <div ref={scrollRef} className="flex-1 p-3 sm:p-4 space-y-3 overflow-y-auto pb-56 select-text" style={{ fontSize: `${13 + zoom * 2}px` }}>
+        {msgs.length===0 && <div className="bg-white/5 rounded-xl p-4 text-xs text-white/70 select-text">Try: Attach a photo / file, it will be read automatically.<br/>Example: Take photo of a bill → Tap Summarize → Ask “Is this correct?”</div>}
         {msgs.length > 10 && !showAll && <button onClick={() => setShowAll(true)} className="w-full text-xs text-violet-300 bg-white/5 py-2.5 rounded-full">Load {msgs.length - 10} older messages</button>}
         {visibleMsgs.map(m=>(
           <div key={m.id} className={`rounded-2xl p-3 max-w-[92%] sm:max-w-[90%] ${m.role==="user"?"bg-violet-600 ml-auto":"bg-white/5"}`}>
@@ -235,52 +245,47 @@ export default function GalaxyPage() {
       <div className="fixed bottom-0 left-0 right-0 bg-[#080b12]/95 backdrop-blur border-t border-white/10 p-3">
         <div className="max-w-3xl mx-auto">
           {attached && (
-            <div className="flex items-center gap-2 pb-2">
+            <div className="flex items-center gap-2 pb-2 flex-wrap">
               <span className="text-xs bg-violet-600/20 text-violet-200 px-3 py-1 rounded-full truncate">📎 {attached}</span>
+              {readingFile && <span className="text-xs text-amber-300">⏳ Reading file...</span>}
               <button onClick={() => setAttached(null)} className="text-xs text-red-400">✕ Remove</button>
             </div>
           )}
+
           <div className="flex gap-2 mb-2 flex-wrap items-center">
-            <button onClick={()=>setMode("chat")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="chat"?"bg-white text-black":"bg-white/10"}`}>Chat</button>
-            <button onClick={()=>setMode("blackhole")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>Black Hole — Truth Mode</button>
-            <button onClick={toggleWakeWord} className={`px-3 py-1.5 rounded-full text-xs ${wakeOn ? "bg-violet-600 text-white" : "bg-white/10"}`}>{wakeOn ? "Hey Aether: ON" : "Hey Aether"}</button>
+            <button onClick={() => setAutoRead(!autoRead)} className={`px-3 py-1.5 rounded-full text-xs ${autoRead ? "bg-emerald-600" : "bg-white/10"}`}>{autoRead ? "✅ Auto-Read ON" : "Auto-Read OFF"}</button>
+            <button onClick={() => setFileMode("read")} className={`px-3 py-1.5 rounded-full text-xs ${fileMode==="read"?"bg-white text-black":"bg-white/10"}`}>👁️ Read Full</button>
+            <button onClick={() => setFileMode("summarize")} className={`px-3 py-1.5 rounded-full text-xs ${fileMode==="summarize"?"bg-white text-black":"bg-white/10"}`}>📝 Summarize</button>
+            <button onClick={() => setFileMode("extract")} className={`px-3 py-1.5 rounded-full text-xs ${fileMode==="extract"?"bg-white text-black":"bg-white/10"}`}>🔤 Extract Text</button>
           </div>
 
           <div className="flex gap-2 mb-2 flex-wrap items-center">
-            <button onClick={toggleProVoice} className={`px-4 py-2 rounded-full text-xs font-medium ${voiceMode ? "bg-green-600 text-white" : "bg-white/10"}`}>{voiceMode ? "🟢 Pro Voice ON — Tap to Stop" : "🎙️ Pro Voice (Free)"}</button>
+            <button onClick={()=>setMode("chat")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="chat"?"bg-white text-black":"bg-white/10"}`}>Chat</button>
+            <button onClick={()=>setMode("blackhole")} className={`px-3 py-1.5 rounded-full text-xs ${mode==="blackhole"?"bg-black text-white border border-violet-400":"bg-white/10"}`}>Black Hole — Truth Mode</button>
+            <button onClick={toggleProVoice} className={`px-4 py-1.5 rounded-full text-xs font-medium ${voiceMode ? "bg-green-600 text-white" : "bg-white/10"}`}>{voiceMode ? "🟢 Pro Voice ON — Tap to Stop" : "🎙️ Pro Voice (Free)"}</button>
             {voiceMode && (
               <>
-                <select value={voiceLang} onChange={e => setVoiceLang(e.target.value as any)} className="bg-white/10 rounded-full px-2 py-2 text-xs outline-none">
+                <select value={voiceLang} onChange={e => setVoiceLang(e.target.value as any)} className="bg-white/10 rounded-full px-2 py-1.5 text-xs outline-none">
                   <option value="en-US">English</option>
                   <option value="ur-PK">Urdu</option>
                 </select>
-                <select value={voiceRate} onChange={e => setVoiceRate(Number(e.target.value))} className="bg-white/10 rounded-full px-2 py-2 text-xs outline-none">
+                <select value={voiceRate} onChange={e => setVoiceRate(Number(e.target.value))} className="bg-white/10 rounded-full px-2 py-1.5 text-xs outline-none">
                   <option value={0.8}>Slow</option>
                   <option value={1}>Normal</option>
                   <option value={1.25}>Fast</option>
                 </select>
-                {speaking && <button onClick={interruptAI} className="px-3 py-2 rounded-full text-xs bg-red-600">⏹️ Interrupt AI</button>}
+                {speaking && <button onClick={interruptAI} className="px-3 py-1.5 rounded-full text-xs bg-red-600">⏹️ Interrupt AI</button>}
               </>
-            )}
-            {!rtConnected ? (
-              <button onClick={rtConnect} className="px-3 py-2 rounded-full text-xs bg-gradient-to-r from-violet-600 to-fuchsia-600 font-medium">⚡ Realtime Pro — Connect</button>
-            ) : (
-              <div className="flex gap-2 items-center flex-wrap">
-                <span className="text-xs text-fuchsia-300">⚡ Realtime Live {rtSpeaking ? "🔊 Speaking..." : "🎤 Listening..."}</span>
-                {rtSpeaking && <button onClick={rtInterrupt} className="px-3 py-1.5 rounded-full text-xs bg-red-600">Interrupt</button>}
-                <button onClick={rtDisconnect} className="px-3 py-1.5 rounded-full text-xs bg-white/10">Disconnect</button>
-              </div>
             )}
           </div>
 
           <div className="flex gap-2 items-center">
             <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening && !voiceMode ? "bg-red-600" : "bg-white/10"}`}>{listening && !voiceMode ? "⏹️" : "🎤"}</button>
-            <ChatInput value={text} onChange={setText} onSend={send} placeholder={mode==="blackhole"?"Paste a claim...":"Ask anything..."} buttonText="Send" onFile={(f) => { setAttached(f.name); setText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`); }} />
+            <ChatInput value={text} onChange={setText} onSend={send} placeholder={mode==="blackhole"?"Paste a claim...":"Ask anything..."} buttonText="Send" onFile={handleFile} />
           </div>
           {voiceMode && <div className="text-xs mt-2 text-green-300">{speaking ? "🔊 Aether is speaking... tap Interrupt to cut in" : sending ? "🧠 Thinking..." : "🎤 Listening... just speak"}</div>}
-          {wakeOn && !voiceMode && <div className="text-xs text-violet-300 mt-2">Listening for “Hey Aether...” — just speak, no tap needed</div>}
         </div>
       </div>
     </div>
   );
-        }
+    }

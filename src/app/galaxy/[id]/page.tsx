@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
 import VoiceCoach from "@/components/VoiceCoach";
+import AutoDiagram from "@/components/AutoDiagram";
 import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx, makeChart } from "@/lib/generators";
 
 export default function GalaxyPage() {
@@ -57,7 +58,6 @@ export default function GalaxyPage() {
   const [mcqShowAnswer, setMcqShowAnswer] = useState(false);
   const [mcqTimeLeft, setMcqTimeLeft] = useState(60);
   const [examMode, setExamMode] = useState<"practice" | "exam">("practice");
-  // --- REDIS: My Memory + Resume ---
   const [myMemory, setMyMemory] = useState("");
   const [showMemory, setShowMemory] = useState(false);
   const [showResumeQuiz, setShowResumeQuiz] = useState(false);
@@ -95,7 +95,6 @@ export default function GalaxyPage() {
     const lastTopics = localStorage.getItem("aether_last_topics");
     if (lastDate && lastDate !== today && lastTopics) setRevision(lastTopics);
     localStorage.setItem("aether_last_study_date", today);
-    // Load per-student from Redis + fallback
     const loadAll = async () => {
       const nm = localStorage.getItem("aether_student_name") || "Nishaal";
       try {
@@ -115,7 +114,6 @@ export default function GalaxyPage() {
     return () => { try { audioRef.current?.pause(); window.speechSynthesis?.cancel(); if (streamIntervalRef.current) clearInterval(streamIntervalRef.current); } catch {} };
   }, []);
 
-  // When student name changes, load that student's Redis data
   useEffect(() => {
     if (!studentName) return;
     const load = async () => {
@@ -161,7 +159,6 @@ export default function GalaxyPage() {
     setWeakTopics(prev => { const merged = [...prev]; for (const d of detected) { const ex = merged.find(x => x.topic === d.topic); if (ex) ex.count = Math.max(ex.count, d.count); else merged.push(d); } if (merged.length) { localStorage.setItem(getWeakKey(studentName), JSON.stringify(merged)); fetch("/api/quiz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student: studentName, weak: merged }) }).catch(() => {}); } return merged; });
   }, [msgs.length]);
 
-  // Auto-save MCQ to Redis
   useEffect(() => {
     if (!studentName || mcqQuiz.length === 0) return;
     const save = async () => {
@@ -172,7 +169,6 @@ export default function GalaxyPage() {
     save();
   }, [mcqIndex, mcqScore, mcqQuiz.length, mcqActive]);
 
-  // Auto-save Voice Quiz to Redis
   useEffect(() => {
     if (!studentName || voiceQuiz.length === 0) return;
     const save = async () => {
@@ -235,7 +231,6 @@ export default function GalaxyPage() {
   };
   const isHigherSecondary = () => { const cls = parseInt(studentClass.replace(/[^0-9]/g, "") || "1"); return cls >= 9; };
 
-  // MY MEMORY - Per Student, Redis + localStorage fallback
   const learnFromMessage = (userText: string) => {
     const t = userText.toLowerCase(); let newMem = myMemory;
     const add = (fact: string) => { if (!newMem.toLowerCase().includes(fact.toLowerCase())) newMem = newMem ? newMem + " | " + fact : fact; };
@@ -302,8 +297,6 @@ Now answer following ALL rules.`;
   const getWeakTopic = () => { const users = msgs.filter(m => m.role === "user"); for (let i = 1; i < users.length; i++) { const c = cleanTopic(users[i].text); if (c) return c; } return "None - Good progress"; };
   const markMastered = async (topic: string) => { const next = weakTopics.map(w => w.topic === topic ? { ...w, mastered: true } : w); setWeakTopics(next); localStorage.setItem(getWeakKey(studentName), JSON.stringify(next)); await fetch("/api/quiz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student: studentName, weak: next }) }).catch(() => {}); };
   const reviseWeakTopic = async (topic: string) => { await send(`Revise this weak topic again, easy words, 2 questions: ${topic}. Ask one by one.`); };
-
-  // --- NEW: Voice Coach Topic - Auto from Weak / Best Topic ---
   const voiceCoachTopic = weakTopics.filter(w => !w.mastered)[0]?.topic || getBestTopic() || "General speaking";
 
   const startVoiceQuiz = async (resumeData?: any) => {
@@ -518,9 +511,14 @@ Now answer following ALL rules.`;
                 </div>
               )}
 
-              {/* NEW: VOICE COACH - Astra Audio Understanding */}
+              {/* NEW: VOICE COACH */}
               <div className="mb-2">
                 <VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} />
+              </div>
+
+              {/* NEW: AUTO-DIAGRAM */}
+              <div className="mb-2">
+                <AutoDiagram topic={voiceCoachTopic} studentClass={studentClass} />
               </div>
               {/* END NEW */}
 
@@ -536,4 +534,4 @@ Now answer following ALL rules.`;
       <button onClick={toggleBlackHole} title={blackHoleMode ? "Black Hole ON - Tap to turn OFF" : "Black Hole - Truth Check"} className={`fixed bottom-24 right-3 z-50 w-9 h-9 rounded-full text-[13px] flex items-center justify-center shadow-lg border ${blackHoleMode ? "bg-black text-white border-violet-400" : "bg-white/10 text-white/60 border-white/10"}`}>{blackHoleMode ? "●" : "○"}</button>
     </div>
   );
-}
+         }

@@ -7,6 +7,7 @@ import ChatInput from "@/components/ChatInput";
 import VoiceCoach from "@/components/VoiceCoach";
 import AutoDiagram from "@/components/AutoDiagram";
 import ExperimentVideo from "@/components/ExperimentVideo";
+import ChapterBrain from "@/components/ChapterBrain";
 import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx, makeChart } from "@/lib/generators";
 
 export default function GalaxyPage() {
@@ -525,6 +526,11 @@ Now answer following ALL rules.`;
               {/* NEW: EXPERIMENT VIDEO */}
               <div className="mb-2">
                 <ExperimentVideo student={displayName} studentClass={studentClass} />
+              </div>
+
+              {/* NEW: CHAPTER BRAIN - LAST ONE */}
+              <div className="mb-2">
+                <ChapterBrain student={displayName} studentClass={studentClass} />
               </div>
               {/* END NEW */}
 

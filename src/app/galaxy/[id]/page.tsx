@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
+import VoiceCoach from "@/components/VoiceCoach";
 import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx, makeChart } from "@/lib/generators";
 
 export default function GalaxyPage() {
@@ -288,7 +289,6 @@ Now answer following ALL rules.`;
     learnFromMessage(t);
     const detectedLang = detectLanguage(t);
     tutorLangRef.current = detectedLang; setTutorLang(detectedLang); setCreatorStatus(null);
-    // sendMessage in store calls /api/chat (Gemini + Redis cache) - we pass student info via prompt + memory via buildAdaptivePrompt
     const aiText = await sendMessage(id, buildAdaptivePrompt(t), blackHoleMode ? "blackhole" : "chat");
     if (aiText) { streamText(aiText, () => { setSending(false); }); if (!blackHoleMode) handleCreator(t, aiText); if (autoSpeak && !blackHoleMode) speakInTutorLang(aiText.slice(0, 1500), detectedLang); } else setSending(false);
   };
@@ -302,6 +302,9 @@ Now answer following ALL rules.`;
   const getWeakTopic = () => { const users = msgs.filter(m => m.role === "user"); for (let i = 1; i < users.length; i++) { const c = cleanTopic(users[i].text); if (c) return c; } return "None - Good progress"; };
   const markMastered = async (topic: string) => { const next = weakTopics.map(w => w.topic === topic ? { ...w, mastered: true } : w); setWeakTopics(next); localStorage.setItem(getWeakKey(studentName), JSON.stringify(next)); await fetch("/api/quiz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student: studentName, weak: next }) }).catch(() => {}); };
   const reviseWeakTopic = async (topic: string) => { await send(`Revise this weak topic again, easy words, 2 questions: ${topic}. Ask one by one.`); };
+
+  // --- NEW: Voice Coach Topic - Auto from Weak / Best Topic ---
+  const voiceCoachTopic = weakTopics.filter(w => !w.mastered)[0]?.topic || getBestTopic() || "General speaking";
 
   const startVoiceQuiz = async (resumeData?: any) => {
     if (resumeData) { setVoiceQuiz(resumeData.voiceQuiz); setQuizIndex(resumeData.quizIndex); setQuizScore(resumeData.quizScore); setQuizActive(true); setQuizDone(false); setShowResumeVoice(false); setTimeout(() => speakInTutorLang(resumeData.voiceQuiz[resumeData.quizIndex].q, tutorLangRef.current), 500); return; }
@@ -514,6 +517,13 @@ Now answer following ALL rules.`;
                   <div className="flex gap-2 mt-2"><button onClick={sendReportToParent} className="flex-1 bg-green-600 py-2 rounded-lg text-xs">Send WhatsApp Report</button><button onClick={sendWeeklyToParent} className="flex-1 bg-blue-600 py-2 rounded-lg text-xs">Send Weekly</button><button onClick={() => { const t = prompt("Enter new homework:"); if (t) setHomework(prev => [...prev, { id: String(Date.now()), task: t, done: false }]); }} className="px-3 bg-white/10 py-2 rounded-lg text-xs">+ Add</button>{homework.every(h => h.done) && <button onClick={startAutoQuiz} className="px-3 bg-amber-500 text-black py-2 rounded-lg text-xs">Start Quiz</button>}</div>
                 </div>
               )}
+
+              {/* NEW: VOICE COACH - Astra Audio Understanding */}
+              <div className="mb-2">
+                <VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} />
+              </div>
+              {/* END NEW */}
+
             </>
           )}
           <div className="flex gap-2 items-center">
@@ -526,4 +536,4 @@ Now answer following ALL rules.`;
       <button onClick={toggleBlackHole} title={blackHoleMode ? "Black Hole ON - Tap to turn OFF" : "Black Hole - Truth Check"} className={`fixed bottom-24 right-3 z-50 w-9 h-9 rounded-full text-[13px] flex items-center justify-center shadow-lg border ${blackHoleMode ? "bg-black text-white border-violet-400" : "bg-white/10 text-white/60 border-white/10"}`}>{blackHoleMode ? "●" : "○"}</button>
     </div>
   );
-    }
+}

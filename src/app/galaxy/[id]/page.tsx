@@ -6,6 +6,7 @@ import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
 import VoiceCoach from "@/components/VoiceCoach";
 import AutoDiagram from "@/components/AutoDiagram";
+import ExperimentVideo from "@/components/ExperimentVideo";
 import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx, makeChart } from "@/lib/generators";
 
 export default function GalaxyPage() {
@@ -520,6 +521,11 @@ Now answer following ALL rules.`;
               <div className="mb-2">
                 <AutoDiagram topic={voiceCoachTopic} studentClass={studentClass} />
               </div>
+
+              {/* NEW: EXPERIMENT VIDEO */}
+              <div className="mb-2">
+                <ExperimentVideo student={displayName} studentClass={studentClass} />
+              </div>
               {/* END NEW */}
 
             </>
@@ -534,4 +540,4 @@ Now answer following ALL rules.`;
       <button onClick={toggleBlackHole} title={blackHoleMode ? "Black Hole ON - Tap to turn OFF" : "Black Hole - Truth Check"} className={`fixed bottom-24 right-3 z-50 w-9 h-9 rounded-full text-[13px] flex items-center justify-center shadow-lg border ${blackHoleMode ? "bg-black text-white border-violet-400" : "bg-white/10 text-white/60 border-white/10"}`}>{blackHoleMode ? "●" : "○"}</button>
     </div>
   );
-         }
+    }

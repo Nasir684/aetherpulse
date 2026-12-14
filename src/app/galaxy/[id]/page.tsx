@@ -8,6 +8,17 @@ import VoiceCoach from "@/components/VoiceCoach";
 import AutoDiagram from "@/components/AutoDiagram";
 import ExperimentVideo from "@/components/ExperimentVideo";
 import ChapterBrain from "@/components/ChapterBrain";
+import LiveCamera from "@/components/LiveCamera";
+import ScreenShare from "@/components/ScreenShare";
+import VisualMemory from "@/components/VisualMemory";
+import HighlightCam from "@/components/HighlightCam";
+import ProactiveAgent from "@/components/ProactiveAgent";
+import Flashcards from "@/components/Flashcards";
+import Podcast from "@/components/Podcast";
+import StudyPlan from "@/components/StudyPlan";
+import SocraticMode from "@/components/SocraticMode";
+import OralMockExam from "@/components/OralMockExam";
+import ToolsWidget from "@/components/ToolsWidget";
 import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx, makeChart } from "@/lib/generators";
 
 export default function GalaxyPage() {
@@ -68,6 +79,8 @@ export default function GalaxyPage() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [lastUserMsg, setLastUserMsg] = useState("");
+  // NEW: Socratic Mode
+  const [socraticOn, setSocraticOn] = useState(false);
 
   const recogRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -97,6 +110,9 @@ export default function GalaxyPage() {
     const lastTopics = localStorage.getItem("aether_last_topics");
     if (lastDate && lastDate !== today && lastTopics) setRevision(lastTopics);
     localStorage.setItem("aether_last_study_date", today);
+    setSocraticOn(localStorage.getItem("aether_socratic") === "1");
+    const onSocratic = () => setSocraticOn(localStorage.getItem("aether_socratic") === "1");
+    window.addEventListener("aether_socratic_change", onSocratic);
     const loadAll = async () => {
       const nm = localStorage.getItem("aether_student_name") || "Nishaal";
       try {
@@ -113,7 +129,7 @@ export default function GalaxyPage() {
       const lv = localStorage.getItem(getLevelKey(nm)); if (lv) setAetherLevel(parseInt(lv));
     };
     loadAll();
-    return () => { try { audioRef.current?.pause(); window.speechSynthesis?.cancel(); if (streamIntervalRef.current) clearInterval(streamIntervalRef.current); } catch {} };
+    return () => { try { audioRef.current?.pause(); window.speechSynthesis?.cancel(); if (streamIntervalRef.current) clearInterval(streamIntervalRef.current); } catch {} window.removeEventListener("aether_socratic_change", onSocratic); };
   }, []);
 
   useEffect(() => {
@@ -258,12 +274,14 @@ export default function GalaxyPage() {
     const weak = weakTopics.filter(w => !w.mastered).map(w => w.topic).join(", ") || "none";
     const isGrade1 = studentClass.includes("1") && !studentClass.includes("10") && !studentClass.includes("11") && !studentClass.includes("12");
     const high = isHigherSecondary();
+    const socratic = socraticOn ? `\nSOCRATIC MODE ON: NEVER give direct answer. Only ask 1 guiding question, give tiny hint, let student think. If student says "jawab bata do", still only ask question. Warm tone.` : "";
     return `[ADAPTIVE TUTOR INSTRUCTION - DO NOT REPEAT THIS]
 Student: ${displayName}, ${studentClass}, Aether Level: ${aetherLevel}, Profile: ${p.label}
 MY MEMORY (Private to this student only): ${myMemory || "No memory yet"}
 Weak Topics: ${weak}
 User asked: "${userText}"
 ${high ? `HIGHER SECONDARY MODE (Class 9-12): Teach like Board topper: Concept, Formula, Board Example, Trap / Common Mistake in MCQs. Use exact Board terms, units, formulas, step-by-step. After explaining, give 2 MCQs (A-D) Board style, 1 tricky distractor, explain why correct + why others wrong. End with 1 challenging MCQ/Numerical. Language: ${p.lang}, Max ${p.maxWords} words, Structure: Concept / Example / MCQ / Trap.` : `GRADE MODE: Scaffolding, Micro-Learning Max ${p.maxWords} words, ${p.sentences} sentences, ${isGrade1 ? "1 idea only." : "2 ideas max."} Language: ${p.lang}. Multi-Sensory Dekho Suno Bolo. Socratic: Ask 1 question at end. Positive: Shabash, never harsh Galat. Spaced Repetition for weak topics. Use emoji, rhyme, story for Grade 1.`}
+${socratic}
 If MY MEMORY exists, use it naturally. Do NOT list memory.
 Now answer following ALL rules.`;
   };
@@ -398,6 +416,7 @@ Now answer following ALL rules.`;
         <div className="flex items-center gap-2">
           <Link href="/" className="flex items-center gap-2 shrink-0"><img src="/icon-512.png" alt="AetherPulse" className="w-7 h-7 rounded-full object-cover" /><span className="text-sm text-white/50">Back</span></Link>
           {handsFree && <span className="ml-auto text-[11px] bg-green-600 px-2 py-1 rounded-full">Hands-Free ON</span>}
+          {socraticOn && <span className="ml-auto text-[11px] bg-purple-600 px-2 py-1 rounded-full">❓ Socratic ON</span>}
           {galaxy.id !== "tutor" && (<button onClick={handleDeleteThisGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">🗑 Delete Galaxy</button>)}
         </div>
         <h1 className="text-lg sm:text-xl font-bold mt-2 truncate select-text">{galaxy.name}</h1>
@@ -409,6 +428,7 @@ Now answer following ALL rules.`;
           <button onClick={() => setShowMemory(!showMemory)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}</button>
         </div>
         {blackHoleMode && <p className="text-[11px] text-violet-300 mt-1">Black Hole Mode - Truth Check</p>}
+        {socraticOn && <p className="text-[11px] text-purple-300 mt-1">❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega</p>}
       </header>
 
       {showMemory && (
@@ -513,25 +533,24 @@ Now answer following ALL rules.`;
                 </div>
               )}
 
-              {/* NEW: VOICE COACH */}
-              <div className="mb-2">
-                <VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} />
-              </div>
+              {/* OLD 5 */}
+              <div className="mb-2"><VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /></div>
+              <div className="mb-2"><AutoDiagram topic={voiceCoachTopic} studentClass={studentClass} /></div>
+              <div className="mb-2"><ExperimentVideo student={displayName} studentClass={studentClass} /></div>
+              <div className="mb-2"><ChapterBrain student={displayName} studentClass={studentClass} /></div>
 
-              {/* NEW: AUTO-DIAGRAM */}
-              <div className="mb-2">
-                <AutoDiagram topic={voiceCoachTopic} studentClass={studentClass} />
-              </div>
-
-              {/* NEW: EXPERIMENT VIDEO */}
-              <div className="mb-2">
-                <ExperimentVideo student={displayName} studentClass={studentClass} />
-              </div>
-
-              {/* NEW: CHAPTER BRAIN - LAST ONE */}
-              <div className="mb-2">
-                <ChapterBrain student={displayName} studentClass={studentClass} />
-              </div>
+              {/* NEW 11 - ALL FREE ASTRA */}
+              <div className="mb-2"><LiveCamera student={displayName} studentClass={studentClass} /></div>
+              <div className="mb-2"><ScreenShare studentClass={studentClass} /></div>
+              <div className="mb-2"><VisualMemory student={displayName} /></div>
+              <div className="mb-2"><HighlightCam studentClass={studentClass} /></div>
+              <div className="mb-2"><ProactiveAgent student={displayName} studentClass={studentClass} /></div>
+              <div className="mb-2"><Flashcards studentClass={studentClass} topic={voiceCoachTopic} /></div>
+              <div className="mb-2"><Podcast studentClass={studentClass} topic={voiceCoachTopic} /></div>
+              <div className="mb-2"><StudyPlan studentClass={studentClass} /></div>
+              <div className="mb-2"><SocraticMode /></div>
+              <div className="mb-2"><OralMockExam student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /></div>
+              <div className="mb-2"><ToolsWidget /></div>
               {/* END NEW */}
 
             </>
@@ -546,4 +565,4 @@ Now answer following ALL rules.`;
       <button onClick={toggleBlackHole} title={blackHoleMode ? "Black Hole ON - Tap to turn OFF" : "Black Hole - Truth Check"} className={`fixed bottom-24 right-3 z-50 w-9 h-9 rounded-full text-[13px] flex items-center justify-center shadow-lg border ${blackHoleMode ? "bg-black text-white border-violet-400" : "bg-white/10 text-white/60 border-white/10"}`}>{blackHoleMode ? "●" : "○"}</button>
     </div>
   );
-    }
+            }

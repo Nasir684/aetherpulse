@@ -36,6 +36,10 @@ export default function GalaxyPage() {
   const [generatingImage, setGeneratingImage] = useState(false);
   const [creatorStatus, setCreatorStatus] = useState<string | null>(null);
   const [lastFile, setLastFile] = useState<{ format: string; title: string } | null>(null);
+  // ADVANCE PARENT: Weekly + Instant Alert
+  const [weeklyReady, setWeeklyReady] = useState(false);
+  const [pendingAlert, setPendingAlert] = useState(false);
+  const [studyMinutes, setStudyMinutes] = useState(0);
 
   const recogRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -65,12 +69,22 @@ export default function GalaxyPage() {
     return () => { try { audioRef.current?.pause(); window.speechSynthesis?.cancel(); } catch {} };
   }, []);
 
+  // ADVANCE: Daily 8PM + Weekly Sunday 8PM + 6PM Pending Alert
   useEffect(() => {
     const check = () => {
       const now = new Date();
       const todayKey = now.toDateString();
       const sent = localStorage.getItem("aether_report_sent_" + todayKey);
+      const weeklySent = localStorage.getItem("aether_weekly_sent_" + todayKey);
+      const alertSent = localStorage.getItem("aether_alert_sent_" + todayKey);
+      const pendingCount = homework.filter(h => !h.done).length;
+      // Daily 8PM
       if (now.getHours() >= 20 && !sent && (homework.length > 0 || msgs.length > 0)) setReportReady(true);
+      // Weekly Sunday 8PM
+      if (now.getDay() === 0 && now.getHours() >= 20 && !weeklySent && msgs.length > 0) setWeeklyReady(true);
+      // Instant Alert 6PM - No homework started / 2+ pending
+      if (now.getHours() >= 18 && now.getHours() < 20 && !alertSent && pendingCount >= 2) setPendingAlert(true);
+      if (now.getHours() >= 18 && now.getHours() < 20 && !alertSent && homework.length > 0 && homework.every(h => !h.done) && msgs.length < 2) setPendingAlert(true);
     };
     check();
     const iv = setInterval(check, 60000);
@@ -84,6 +98,8 @@ export default function GalaxyPage() {
   useEffect(() => {
     const topics = msgs.filter(m => m.role === "user").slice(-3).map(m => m.text).join(" | ");
     if (topics) localStorage.setItem("aether_last_topics", topics);
+    // Approx study time: 1 msg = 2 min
+    setStudyMinutes(msgs.filter(m => m.role === "user").length * 2);
   }, [msgs.length]);
 
   useEffect(() => {
@@ -217,13 +233,9 @@ export default function GalaxyPage() {
     stopAllSpeech();
   };
 
-  // FIX: Delete this Galaxy from inside chat
   const handleDeleteThisGalaxy = () => {
     if (!galaxy) return;
-    if (galaxy.id === "tutor") {
-      alert("Tutor galaxy cannot be deleted - It is for Nishaal.");
-      return;
-    }
+    if (galaxy.id === "tutor") { alert("Tutor galaxy cannot be deleted - It is for Nishaal."); return; }
     if (confirm(`Delete galaxy "${galaxy.name}"?\n\nAll its messages will be deleted. This cannot be undone.`)) {
       stopAllSpeech();
       deleteGalaxy(galaxy.id);
@@ -245,38 +257,71 @@ export default function GalaxyPage() {
     if (tasks.length) setHomework(tasks);
   };
 
+  // ADVANCE 1: Structured Daily Report - 10 sec read
   const generateReport = () => {
     const done = homework.filter(h => h.done);
     const pending = homework.filter(h => !h.done);
     const today = new Date().toLocaleDateString("en-PK", { day: "numeric", month: "short" });
-    const todayChats = msgs.filter(m => m.role === "user").slice(-5).map(m => m.text.slice(0, 80));
+    const todayChats = msgs.filter(m => m.role === "user").slice(-5).map(m => m.text.slice(0, 60));
     const aiReplies = msgs.filter(m => m.role === "assistant").length;
-    let report = `AETHER TUTOR - DAILY REPORT\n`;
-    report += `${studentName} - ${studentClass} - ${today}\n\n`;
-    if (homework.length > 0) {
-      report += `Homework Done: ${done.length}/${homework.length}\n`;
-      if (done.length) { report += `\nDONE:\n`; done.forEach(h => report += `- ${h.task} ${h.score ? `(${h.score})` : ""}\n`); }
-      if (pending.length) { report += `\nPENDING:\n`; pending.forEach(h => report += `- ${h.task}\n`); }
-    } else {
-      report += `Today Study (Without Diary):\n`;
-      if (todayChats.length) { todayChats.forEach(q => report += `- Asked: ${q}\n`); }
-      else { report += `- No homework list today, student did general study with Aether.\n`; }
-      report += `\nAether gave ${aiReplies} answers.\n`;
-    }
-    report += `\nAether Note: ${pending.length === 0 && homework.length > 0 ? "All homework completed. Great work!" : pending.length > 0 ? "Please complete pending homework tomorrow morning." : `${studentName} worked hard today. If there is a diary tomorrow, we will make a homework list.`}\n`;
-    report += `\n- Sent via AetherPulse Tutor - Dedicated to Nishaal`;
+    // Weak topic: most asked topic = first user message topic
+    const weakTopic = todayChats.length ? todayChats[0] : "General Study";
+    let report = `📚 ${studentName} - ${studentClass} - ${today}\n`;
+    report += `━━━━━━━━━━━━━━━\n`;
+    report += `✅ Done: ${done.length}/${homework.length}\n`;
+    if (done.length) done.forEach(h => report += `  • ${h.task}${h.score ? ` (${h.score})` : ""}\n`);
+    report += `❌ Pending: ${pending.length}\n`;
+    if (pending.length) pending.forEach(h => report += `  • ${h.task}\n`);
+    report += `⭐ Best Today: ${done.length ? done[0].task : "Started study"}\n`;
+    report += `⚠️ Needs Help: ${weakTopic}\n`;
+    report += `⏱️ Study Time: ~${studyMinutes} min | 💬 Aether Answers: ${aiReplies}\n`;
+    report += `🎯 Tomorrow: ${pending.length ? `Finish: ${pending[0].task}` : "New diary + Revision"}\n`;
+    report += `━━━━━━━━━━━━━━━\n`;
+    report += `Sent via AetherPulse Tutor - Dedicated to Nishaal`;
     return report;
   };
 
-  const sendReportToParent = () => {
+  // ADVANCE 2: Weekly Report - Sunday
+  const generateWeeklyReport = () => {
+    const done = homework.filter(h => h.done).length;
+    const total = homework.length;
+    const weekChats = msgs.filter(m => m.role === "user").slice(-10).map(m => m.text.slice(0, 50));
+    let report = `📊 WEEKLY REPORT - ${studentName} - ${studentClass}\n`;
+    report += `━━━━━━━━━━━━━━━\n`;
+    report += `📚 This Week: ${total} tasks, ✅ ${done} done\n`;
+    report += `📈 Completion: ${total ? Math.round((done / total) * 100) : 0}%\n`;
+    report += `⏱️ Study Time: ~${studyMinutes} min today\n`;
+    report += `⭐ Best Topic: ${weekChats[0] || "General"}\n`;
+    report += `⚠️ Weak Topic: ${weekChats.length > 1 ? weekChats[1] : "None - Good progress"}\n`;
+    report += `🎯 Next Week Focus: ${homework.filter(h => !h.done)[0]?.task || "New topics + Revision"}\n`;
+    report += `🏆 Streak: Keep going!\n`;
+    report += `━━━━━━━━━━━━━━━\n`;
+    report += `Sent via AetherPulse Tutor`;
+    return report;
+  };
+
+  // ADVANCE 3: Instant Alert - 6PM Pending
+  const generateAlertReport = () => {
+    const pending = homework.filter(h => !h.done);
+    let report = `⚠️ ALERT - ${studentName} - ${studentClass}\n`;
+    report += `Homework not finished yet - ${pending.length} pending at 6 PM\n`;
+    pending.forEach(h => report += `• ${h.task}\n`);
+    report += `\nPlease check - Aether is ready to help finish it.`;
+    return report;
+  };
+
+  const openWhatsApp = (reportText: string, key: string) => {
     if (!parentNumber.trim()) { setShowParentSetup(true); alert("Please add the parent WhatsApp number first."); return; }
-    const report = generateReport();
     let num = parentNumber.replace(/[^0-9]/g, "");
     if (num.startsWith("0")) num = "92" + num.slice(1);
-    localStorage.setItem("aether_report_sent_" + new Date().toDateString(), "1");
-    setReportReady(false);
-    window.open(`https://wa.me/${num}?text=${encodeURIComponent(report)}`, "_blank");
+    localStorage.setItem(key, "1");
+    setReportReady(false); setWeeklyReady(false); setPendingAlert(false);
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(reportText)}`, "_blank");
   };
+
+  const sendReportToParent = () => openWhatsApp(generateReport(), "aether_report_sent_" + new Date().toDateString());
+  const sendWeeklyToParent = () => openWhatsApp(generateWeeklyReport(), "aether_weekly_sent_" + new Date().toDateString());
+  const sendAlertToParent = () => openWhatsApp(generateAlertReport(), "aether_alert_sent_" + new Date().toDateString());
 
   const startAutoQuiz = async () => {
     setQuizReady(false); setQuizSent(true);
@@ -420,7 +465,6 @@ export default function GalaxyPage() {
             <span className="text-sm text-white/50">Back</span>
           </Link>
           {handsFree && <span className="ml-auto text-[11px] bg-green-600 px-2 py-1 rounded-full">Hands-Free ON</span>}
-          {/* FIX: Delete Galaxy button in header - Hidden for Tutor */}
           {galaxy.id !== "tutor" && (
             <button onClick={handleDeleteThisGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">🗑 Delete Galaxy</button>
           )}
@@ -440,10 +484,24 @@ export default function GalaxyPage() {
           </div>
         </div>
       )}
+      {/* ADVANCE: Pending Alert 6PM */}
+      {pendingAlert && (
+        <div className="mx-3 mt-2 bg-red-600/20 border border-red-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
+          <span>⚠️ {homework.filter(h => !h.done).length} homework pending at 6 PM - Alert Parent?</span>
+          <button onClick={sendAlertToParent} className="bg-red-600 px-3 py-1.5 rounded-full ml-2 shrink-0">Alert Parent</button>
+        </div>
+      )}
       {reportReady && (
         <div className="mx-3 mt-2 bg-green-600/20 border border-green-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
           <span>Daily Report is ready for Parent</span>
           <button onClick={sendReportToParent} className="bg-green-600 px-3 py-1.5 rounded-full ml-2 shrink-0">Send Now</button>
+        </div>
+      )}
+      {/* ADVANCE: Weekly Report Sunday */}
+      {weeklyReady && (
+        <div className="mx-3 mt-2 bg-blue-600/20 border border-blue-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
+          <span>📊 Weekly Report ready - Sunday Summary</span>
+          <button onClick={sendWeeklyToParent} className="bg-blue-600 px-3 py-1.5 rounded-full ml-2 shrink-0">Send Weekly</button>
         </div>
       )}
       {quizReady && (
@@ -524,6 +582,7 @@ export default function GalaxyPage() {
                 <button onClick={toggleHandsFree} className={`px-3 py-1.5 rounded-full text-xs ${handsFree ? "bg-green-600" : "bg-white/10"}`}>{handsFree ? "Hands-Free ON" : "Hands-Free"}</button>
                 <button onClick={() => setShowParentSetup(!showParentSetup)} className="px-3 py-1.5 rounded-full text-xs bg-white/10">Parent: {parentNumber ? parentNumber : "Add WhatsApp"}</button>
                 <button onClick={sendReportToParent} className="px-3 py-1.5 rounded-full text-xs bg-green-600 font-medium">Send Report to Parent</button>
+                <button onClick={sendWeeklyToParent} className="px-3 py-1.5 rounded-full text-xs bg-blue-600 font-medium">Send Weekly Report</button>
               </div>
 
               {showParentSetup && (
@@ -551,6 +610,7 @@ export default function GalaxyPage() {
                   ))}
                   <div className="flex gap-2 mt-2">
                     <button onClick={sendReportToParent} className="flex-1 bg-green-600 py-2 rounded-lg text-xs">Send WhatsApp Report</button>
+                    <button onClick={sendWeeklyToParent} className="flex-1 bg-blue-600 py-2 rounded-lg text-xs">Send Weekly</button>
                     <button onClick={() => { const t = prompt("Enter new homework:"); if (t) setHomework(prev => [...prev, { id: String(Date.now()), task: t, done: false }]); }} className="px-3 bg-white/10 py-2 rounded-lg text-xs">+ Add</button>
                     {homework.every(h => h.done) && <button onClick={startAutoQuiz} className="px-3 bg-amber-500 text-black py-2 rounded-lg text-xs">Start Quiz</button>}
                   </div>
@@ -576,4 +636,4 @@ export default function GalaxyPage() {
       </button>
     </div>
   );
-        }
+          }

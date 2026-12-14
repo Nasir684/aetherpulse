@@ -10,7 +10,7 @@ export default function GalaxyPage() {
   const params = useParams();
   const id = params.id as string;
   const router = useRouter();
-  const { galaxies, messages, hydrate, hydrated, sendMessage } = useAether();
+  const { galaxies, messages, hydrate, hydrated, sendMessage, deleteGalaxy } = useAether();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
@@ -35,7 +35,6 @@ export default function GalaxyPage() {
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [generatingImage, setGeneratingImage] = useState(false);
   const [creatorStatus, setCreatorStatus] = useState<string | null>(null);
-  // FIX T10: Persistent last file banner - never auto-hides
   const [lastFile, setLastFile] = useState<{ format: string; title: string } | null>(null);
 
   const recogRef = useRef<any>(null);
@@ -44,7 +43,6 @@ export default function GalaxyPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioQueue = useRef<string[]>([]);
   const isPlayingQueue = useRef(false);
-  // FIX T13+T14: Refs to avoid stale state
   const tutorLangRef = useRef<"ur-PK" | "en-US">("en-US");
   const speakTokenRef = useRef(0);
 
@@ -105,7 +103,6 @@ export default function GalaxyPage() {
   };
 
   const stopAllSpeech = () => {
-    // FIX T14: Bump token - old playQueue loop will exit immediately
     speakTokenRef.current += 1;
     try { audioRef.current?.pause(); audioRef.current!.src = ""; } catch {}
     try { window.speechSynthesis.cancel(); } catch {}
@@ -119,7 +116,6 @@ export default function GalaxyPage() {
     isPlayingQueue.current = true;
     setSpeaking(true);
     while (audioQueue.current.length > 0) {
-      // FIX T14: If a newer speak started, stop this old queue
       if (token !== speakTokenRef.current) break;
       const chunk = audioQueue.current.shift()!;
       try {
@@ -188,7 +184,6 @@ export default function GalaxyPage() {
       if (format === "docx") await makeDocx(title, aiText);
       if (format === "chart") makeChart(title, aiText);
       if (format === "essay") await makeDocx(title, aiText);
-      // FIX T10: Persistent - do NOT auto-clear after 4s. Stays until next file.
       setCreatorStatus(`${format.toUpperCase()} downloaded - Check Downloads folder.`);
       setLastFile({ format, title });
     } catch {
@@ -201,11 +196,9 @@ export default function GalaxyPage() {
     if (!raw.trim() || sending) return;
     const t = raw; if (!overrideText) setText(""); setSending(true);
     stopAllSpeech();
-    // FIX T13: Detect lang FIRST, save to ref + state, pass explicitly to speak
     const detectedLang = detectLanguage(t);
     tutorLangRef.current = detectedLang;
     setTutorLang(detectedLang);
-    // FIX T10: Keep lastFile banner, clear only transient status
     setCreatorStatus(null);
     const aiText = await sendMessage(id, t, blackHoleMode ? "blackhole" : "chat");
     setSending(false);
@@ -222,6 +215,20 @@ export default function GalaxyPage() {
     setGeneratedImage(null);
     setGeneratingImage(false);
     stopAllSpeech();
+  };
+
+  // FIX: Delete this Galaxy from inside chat
+  const handleDeleteThisGalaxy = () => {
+    if (!galaxy) return;
+    if (galaxy.id === "tutor") {
+      alert("Tutor galaxy cannot be deleted - It is for Nishaal.");
+      return;
+    }
+    if (confirm(`Delete galaxy "${galaxy.name}"?\n\nAll its messages will be deleted. This cannot be undone.`)) {
+      stopAllSpeech();
+      deleteGalaxy(galaxy.id);
+      router.push("/");
+    }
   };
 
   const saveParentSettings = () => {
@@ -374,7 +381,6 @@ export default function GalaxyPage() {
     if (listening) { recogRef.current?.stop(); setListening(false); return; }
     const rec = new SR();
     recogRef.current = rec;
-    // FIX T13: Mic listens in current tutor lang, not always English
     rec.lang = tutorLangRef.current;
     rec.interimResults = false;
     rec.continuous = false;
@@ -414,6 +420,10 @@ export default function GalaxyPage() {
             <span className="text-sm text-white/50">Back</span>
           </Link>
           {handsFree && <span className="ml-auto text-[11px] bg-green-600 px-2 py-1 rounded-full">Hands-Free ON</span>}
+          {/* FIX: Delete Galaxy button in header - Hidden for Tutor */}
+          {galaxy.id !== "tutor" && (
+            <button onClick={handleDeleteThisGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">🗑 Delete Galaxy</button>
+          )}
         </div>
         <h1 className="text-lg sm:text-xl font-bold mt-2 truncate select-text">{galaxy.name}</h1>
         <p className="text-xs text-white/60 truncate select-text">{galaxy.summary || "Ask anything."}</p>
@@ -445,7 +455,6 @@ export default function GalaxyPage() {
       {creatorStatus && (
         <div className="mx-3 mt-2 bg-violet-600/20 border border-violet-400/40 rounded-xl p-3 text-xs text-center">{creatorStatus}</div>
       )}
-      {/* FIX T10: Persistent file banner - stays until next file / Black Hole toggle */}
       {lastFile && lastFile.format !== "image" && (
         <div className="mx-3 mt-2 bg-emerald-600/20 border border-emerald-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
           <span>✅ {lastFile.format.toUpperCase()} ready: {lastFile.title.slice(0, 30)} - Check Downloads folder</span>
@@ -567,4 +576,4 @@ export default function GalaxyPage() {
       </button>
     </div>
   );
-}
+        }

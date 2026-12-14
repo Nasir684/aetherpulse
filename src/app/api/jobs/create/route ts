@@ -1,0 +1,10 @@
+// Create job - Student clicks, returns instantly, no waiting
+import { NextResponse } from "next/server";
+import { createJob } from "@/lib/jobs";
+
+export async function POST(req: Request) {
+  const { student, type } = await req.json();
+  if (!student || !type) return NextResponse.json({ ok: false, error: "student + type needed" }, { status: 400 });
+  const job = await createJob(student, type);
+  return NextResponse.json({ ok: true, jobId: job.id, status: "pending", message: "Report ban raha hai... 2-5 min mein ready ho jayega" });
+}

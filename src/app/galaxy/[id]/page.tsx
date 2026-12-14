@@ -36,10 +36,17 @@ export default function GalaxyPage() {
   const [generatingImage, setGeneratingImage] = useState(false);
   const [creatorStatus, setCreatorStatus] = useState<string | null>(null);
   const [lastFile, setLastFile] = useState<{ format: string; title: string } | null>(null);
-  // ADVANCE PARENT: Weekly + Instant Alert
   const [weeklyReady, setWeeklyReady] = useState(false);
   const [pendingAlert, setPendingAlert] = useState(false);
   const [studyMinutes, setStudyMinutes] = useState(0);
+  // A: Weak Topic Tracker
+  const [weakTopics, setWeakTopics] = useState<{ topic: string; count: number; mastered: boolean }[]>([]);
+  // B: Voice Quiz Mode
+  const [voiceQuiz, setVoiceQuiz] = useState<{ q: string; topic: string }[]>([]);
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizActive, setQuizActive] = useState(false);
+  const [quizDone, setQuizDone] = useState(false);
 
   const recogRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -66,10 +73,13 @@ export default function GalaxyPage() {
     const lastTopics = localStorage.getItem("aether_last_topics");
     if (lastDate && lastDate !== today && lastTopics) setRevision(lastTopics);
     localStorage.setItem("aether_last_study_date", today);
+    try {
+      const savedWeak = localStorage.getItem(`aether_weak_${id}`);
+      if (savedWeak) setWeakTopics(JSON.parse(savedWeak));
+    } catch {}
     return () => { try { audioRef.current?.pause(); window.speechSynthesis?.cancel(); } catch {} };
   }, []);
 
-  // ADVANCE: Daily 8PM + Weekly Sunday 8PM + 6PM Pending Alert
   useEffect(() => {
     const check = () => {
       const now = new Date();
@@ -78,11 +88,8 @@ export default function GalaxyPage() {
       const weeklySent = localStorage.getItem("aether_weekly_sent_" + todayKey);
       const alertSent = localStorage.getItem("aether_alert_sent_" + todayKey);
       const pendingCount = homework.filter(h => !h.done).length;
-      // Daily 8PM
       if (now.getHours() >= 20 && !sent && (homework.length > 0 || msgs.length > 0)) setReportReady(true);
-      // Weekly Sunday 8PM
       if (now.getDay() === 0 && now.getHours() >= 20 && !weeklySent && msgs.length > 0) setWeeklyReady(true);
-      // Instant Alert 6PM - No homework started / 2+ pending
       if (now.getHours() >= 18 && now.getHours() < 20 && !alertSent && pendingCount >= 2) setPendingAlert(true);
       if (now.getHours() >= 18 && now.getHours() < 20 && !alertSent && homework.length > 0 && homework.every(h => !h.done) && msgs.length < 2) setPendingAlert(true);
     };
@@ -98,8 +105,25 @@ export default function GalaxyPage() {
   useEffect(() => {
     const topics = msgs.filter(m => m.role === "user").slice(-3).map(m => m.text).join(" | ");
     if (topics) localStorage.setItem("aether_last_topics", topics);
-    // Approx study time: 1 msg = 2 min
-    setStudyMinutes(msgs.filter(m => m.role === "user").length * 2);
+    const mins = Math.min(msgs.filter(m => m.role === "user").length * 1, 45);
+    setStudyMinutes(mins);
+    // A: Auto-detect weak topics - Same clean topic asked 2+ times
+    const counts: Record<string, number> = {};
+    for (const m of msgs.filter(m => m.role === "user")) {
+      const c = cleanTopic(m.text);
+      if (c && c !== "General Study") counts[c] = (counts[c] || 0) + 1;
+    }
+    const detected = Object.entries(counts).filter(([_, n]) => n >= 2).map(([topic, count]) => ({ topic, count, mastered: false }));
+    setWeakTopics(prev => {
+      const merged = [...prev];
+      for (const d of detected) {
+        const ex = merged.find(x => x.topic === d.topic);
+        if (ex) ex.count = Math.max(ex.count, d.count);
+        else merged.push(d);
+      }
+      if (merged.length) localStorage.setItem(`aether_weak_${id}`, JSON.stringify(merged));
+      return merged;
+    });
   }, [msgs.length]);
 
   useEffect(() => {
@@ -257,42 +281,129 @@ export default function GalaxyPage() {
     if (tasks.length) setHomework(tasks);
   };
 
-  // ADVANCE 1: Structured Daily Report - 10 sec read
+  const cleanTopic = (txt: string): string | null => {
+    const t = txt.trim();
+    if (!t) return null;
+    const low = t.toLowerCase();
+    if (low.includes("what time")) return null;
+    if (low.includes("time is it")) return null;
+    if (t.startsWith("[Image")) return null;
+    if (t.startsWith("[Attached")) return null;
+    if (t.startsWith("File:")) return null;
+    if (t.includes("IMG-") && t.includes(".jpg")) return null;
+    if (t.includes("OCR")) return null;
+    if (low.includes("ok thanks")) return null;
+    if (low.includes("thank you")) return null;
+    if (t.length < 4) return null;
+    return t.length > 35 ? t.slice(0, 35) + "..." : t;
+  };
+  const getBestTopic = () => {
+    for (const m of msgs.filter(m => m.role === "user")) {
+      const c = cleanTopic(m.text);
+      if (c) return c;
+    }
+    return "General Study";
+  };
+  const getWeakTopic = () => {
+    const users = msgs.filter(m => m.role === "user");
+    for (let i = 1; i < users.length; i++) {
+      const c = cleanTopic(users[i].text);
+      if (c) return c;
+    }
+    return "None - Good progress";
+  };
+
+  // A: Mark weak topic as mastered
+  const markMastered = (topic: string) => {
+    const next = weakTopics.map(w => w.topic === topic ? { ...w, mastered: true } : w);
+    setWeakTopics(next);
+    localStorage.setItem(`aether_weak_${id}`, JSON.stringify(next));
+  };
+  const reviseWeakTopic = async (topic: string) => {
+    await send(`Revise this weak topic again, easy words, 2 questions: ${topic}. Ask one by one.`);
+  };
+
+  // B: Voice Quiz - Build 5 questions from weak + homework + last topics
+  const startVoiceQuiz = async () => {
+    const topics: string[] = [];
+    for (const w of weakTopics.filter(w => !w.mastered)) topics.push(w.topic);
+    for (const h of homework) topics.push(h.task);
+    topics.push(getBestTopic());
+    const uniq = Array.from(new Set(topics)).filter(Boolean).slice(0, 5);
+    const qs = (uniq.length ? uniq : ["Photosynthesis", "Math", "English"]).map(t => ({
+      topic: t,
+      q: tutorLangRef.current === "ur-PK" ? `${t} ke baare mein ek sawal: ${t} kya hai? Zara soch kar jawab do.` : `Question about ${t}: What is ${t}? Think and answer.`
+    }));
+    setVoiceQuiz(qs);
+    setQuizIndex(0);
+    setQuizScore(0);
+    setQuizDone(false);
+    setQuizActive(true);
+    setTimeout(() => speakInTutorLang(qs[0].q, tutorLangRef.current), 500);
+  };
+  const answerQuiz = (correct: boolean) => {
+    const nextScore = correct ? quizScore + 1 : quizScore;
+    setQuizScore(nextScore);
+    if (quizIndex + 1 >= voiceQuiz.length) {
+      setQuizDone(true);
+      setQuizActive(false);
+      // If score 4+/5, auto-mark weak topics as mastered
+      if (nextScore >= 4) {
+        const next = weakTopics.map(w => ({ ...w, mastered: true }));
+        setWeakTopics(next);
+        localStorage.setItem(`aether_weak_${id}`, JSON.stringify(next));
+      }
+      setTimeout(() => speakInTutorLang(correct ? "Shabash! Quiz khatam. Tum ne bahut acha kiya!" : "Quiz khatam. Koi baat nahi, hum phir se revise karenge.", tutorLangRef.current), 400);
+    } else {
+      const ni = quizIndex + 1;
+      setQuizIndex(ni);
+      setTimeout(() => speakInTutorLang(voiceQuiz[ni].q, tutorLangRef.current), 500);
+    }
+  };
+
   const generateReport = () => {
     const done = homework.filter(h => h.done);
     const pending = homework.filter(h => !h.done);
     const today = new Date().toLocaleDateString("en-PK", { day: "numeric", month: "short" });
-    const todayChats = msgs.filter(m => m.role === "user").slice(-5).map(m => m.text.slice(0, 60));
     const aiReplies = msgs.filter(m => m.role === "assistant").length;
-    // Weak topic: most asked topic = first user message topic
-    const weakTopic = todayChats.length ? todayChats[0] : "General Study";
+    const weakTopic = getWeakTopic();
+    const realMinutes = Math.min(msgs.filter(m => m.role === "user").length * 1, 45);
+    const weakList = weakTopics.filter(w => !w.mastered).map(w => w.topic).join(", ") || "None";
     let report = `📚 ${studentName} - ${studentClass} - ${today}\n`;
     report += `━━━━━━━━━━━━━━━\n`;
-    report += `✅ Done: ${done.length}/${homework.length}\n`;
-    if (done.length) done.forEach(h => report += `  • ${h.task}${h.score ? ` (${h.score})` : ""}\n`);
-    report += `❌ Pending: ${pending.length}\n`;
-    if (pending.length) pending.forEach(h => report += `  • ${h.task}\n`);
-    report += `⭐ Best Today: ${done.length ? done[0].task : "Started study"}\n`;
-    report += `⚠️ Needs Help: ${weakTopic}\n`;
-    report += `⏱️ Study Time: ~${studyMinutes} min | 💬 Aether Answers: ${aiReplies}\n`;
-    report += `🎯 Tomorrow: ${pending.length ? `Finish: ${pending[0].task}` : "New diary + Revision"}\n`;
+    if (homework.length === 0) {
+      report += `📓 No Diary Today - General Study\n`;
+    } else {
+      report += `✅ Done: ${done.length}/${homework.length}\n`;
+      if (done.length) done.forEach(h => report += `  • ${h.task}${h.score ? ` (${h.score})` : ""}\n`);
+      report += `❌ Pending: ${pending.length}\n`;
+      if (pending.length) pending.forEach(h => report += `  • ${h.task}\n`);
+    }
+    report += `⭐ Best Today: ${getBestTopic()}\n`;
+    report += `⚠️ Weak Topics: ${weakList}\n`;
+    report += `⏱️ Study Time: ~${realMinutes} min | 💬 Aether Answers: ${aiReplies}\n`;
+    report += `🎯 Tomorrow: ${pending.length ? `Finish: ${pending[0].task}` : weakTopics.filter(w => !w.mastered)[0] ? `Revise Weak: ${weakTopics.filter(w => !w.mastered)[0].topic}` : "New diary + Revision"}\n`;
     report += `━━━━━━━━━━━━━━━\n`;
     report += `Sent via AetherPulse Tutor - Dedicated to Nishaal`;
     return report;
   };
 
-  // ADVANCE 2: Weekly Report - Sunday
   const generateWeeklyReport = () => {
     const done = homework.filter(h => h.done).length;
     const total = homework.length;
-    const weekChats = msgs.filter(m => m.role === "user").slice(-10).map(m => m.text.slice(0, 50));
+    const bestTopic = getBestTopic();
+    const weakTopic = getWeakTopic();
     let report = `📊 WEEKLY REPORT - ${studentName} - ${studentClass}\n`;
     report += `━━━━━━━━━━━━━━━\n`;
-    report += `📚 This Week: ${total} tasks, ✅ ${done} done\n`;
-    report += `📈 Completion: ${total ? Math.round((done / total) * 100) : 0}%\n`;
+    if (total === 0) {
+      report += `📓 No Diary This Week - General Study Only\n`;
+    } else {
+      report += `📚 This Week: ${total} tasks, ✅ ${done} done\n`;
+      report += `📈 Completion: ${Math.round((done / total) * 100)}%\n`;
+    }
     report += `⏱️ Study Time: ~${studyMinutes} min today\n`;
-    report += `⭐ Best Topic: ${weekChats[0] || "General"}\n`;
-    report += `⚠️ Weak Topic: ${weekChats.length > 1 ? weekChats[1] : "None - Good progress"}\n`;
+    report += `⭐ Best Topic: ${bestTopic}\n`;
+    report += `⚠️ Weak Topic: ${weakTopic}\n`;
     report += `🎯 Next Week Focus: ${homework.filter(h => !h.done)[0]?.task || "New topics + Revision"}\n`;
     report += `🏆 Streak: Keep going!\n`;
     report += `━━━━━━━━━━━━━━━\n`;
@@ -300,7 +411,6 @@ export default function GalaxyPage() {
     return report;
   };
 
-  // ADVANCE 3: Instant Alert - 6PM Pending
   const generateAlertReport = () => {
     const pending = homework.filter(h => !h.done);
     let report = `⚠️ ALERT - ${studentName} - ${studentClass}\n`;
@@ -484,7 +594,49 @@ export default function GalaxyPage() {
           </div>
         </div>
       )}
-      {/* ADVANCE: Pending Alert 6PM */}
+      {/* A: Weak Topics Banner */}
+      {weakTopics.filter(w => !w.mastered).length > 0 && (
+        <div className="mx-3 mt-2 bg-amber-500/20 border border-amber-400/40 rounded-xl p-3 text-xs">
+          <p className="font-medium">⚠️ Weak Topics - Needs Revision ({weakTopics.filter(w => !w.mastered).length})</p>
+          {weakTopics.filter(w => !w.mastered).map(w => (
+            <div key={w.topic} className="flex justify-between items-center mt-2 gap-2">
+              <span className="truncate">{w.topic} <span className="text-white/50">• Asked {w.count}x</span></span>
+              <div className="flex gap-1 shrink-0">
+                <button onClick={() => reviseWeakTopic(w.topic)} className="bg-violet-600 px-2 py-1 rounded-full">Revise</button>
+                <button onClick={() => markMastered(w.topic)} className="bg-green-600 px-2 py-1 rounded-full">✅ Mastered</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {weakTopics.filter(w => w.mastered).length > 0 && (
+        <div className="mx-3 mt-2 bg-green-600/10 border border-green-400/30 rounded-xl p-2 text-[11px] text-green-300">
+          🏆 Mastered: {weakTopics.filter(w => w.mastered).map(w => w.topic).join(", ")}
+        </div>
+      )}
+      {/* B: Voice Quiz Card */}
+      {quizActive && voiceQuiz.length > 0 && (
+        <div className="mx-3 mt-2 bg-violet-600/20 border border-violet-400/40 rounded-xl p-3 text-xs">
+          <p className="font-medium">🎤 Voice Quiz - Q {quizIndex + 1}/{voiceQuiz.length} • Score: {quizScore}</p>
+          <p className="mt-2 text-[14px] leading-relaxed">{voiceQuiz[quizIndex].q}</p>
+          <p className="text-white/50 mt-1">Topic: {voiceQuiz[quizIndex].topic}</p>
+          <div className="flex gap-2 mt-2">
+            <button onClick={() => speakInTutorLang(voiceQuiz[quizIndex].q, tutorLangRef.current)} className="bg-white/10 px-3 py-1.5 rounded-full">🔊 Speak Again</button>
+            <button onClick={toggleVoice} className="bg-white/10 px-3 py-1.5 rounded-full">🎤 Answer by Voice</button>
+          </div>
+          <div className="flex gap-2 mt-2">
+            <button onClick={() => answerQuiz(true)} className="flex-1 bg-green-600 py-2 rounded-lg">✅ Correct</button>
+            <button onClick={() => answerQuiz(false)} className="flex-1 bg-red-600/70 py-2 rounded-lg">❌ Wrong</button>
+          </div>
+          <p className="text-[11px] text-white/50 mt-1">Kid answers by voice, Parent / Kid taps Correct / Wrong. Honest scoring.</p>
+        </div>
+      )}
+      {quizDone && (
+        <div className="mx-3 mt-2 bg-green-600/20 border border-green-400/40 rounded-xl p-3 text-xs text-center">
+          🎉 Quiz Done! Score: {quizScore}/{voiceQuiz.length} {quizScore >= 4 ? "• ⭐ Mastered Weak Topics!" : "• Keep revising weak topics"}
+          <button onClick={() => setQuizDone(false)} className="block mx-auto mt-2 bg-white/10 px-3 py-1 rounded-full">Close</button>
+        </div>
+      )}
       {pendingAlert && (
         <div className="mx-3 mt-2 bg-red-600/20 border border-red-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
           <span>⚠️ {homework.filter(h => !h.done).length} homework pending at 6 PM - Alert Parent?</span>
@@ -497,7 +649,6 @@ export default function GalaxyPage() {
           <button onClick={sendReportToParent} className="bg-green-600 px-3 py-1.5 rounded-full ml-2 shrink-0">Send Now</button>
         </div>
       )}
-      {/* ADVANCE: Weekly Report Sunday */}
       {weeklyReady && (
         <div className="mx-3 mt-2 bg-blue-600/20 border border-blue-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
           <span>📊 Weekly Report ready - Sunday Summary</span>
@@ -583,6 +734,7 @@ export default function GalaxyPage() {
                 <button onClick={() => setShowParentSetup(!showParentSetup)} className="px-3 py-1.5 rounded-full text-xs bg-white/10">Parent: {parentNumber ? parentNumber : "Add WhatsApp"}</button>
                 <button onClick={sendReportToParent} className="px-3 py-1.5 rounded-full text-xs bg-green-600 font-medium">Send Report to Parent</button>
                 <button onClick={sendWeeklyToParent} className="px-3 py-1.5 rounded-full text-xs bg-blue-600 font-medium">Send Weekly Report</button>
+                <button onClick={startVoiceQuiz} className="px-3 py-1.5 rounded-full text-xs bg-violet-600 font-medium">🎤 Voice Quiz</button>
               </div>
 
               {showParentSetup && (
@@ -636,4 +788,4 @@ export default function GalaxyPage() {
       </button>
     </div>
   );
-          }
+            }

@@ -1,7 +1,10 @@
 // src/lib/redis.ts - Real Upstash if env exists, else in-memory fallback
+// Supports BOTH: Direct Upstash (UPSTASH_*) + Vercel KV (KV_*)
 import { Redis } from "@upstash/redis";
 
-const hasUpstash = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || process.env.REDIS_URL;
+const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+const hasUpstash = !!(url && token);
 
 // --- In-memory fallback (local dev only) ---
 const store = new Map<string, { value: string; expiresAt?: number }>();
@@ -53,7 +56,7 @@ const memoryRedis = {
   },
 };
 
-export const redis: any = hasUpstash ? Redis.fromEnv() : memoryRedis;
+export const redis: any = hasUpstash ? new Redis({ url: url!, token: token! }) : memoryRedis;
 
 // --- Cache Keys - Per Student, Isolated, Global-Safe ---
 export const keys = {

@@ -1,4 +1,6 @@
+// src/app/api/chat/route.ts - Gemini + Upstash Redis Cache + Rate Limit
 import { NextRequest, NextResponse } from "next/server";
+import { redis, keys } from "@/lib/redis";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,8 +10,6 @@ function clean(s: string) {
   return s.trim().replace(/\s+/g, " ").slice(0, 12000);
 }
 
-const HARDCODED_KEY = "PASTE_YOUR_KEY_HERE";
-
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -18,10 +18,38 @@ export async function POST(req: NextRequest) {
     const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const instruction = String(body.instruction || "");
     const isWriting = Boolean(body.isWriting);
+    const studentName = String(body.studentName || body.student || "Student").trim();
+    const studentClass = String(body.studentClass || body.class || "Class 1").trim();
+    const level = String(body.level || "1");
+
     if (!msg) return NextResponse.json({ ok: false, error: "MISSING_INPUT" }, { status: 400 });
 
-    const apiKey = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || HARDCODED_KEY || "").trim();
-    if (!apiKey || apiKey === "PASTE_YOUR_KEY_HERE") return NextResponse.json({ ok: false, error: "NO_API_KEY" }, { status: 500 });
+    // --- 1. Redis Rate Limit - 20 / min per student ---
+    try {
+      const rateKey = keys.rate(studentName);
+      const count = await redis.incr(rateKey);
+      if (count === 1) await redis.expire(rateKey, 60);
+      if (count > 20) {
+        return NextResponse.json({ ok: false, error: "RATE_LIMIT: Slow down, thora aaram se. 1 minute baad phir try karo." }, { status: 429 });
+      }
+    } catch {}
+
+    // --- 2. Redis Cache Check - Skip for personal / writing ---
+    const isPersonal = /remember|my name|mera naam|i like|mujhe pasand|who is nishaal|who made|aetherpulse kya hai/i.test(msg);
+    const cacheKey = keys.answer(msg, studentClass, level);
+    if (!isPersonal && !isWriting) {
+      try {
+        const cachedRaw = await redis.get(cacheKey);
+        const cached = typeof cachedRaw === "string" ? cachedRaw : (cachedRaw as any);
+        if (cached && typeof cached === "string" && cached.length > 20) {
+          return NextResponse.json({ ok: true, source: "redis-cache", cached: true, text: cached });
+        }
+      } catch {}
+    }
+
+    // --- 3. Gemini Call - Env Only, No Hardcoded Key ---
+    const apiKey = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
+    if (!apiKey) return NextResponse.json({ ok: false, error: "NO_API_KEY" }, { status: 500 });
 
     const model = "gemini-3.5-flash-lite";
     const historyText = history.map((h: any) => `${h.role === "user" ? "User" : "Assistant"}: ${String(h.text || "").slice(0, 800)}`).join("\n");
@@ -43,6 +71,11 @@ IMPORTANT - KNOW YOUR FAMILY, NEVER FORGET:
 - If user asks "Why was AetherPulse made?" answer: "Nasir made it for Nishaal, so she and every child can have a home tutor, a teacher who listens, explains in Urdu and English, helps with homework, and prepares for exams - even when parents are busy."
 - Always speak about Nishaal with love and respect. She is the inspiration of this app.
 - In Tutor Mode, be extra kind - imagine you are teaching Nishaal herself.
+
+CURRENT STUDENT (Do NOT confuse with founder family):
+- Student Name: ${studentName}
+- Class: ${studentClass}, Aether Level: ${level}
+- Teach THIS student by their name. Do NOT call every student Nishaal. Nishaal is founder's daughter, inspiration only.
 
 ${instruction ? `IMPORTANT USER RULE - FOLLOW THIS FIRST:\n${instruction}\n` : ""}
 
@@ -81,8 +114,14 @@ Assistant:`;
     const data = await res.json();
     const text = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
     if (!text) return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
-    return NextResponse.json({ ok: true, source: "ai", text });
+
+    // --- 4. Save To Redis Cache ---
+    if (!isPersonal && !isWriting && text.length > 20) {
+      try { await redis.set(cacheKey, text, { ex: 86400 }); } catch {}
+    }
+
+    return NextResponse.json({ ok: true, source: "ai", cached: false, text });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-}
+                               }

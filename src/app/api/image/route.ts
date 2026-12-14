@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     // 1. Check Redis Cache - Same prompt = Same image, instant
     try {
-      const cached = await redis.get<string>(key);
+      const cached = (await redis.get(key)) as string | null;
       if (cached) {
         const buf = Buffer.from(cached, "base64");
         return new Response(buf, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Cache": "redis-hit" } });
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
     const key = imageKey(cleanPrompt);
 
     try {
-      const cached = await redis.get<string>(key);
+      const cached = (await redis.get(key)) as string | null;
       if (cached) {
         const buf = Buffer.from(cached, "base64");
         return new Response(buf, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Cache": "redis-hit" } });
@@ -101,4 +101,4 @@ export async function GET(req: NextRequest) {
   } catch (e: any) {
     return new Response(e.message, { status: 500 });
   }
-}
+          }

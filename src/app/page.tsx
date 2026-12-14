@@ -19,6 +19,40 @@ export default function Home() {
   const [hasPausedQuiz, setHasPausedQuiz] = useState(false);
   const router = useRouter();
 
+  // --- NEW: Persistent Report Job (Astra style) ---
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobStatus, setJobStatus] = useState<string>("");
+  const [jobResult, setJobResult] = useState<string>("");
+
+  async function startReport() {
+    setJobStatus("pending");
+    setJobResult("");
+    // 1. Order do - backend ko bolo report banao
+    const res = await fetch("/api/jobs/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ student: studentName, type: "weekly-report" }),
+    });
+    const data = await res.json();
+    if (!data.jobId) { setJobStatus("failed"); return; }
+    setJobId(data.jobId);
+    // 2. Har 10 sec baad poocho - bana kya?
+    checkAgain(data.jobId);
+  }
+
+  async function checkAgain(id: string) {
+    const r = await fetch(`/api/jobs/status?id=${id}`);
+    const d = await r.json().catch(() => null);
+    if (!d?.job) return;
+    setJobStatus(d.job.status);
+    if (d.job.status === "done") {
+      setJobResult(d.job.result || "");
+    } else if (d.job.status === "pending" || d.job.status === "working") {
+      setTimeout(() => checkAgain(id), 10000);
+    }
+  }
+  // --- END NEW ---
+
   useEffect(() => { hydrate(); }, []);
 
   // Load Redis Memory + Paused Quiz for Home header
@@ -100,6 +134,30 @@ export default function Home() {
           <input value={studentClass} onChange={e => { setStudentClass(e.target.value); localStorage.setItem("aether_student_class", e.target.value); }} placeholder="Class" className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none w-[90px]" />
           <Link href="/galaxy/tutor" className="bg-violet-600 px-4 py-2 rounded-full text-xs font-medium">Open Tutor →</Link>
         </div>
+
+        {/* NEW: WEEKLY REPORT - Persistent Mode */}
+        <div className="mb-4 bg-white/5 border border-white/10 rounded-2xl p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium">📊 Weekly Report</p>
+              <p className="text-[11px] text-white/50">Astra style - Background mein banega, aap chat karte raho</p>
+            </div>
+            <button onClick={startReport} disabled={jobStatus === "pending" || jobStatus === "working"} className="bg-emerald-500 text-black px-4 py-2 rounded-full text-xs font-medium disabled:opacity-50">
+              {jobStatus === "pending" || jobStatus === "working" ? "⏳ Ban raha hai..." : "Report Banao"}
+            </button>
+          </div>
+          {jobStatus === "pending" && <p className="text-xs text-amber-300 mt-2">⏳ Report ban raha hai... 2-5 min lagega. Page band bhi kar do to bhi ban jayega.</p>}
+          {jobStatus === "working" && <p className="text-xs text-amber-300 mt-2">⚙️ Working... AI likh raha hai report.</p>}
+          {jobStatus === "failed" && <p className="text-xs text-red-300 mt-2">❌ Fail ho gaya. Dobara try karo.</p>}
+          {jobStatus === "done" && (
+            <div className="mt-3 bg-[#0f1a12] border border-emerald-500/30 rounded-xl p-3">
+              <p className="text-sm font-medium text-emerald-300">✅ Weekly Report Ready</p>
+              <p className="text-xs text-white/80 mt-2 whitespace-pre-wrap leading-relaxed">{jobResult}</p>
+            </div>
+          )}
+        </div>
+        {/* END NEW */}
+
         {hasPausedQuiz && (
           <div className="mb-4 bg-amber-500/20 border border-amber-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
             <span>🔄 You have a paused Quiz in Redis - Continue in Tutor</span>
@@ -164,4 +222,4 @@ export default function Home() {
       </div>
     </div>
   );
-                                                         }
+        }

@@ -35,6 +35,8 @@ export default function GalaxyPage() {
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [generatingImage, setGeneratingImage] = useState(false);
   const [creatorStatus, setCreatorStatus] = useState<string | null>(null);
+  // FIX T10: Persistent last file banner - never auto-hides
+  const [lastFile, setLastFile] = useState<{ format: string; title: string } | null>(null);
 
   const recogRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -42,6 +44,9 @@ export default function GalaxyPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioQueue = useRef<string[]>([]);
   const isPlayingQueue = useRef(false);
+  // FIX T13+T14: Refs to avoid stale state
+  const tutorLangRef = useRef<"ur-PK" | "en-US">("en-US");
+  const speakTokenRef = useRef(0);
 
   const galaxy = galaxies.find(g => g.id === id);
   const msgs = messages.filter(m => m.galaxyId === id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
@@ -100,38 +105,45 @@ export default function GalaxyPage() {
   };
 
   const stopAllSpeech = () => {
-    try { audioRef.current?.pause(); } catch {}
+    // FIX T14: Bump token - old playQueue loop will exit immediately
+    speakTokenRef.current += 1;
+    try { audioRef.current?.pause(); audioRef.current!.src = ""; } catch {}
     try { window.speechSynthesis.cancel(); } catch {}
     audioQueue.current = [];
     isPlayingQueue.current = false;
     setSpeaking(false);
   };
 
-  const playQueue = async () => {
+  const playQueue = async (token: number, lang: "ur-PK" | "en-US") => {
     if (isPlayingQueue.current) return;
     isPlayingQueue.current = true;
     setSpeaking(true);
     while (audioQueue.current.length > 0) {
+      // FIX T14: If a newer speak started, stop this old queue
+      if (token !== speakTokenRef.current) break;
       const chunk = audioQueue.current.shift()!;
       try {
         await new Promise<void>((resolve) => {
           if (!audioRef.current) audioRef.current = new Audio();
-          audioRef.current.src = `/api/speak-free?text=${encodeURIComponent(chunk)}&lang=${tutorLang === "ur-PK" ? "ur" : "en"}`;
+          audioRef.current.src = `/api/speak-free?text=${encodeURIComponent(chunk)}&lang=${lang === "ur-PK" ? "ur" : "en"}`;
           audioRef.current.onended = () => resolve();
           audioRef.current.onerror = () => resolve();
           audioRef.current.play().catch(() => resolve());
         });
       } catch {}
     }
+    if (token !== speakTokenRef.current) { isPlayingQueue.current = false; return; }
     isPlayingQueue.current = false;
     setSpeaking(false);
     if (handsFreeRef.current) setTimeout(() => toggleVoice(), 400);
   };
 
-  const speakInTutorLang = async (txt: string) => {
+  const speakInTutorLang = async (txt: string, langOverride?: "ur-PK" | "en-US") => {
     stopAllSpeech();
+    const lang = langOverride || tutorLangRef.current;
     const clean = cleanForSpeech(txt);
     if (!clean) return;
+    const token = speakTokenRef.current;
     const chunks = clean.match(/[^.!?]+[.!?]+/g) || [clean];
     const finalChunks: string[] = [];
     let current = "";
@@ -141,7 +153,7 @@ export default function GalaxyPage() {
     }
     if (current) finalChunks.push(current.trim());
     audioQueue.current = finalChunks.slice(0, 8);
-    await playQueue();
+    await playQueue(token, lang);
   };
 
   const handleCreator = async (userText: string, aiText: string) => {
@@ -161,7 +173,7 @@ export default function GalaxyPage() {
           const url = URL.createObjectURL(blob);
           setGeneratedImage(url);
           setCreatorStatus("Image ready. Tap to download.");
-          setTimeout(() => setCreatorStatus(null), 10000);
+          setLastFile({ format: "image", title });
         } else {
           setCreatorStatus("Image failed. Try again.");
         }
@@ -176,8 +188,9 @@ export default function GalaxyPage() {
       if (format === "docx") await makeDocx(title, aiText);
       if (format === "chart") makeChart(title, aiText);
       if (format === "essay") await makeDocx(title, aiText);
-      setCreatorStatus(`${format.toUpperCase()} downloaded.`);
-      setTimeout(() => setCreatorStatus(null), 4000);
+      // FIX T10: Persistent - do NOT auto-clear after 4s. Stays until next file.
+      setCreatorStatus(`${format.toUpperCase()} downloaded - Check Downloads folder.`);
+      setLastFile({ format, title });
     } catch {
       setCreatorStatus("File creation failed. Try again.");
     }
@@ -188,19 +201,24 @@ export default function GalaxyPage() {
     if (!raw.trim() || sending) return;
     const t = raw; if (!overrideText) setText(""); setSending(true);
     stopAllSpeech();
+    // FIX T13: Detect lang FIRST, save to ref + state, pass explicitly to speak
+    const detectedLang = detectLanguage(t);
+    tutorLangRef.current = detectedLang;
+    setTutorLang(detectedLang);
+    // FIX T10: Keep lastFile banner, clear only transient status
     setCreatorStatus(null);
-    setTutorLang(detectLanguage(t));
     const aiText = await sendMessage(id, t, blackHoleMode ? "blackhole" : "chat");
     setSending(false);
     if (aiText) {
       if (!blackHoleMode) handleCreator(t, aiText);
-      if (autoSpeak && !blackHoleMode) speakInTutorLang(aiText.slice(0, 1500));
+      if (autoSpeak && !blackHoleMode) speakInTutorLang(aiText.slice(0, 1500), detectedLang);
     }
   };
 
   const toggleBlackHole = () => {
     setBlackHoleMode(!blackHoleMode);
     setCreatorStatus(null);
+    setLastFile(null);
     setGeneratedImage(null);
     setGeneratingImage(false);
     stopAllSpeech();
@@ -356,14 +374,17 @@ export default function GalaxyPage() {
     if (listening) { recogRef.current?.stop(); setListening(false); return; }
     const rec = new SR();
     recogRef.current = rec;
-    rec.lang = "en-US";
+    // FIX T13: Mic listens in current tutor lang, not always English
+    rec.lang = tutorLangRef.current;
     rec.interimResults = false;
     rec.continuous = false;
     rec.onresult = async (e: any) => {
       const spoken = e.results[0][0].transcript;
       setListening(false);
       if (spoken) {
-        setTutorLang(detectLanguage(spoken));
+        const dl = detectLanguage(spoken);
+        tutorLangRef.current = dl;
+        setTutorLang(dl);
         if (handsFreeRef.current) await send(spoken);
         else setText((prev) => (prev ? prev + " " + spoken : spoken));
       }
@@ -423,6 +444,13 @@ export default function GalaxyPage() {
       )}
       {creatorStatus && (
         <div className="mx-3 mt-2 bg-violet-600/20 border border-violet-400/40 rounded-xl p-3 text-xs text-center">{creatorStatus}</div>
+      )}
+      {/* FIX T10: Persistent file banner - stays until next file / Black Hole toggle */}
+      {lastFile && lastFile.format !== "image" && (
+        <div className="mx-3 mt-2 bg-emerald-600/20 border border-emerald-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
+          <span>✅ {lastFile.format.toUpperCase()} ready: {lastFile.title.slice(0, 30)} - Check Downloads folder</span>
+          <button onClick={() => setLastFile(null)} className="bg-white/10 px-2 py-1 rounded-full ml-2 shrink-0">Hide</button>
+        </div>
       )}
       {generatingImage && <div className="mx-3 mt-2 bg-white/5 rounded-xl p-3 text-xs text-center">Generating image... please wait</div>}
       {generatedImage && (

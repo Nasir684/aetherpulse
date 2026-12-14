@@ -154,10 +154,16 @@ CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
 - If user asks for Video: Return a full video script: Scene 1, Scene 2, Narration, Visuals. Say "This script can be used in CapCut to make video."`;
     try {
       if (effectiveMode === "chat") {
+        // --- REDIS: Send student info so Gemini + Redis cache are per-student ---
+        const studentName = typeof window !== "undefined" ? (localStorage.getItem("aether_student_name") || "Nishaal") : "Nishaal";
+        const studentClass = typeof window !== "undefined" ? (localStorage.getItem("aether_student_class") || "Class 1") : "Class 1";
+        const level = typeof window !== "undefined" ? (localStorage.getItem(`aether_level_${studentName.toLowerCase().replace(/\s+/g, "_")}`) || localStorage.getItem("aether_level") || "1") : "1";
+        const myMemory = typeof window !== "undefined" ? (localStorage.getItem(`aether_memory_${studentName.toLowerCase().replace(/\s+/g, "_")}`) || "") : "";
+        const combinedMemory = [memoryText, myMemory ? `My Memory (Per Student): ${myMemory}` : ""].filter(Boolean).join("\n");
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: clean, memory: memoryText, history, instruction: followInstruction, isWriting: writing, language: userLang }),
+          body: JSON.stringify({ message: clean, prompt: clean, memory: combinedMemory, history, instruction: followInstruction, isWriting: writing, language: userLang, studentName, studentClass, level, student: studentName }),
         });
         const data = await res.json();
         if (data?.ok && data?.text) {

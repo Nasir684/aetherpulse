@@ -95,6 +95,7 @@ export default function GalaxyPage() {
   const streamIntervalRef = useRef<any>(null);
 
   const galaxy = galaxies.find(g => g.id === id);
+  const isTutor = galaxy?.id === "tutor" || galaxy?.name?.toLowerCase().includes("tutor");
   const msgs = messages.filter(m => m.galaxyId === id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   const visibleMsgs = showAll ? msgs : msgs.slice(-10);
   const displayName = studentName || "Student";

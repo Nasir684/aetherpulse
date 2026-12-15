@@ -39,6 +39,7 @@ export default function GalaxyPage() {
   const [homework, setHomework] = useState<{ id: string; task: string; done: boolean; score?: string }[]>([]);
   const [showParentSetup, setShowParentSetup] = useState(false);
   const [showControls, setShowControls] = useState(false);
+  const [openTool, setOpenTool] = useState<string | null>(null);
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [tutorLang, setTutorLang] = useState<"ur-PK" | "en-US">("en-US");
   const [blackHoleMode, setBlackHoleMode] = useState(false);

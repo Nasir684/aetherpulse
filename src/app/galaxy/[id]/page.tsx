@@ -548,7 +548,7 @@ Now answer following ALL rules.`;
     { id: "highlight", label: "✨ Highlight Cam", el: <HighlightCam studentClass={studentClass} /> },
     { id: "proactive", label: "🤖 Proactive Agent", el: <ProactiveAgent studentClass={studentClass} topic={voiceCoachTopic} /> },
     { id: "flash", label: "🃏 Flashcards", el: <Flashcards student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
-{ id: "podcast", label: "🎧 Podcast", el: <Podcast student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
+{ id: "podcast", label: "🎧 Podcast", el: <Podcast studentClass={studentClass} topic={voiceCoachTopic} /> },
 { id: "plan", label: "📅 Study Plan", el: <StudyPlan student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
 { id: "socratic", label: "❓ Socratic Mode", el: <SocraticMode student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
 { id: "oral", label: "🎙️ Oral Mock Exam", el: <OralMockExam student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },

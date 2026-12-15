@@ -1,7 +1,8 @@
-// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + OpenRouter + Tavily Proof + Redis Cache + Rate Limit
+// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + OpenRouter + Tavily + Weather + Redis Cache + Rate Limit
 import { NextRequest, NextResponse } from "next/server";
 import { redis, keys } from "@/lib/redis";
 import { searchTavily } from "@/lib/tavily";
+import { getWeather } from "@/lib/weather";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,7 +57,6 @@ export async function POST(req: NextRequest) {
       try {
         const cachedRaw = await redis.get(cacheKey);
         const cached = typeof cachedRaw === "string" ? cachedRaw : (cachedRaw as any);
-        // FIX: If cached answer says offline / no real-time, ignore it - it was wrong, re-fetch with Tavily
         const isBadCache = cached && typeof cached === "string" && /operating offline|no real-time|don't have.*access|I do not have.*access/i.test(cached);
         if (cached && typeof cached === "string" && cached.length > 20 && !isBadCache) {
           return NextResponse.json({ ok: true, source: "redis-cache", cached: true, text: cached });
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
-    // --- 2.5 Tavily Proof - FIXED: Runs for ALL questions except Hi/Hello ---
+    // --- 2.5 Tavily Proof - Runs for ALL questions except Hi/Hello ---
     let proofText = "";
     let proofSources: any[] = [];
     const isGreeting = /^(hi|hello|hey|salam|assalam|aoa|hii+|ok|thank|shukria)\b/i.test(msg.trim());
@@ -79,7 +79,20 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
-    // --- 3. Build Prompt - Same as before, + Tavily facts ---
+    // --- 2.6 Weather - Only if user asks mausam / weather ---
+    let weatherText = "";
+    if (/mausam|weather|baarish|rain|garmi|sardi|temperature/i.test(msg)) {
+      let city = "Wana";
+      if (/peshawar/i.test(msg)) city = "Peshawar";
+      else if (/lahore/i.test(msg)) city = "Lahore";
+      else if (/karachi/i.test(msg)) city = "Karachi";
+      else if (/islamabad/i.test(msg)) city = "Islamabad";
+      else if (/quetta/i.test(msg)) city = "Quetta";
+      else if (/di khan|dera/i.test(msg)) city = "Dera Ismail Khan";
+      try { weatherText = await getWeather(city); } catch {}
+    }
+
+    // --- 3. Build Prompt - Same as before, + Tavily facts + Weather ---
     const historyText = history.map((h: any) => `${h.role === "user" ? "User" : "Assistant"}: ${String(h.text || "").slice(0, 800)}`).join("\n");
     const maxTokens = isWriting ? 4000 : 1500;
 
@@ -108,6 +121,8 @@ CURRENT STUDENT (Do NOT confuse with founder family):
 ${instruction ? `IMPORTANT USER RULE - FOLLOW THIS FIRST:\n${instruction}\n` : ""}
 
 ${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\nSources: ${proofSources.map(s => s.title + " - " + s.url).join("\n")}\nIf you use these facts, end with: Sources: [link]\n` : ""}
+
+${weatherText ? `REAL LIVE WEATHER - USE THIS, DO NOT GUESS:\n${weatherText}\n` : ""}
 
 ${isWriting ? `
 WRITING MODE IS ON:
@@ -146,7 +161,6 @@ Assistant:`;
       if (text) provider = "gemini-2";
     }
 
-    // Groq fallback - if you add GROQ_API_KEY later, it will auto-work
     if (!text && process.env.GROQ_API_KEY) {
       try {
         const g = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -162,7 +176,6 @@ Assistant:`;
       } catch {}
     }
 
-    // OpenRouter fallback - 100+ free models, 1 key - USES :free MODEL ONLY
     if (!text && process.env.OPENROUTER_API_KEY) {
       try {
         const o = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -180,8 +193,9 @@ Assistant:`;
 
     if (!text) return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
 
-    // --- 4. Save To Redis Cache ---
-    if (!isPersonal && !isWriting && text.length > 20) {
+    // --- 4. Save To Redis Cache - Skip weather, because weather changes every hour ---
+    const isWeather = /mausam|weather|baarish|rain|garmi|sardi|temperature/i.test(msg);
+    if (!isPersonal && !isWriting && !isWeather && text.length > 20) {
       try { await redis.set(cacheKey, text, { ex: 86400 }); } catch {}
     }
 
@@ -189,4 +203,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-  }
+}

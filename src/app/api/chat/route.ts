@@ -1,4 +1,4 @@
-// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + Tavily Proof + Redis Cache + Rate Limit
+// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + OpenRouter + Tavily Proof + Redis Cache + Rate Limit
 import { NextRequest, NextResponse } from "next/server";
 import { redis, keys } from "@/lib/redis";
 import { searchTavily } from "@/lib/tavily";
@@ -127,7 +127,7 @@ ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 User: ${msg}
 Assistant:`;
 
-    // --- 3.5 Try Keys In Order: Gemini 1 -> Gemini 2 -> Groq ---
+    // --- 3.5 Try Keys In Order: Gemini 1 -> Gemini 2 -> Groq -> OpenRouter ---
     let text = "";
     let provider = "";
 
@@ -159,6 +159,22 @@ Assistant:`;
       } catch {}
     }
 
+    // OpenRouter fallback - 100+ free models, 1 key - USES :free MODEL ONLY
+    if (!text && process.env.OPENROUTER_API_KEY) {
+      try {
+        const o = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}` },
+          body: JSON.stringify({ model: "meta-llama/llama-3.1-8b-instruct:free", messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, temperature: 0.8 }),
+        });
+        if (o.ok) {
+          const od = await o.json();
+          text = (od?.choices?.[0]?.message?.content || "").trim();
+          if (text) provider = "openrouter";
+        }
+      } catch {}
+    }
+
     if (!text) return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
 
     // --- 4. Save To Redis Cache ---
@@ -170,4 +186,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-                              }
+}

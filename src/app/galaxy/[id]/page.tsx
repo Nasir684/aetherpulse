@@ -547,12 +547,12 @@ Now answer following ALL rules.`;
     { id: "visual", label: "👁️ Visual Memory", el: <VisualMemory student={displayName} /> },
     { id: "highlight", label: "✨ Highlight Cam", el: <HighlightCam studentClass={studentClass} /> },
     { id: "proactive", label: "🤖 Proactive Agent", el: <ProactiveAgent student={displayName} studentClass={studentClass} /> },
-    { id: "flash", label: "🃏 Flashcards", el: <Flashcards student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
+    { id: "flash", label: "🃏 Flashcards", el: <Flashcards studentClass={studentClass} topic={voiceCoachTopic} /> },
 { id: "podcast", label: "🎧 Podcast", el: <Podcast student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
-{ id: "plan", label: "📅 Study Plan", el: <StudyPlan student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
-{ id: "socratic", label: "❓ Socratic Mode", el: <SocraticMode student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
-{ id: "oral", label: "🎙️ Oral Mock Exam", el: <OralMockExam student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
-{ id: "tools", label: "🛠️ Tools", el: <ToolsWidget student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
+{ id: "plan", label: "📅 Study Plan", el: <StudyPlan studentClass={studentClass} topic={voiceCoachTopic} /> },
+{ id: "socratic", label: "❓ Socratic Mode", el: <SocraticMode studentClass={studentClass} topic={voiceCoachTopic} /> },
+{ id: "oral", label: "🎙️ Oral Mock Exam", el: <OralMockExam studentClass={studentClass} topic={voiceCoachTopic} /> },
+{ id: "tools", label: "🛠️ Tools", el: <ToolsWidget studentClass={studentClass} topic={voiceCoachTopic} /> },
   ] as any).map((t: any) => (
     <div key={t.id} className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
       <button onClick={() => setOpenTool(openTool === t.id ? null : t.id)} className="w-full text-left px-3 py-2.5 text-xs flex justify-between">

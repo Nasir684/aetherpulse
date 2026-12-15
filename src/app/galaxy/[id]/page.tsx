@@ -505,7 +505,7 @@ Now answer following ALL rules.`;
       <div className="shrink-0 bg-[#080b12]/95 backdrop-blur border-t border-white/10 p-3 max-h-[30vh] overflow-y-auto">
         <div className="max-w-3xl mx-auto">
           {isTutor && (
-<button onClick={() => setShowControls(!showControls)} ...>Show Controls / Homework / Parent</button>
+<button onClick={() => setShowControls(!showControls)} className="w-full text-xs text-white/60 bg-white/5 py-2 rounded-full mb-2">{showControls ? "Hide Controls - Expand Reading" : "Show Controls / Homework / Parent"}</button>
 )}
 {isTutor && showControls && (
   <>

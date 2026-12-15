@@ -537,8 +537,8 @@ Now answer following ALL rules.`;
               {/* AUTOMATED TOOLS - Only 1 open at a time, rest hidden */}
 <div className="space-y-2 mt-2">
   <p className="text-[11px] text-white/50">More Tools - Tap to open 1, Aether keeps rest hidden</p>
-  {[
-    { id: "voice", label: "🎤 Voice Coach", el: <VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
+  {([
+  { id: "voice", label: "🎤 Voice Coach", el: <VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
     { id: "diagram", label: "📊 Auto-Diagram", el: <AutoDiagram topic={voiceCoachTopic} studentClass={studentClass} /> },
     { id: "experiment", label: "🧪 Experiment Video", el: <ExperimentVideo student={displayName} studentClass={studentClass} /> },
     { id: "chapter", label: "📚 Chapter Brain - Sirf Kitab Se", el: <ChapterBrain student={displayName} studentClass={studentClass} /> },

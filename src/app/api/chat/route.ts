@@ -1,8 +1,9 @@
-// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + OpenRouter + Tavily + Weather + Redis Cache + Rate Limit
+// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + OpenRouter + Tavily + Weather + Cricket + Redis Cache + Rate Limit
 import { NextRequest, NextResponse } from "next/server";
 import { redis, keys } from "@/lib/redis";
 import { searchTavily } from "@/lib/tavily";
 import { getWeather } from "@/lib/weather";
+import { getLiveCricket } from "@/lib/cricket";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,11 +89,17 @@ export async function POST(req: NextRequest) {
       else if (/karachi/i.test(msg)) city = "Karachi";
       else if (/islamabad/i.test(msg)) city = "Islamabad";
       else if (/quetta/i.test(msg)) city = "Quetta";
-      else if (/di khan|dera/i.test(msg)) city = "Dera Ismail Khan";
+      else if (/di khan|dera|dikhan|d\.i\.khan/i.test(msg)) city = "Dera Ismail Khan";
       try { weatherText = await getWeather(city); } catch {}
     }
 
-    // --- 3. Build Prompt - Same as before, + Tavily facts + Weather ---
+    // --- 2.7 Cricket - Only if user asks cricket / score / match ---
+    let cricketText = "";
+    if (/cricket|score|pak vs|pakistan vs|match|live score/i.test(msg)) {
+      try { cricketText = await getLiveCricket(); } catch {}
+    }
+
+    // --- 3. Build Prompt - Same as before, + Tavily facts + Weather + Cricket ---
     const historyText = history.map((h: any) => `${h.role === "user" ? "User" : "Assistant"}: ${String(h.text || "").slice(0, 800)}`).join("\n");
     const maxTokens = isWriting ? 4000 : 1500;
 
@@ -123,6 +130,8 @@ ${instruction ? `IMPORTANT USER RULE - FOLLOW THIS FIRST:\n${instruction}\n` : "
 ${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\nSources: ${proofSources.map(s => s.title + " - " + s.url).join("\n")}\nIf you use these facts, end with: Sources: [link]\n` : ""}
 
 ${weatherText ? `REAL LIVE WEATHER - USE THIS, DO NOT GUESS:\n${weatherText}\n` : ""}
+
+${cricketText ? `REAL LIVE CRICKET SCORE - USE THIS, DO NOT GUESS:\n${cricketText}\n` : ""}
 
 ${isWriting ? `
 WRITING MODE IS ON:
@@ -193,9 +202,10 @@ Assistant:`;
 
     if (!text) return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
 
-    // --- 4. Save To Redis Cache - Skip weather, because weather changes every hour ---
+    // --- 4. Save To Redis Cache - Skip weather and cricket, because they change every hour / ball ---
     const isWeather = /mausam|weather|baarish|rain|garmi|sardi|temperature/i.test(msg);
-    if (!isPersonal && !isWriting && !isWeather && text.length > 20) {
+    const isCricket = /cricket|score|pak vs|pakistan vs|match/i.test(msg);
+    if (!isPersonal && !isWriting && !isWeather && !isCricket && text.length > 20) {
       try { await redis.set(cacheKey, text, { ex: 86400 }); } catch {}
     }
 
@@ -203,4 +213,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-}
+                                }

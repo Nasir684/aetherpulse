@@ -49,24 +49,27 @@ export async function POST(req: NextRequest) {
       }
     } catch {}
 
-    // --- 2. Redis Cache Check - Skip for personal / writing ---
+    // --- 2. Redis Cache Check - Skip for personal / writing / ignore old offline answers ---
     const isPersonal = /remember|my name|mera naam|i like|mujhe pasand|who is nishaal|who made|aetherpulse kya hai/i.test(msg);
     const cacheKey = keys.answer(msg, studentClass, level);
     if (!isPersonal && !isWriting) {
       try {
         const cachedRaw = await redis.get(cacheKey);
         const cached = typeof cachedRaw === "string" ? cachedRaw : (cachedRaw as any);
-        if (cached && typeof cached === "string" && cached.length > 20) {
+        // FIX: If cached answer says offline / no real-time, ignore it - it was wrong, re-fetch with Tavily
+        const isBadCache = cached && typeof cached === "string" && /operating offline|no real-time|don't have.*access|I do not have.*access/i.test(cached);
+        if (cached && typeof cached === "string" && cached.length > 20 && !isBadCache) {
           return NextResponse.json({ ok: true, source: "redis-cache", cached: true, text: cached });
         }
       } catch {}
     }
 
-    // --- 2.5 Tavily Proof - Only for fact questions, not Hi / Hello ---
+    // --- 2.5 Tavily Proof - FIXED: Runs for ALL questions except Hi/Hello ---
     let proofText = "";
     let proofSources: any[] = [];
-    const needsProof = /kya hai|what is|why|kaise|how|price|rate|kab|when|kisne|who|latest|news|aaj|today|ilaj|treatment|wajah|reason/i.test(msg);
-    if (needsProof && !isPersonal && !isWriting) {
+    const isGreeting = /^(hi|hello|hey|salam|assalam|aoa|hii+|ok|thank|shukria)\b/i.test(msg.trim());
+    const needsProof = !isGreeting && !isPersonal && !isWriting && msg.length > 8;
+    if (needsProof) {
       try {
         const proof = await searchTavily(msg);
         if (proof) {
@@ -186,4 +189,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-}
+  }

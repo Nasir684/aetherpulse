@@ -25,9 +25,27 @@ export default function Home() {
   const [jobStatus, setJobStatus] = useState<string>("");
   const [jobResult, setJobResult] = useState<string>("");
 
+  // --- RESEND: Email to Parent ---
+  const [parentEmail, setParentEmail] = useState("");
+  const [emailStatus, setEmailStatus] = useState("");
+
+  async function sendReportByEmail() {
+    if (!parentEmail.includes("@")) { setEmailStatus("Email likho pehle"); return; }
+    if (!jobResult) { setEmailStatus("Pehle Report Banao"); return; }
+    setEmailStatus("Sending...");
+    const r = await fetch("/api/send-report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: parentEmail, student: studentName, report: jobResult }),
+    });
+    const d = await r.json().catch(() => null);
+    setEmailStatus(d?.ok ? "✅ Email sent to parent!" : "❌ Email fail - Resend key check karo");
+  }
+
   async function startReport() {
     setJobStatus("pending");
     setJobResult("");
+    setEmailStatus("");
     const res = await fetch("/api/jobs/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -157,6 +175,11 @@ export default function Home() {
             <div className="mt-3 bg-[#0f1a12] border border-emerald-500/30 rounded-xl p-3">
               <p className="text-sm font-medium text-emerald-300">✅ Weekly Report Ready</p>
               <p className="text-xs text-white/80 mt-2 whitespace-pre-wrap leading-relaxed">{jobResult}</p>
+              <div className="flex gap-2 mt-3">
+                <input value={parentEmail} onChange={e => setParentEmail(e.target.value)} placeholder="Parent email" className="flex-1 min-w-0 bg-black/30 rounded-full px-3 py-2 text-xs outline-none" />
+                <button onClick={sendReportByEmail} className="bg-white text-black px-4 py-2 rounded-full text-xs font-medium shrink-0">📧 Email to Parent</button>
+              </div>
+              {emailStatus && <p className="text-xs text-white/70 mt-2">{emailStatus}</p>}
             </div>
           )}
         </div>

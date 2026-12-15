@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
+import { cleanGalaxies } from "@/lib/cleanup";
 
 export default function Home() {
   const { galaxies, messages, missions, memories, hydrate, hydrated, createGalaxy } = useAether();
@@ -12,6 +13,7 @@ export default function Home() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstall, setShowInstall] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   // --- REDIS: Student from Profile ---
   const [studentName, setStudentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Nishaal" : "Nishaal");
   const [studentClass, setStudentClass] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 1" : "Class 1");
@@ -27,7 +29,6 @@ export default function Home() {
   async function startReport() {
     setJobStatus("pending");
     setJobResult("");
-    // 1. Order do - backend ko bolo report banao
     const res = await fetch("/api/jobs/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -36,7 +37,6 @@ export default function Home() {
     const data = await res.json();
     if (!data.jobId) { setJobStatus("failed"); return; }
     setJobId(data.jobId);
-    // 2. Har 10 sec baad poocho - bana kya?
     checkAgain(data.jobId);
   }
 
@@ -51,11 +51,9 @@ export default function Home() {
       setTimeout(() => checkAgain(id), 10000);
     }
   }
-  // --- END NEW ---
 
   useEffect(() => { hydrate(); }, []);
 
-  // Load Redis Memory + Paused Quiz for Home header
   useEffect(() => {
     const load = async () => {
       if (!studentName) return;
@@ -95,9 +93,19 @@ export default function Home() {
   const openMissions = missions.filter(m => m.status === "open").length;
   const activeMemories = memories.filter(m=>m.active).length;
 
+  // --- AUTOMATION: Clean galaxies - merge duplicates, remove junk, split active/archived ---
+  const { active: cleanActiveGalaxies, archived: archivedGalaxies } = cleanGalaxies(galaxies);
+
   const startQuickChat = () => {
     if (!quickText.trim()) return;
     const text = quickText.trim();
+    const lower = text.toLowerCase().trim();
+    const junk = ["hi", "hello", "hey", "ok", "who", "who are you", "what", "hii", "hi there", "hello there"];
+    if (junk.includes(lower) || text.length < 3) {
+      setQuickText("");
+      router.push(`/galaxy/tutor`);
+      return;
+    }
     const id = createGalaxy(text.slice(0, 30));
     try { localStorage.setItem(`aether_pending_${id}`, text); } catch {}
     setQuickText("");
@@ -123,7 +131,6 @@ export default function Home() {
           {showInstall && <button onClick={handleInstall} className="w-full sm:w-auto bg-white text-black px-4 py-2.5 rounded-full text-sm font-medium shrink-0">↓ Install App</button>}
         </header>
 
-        {/* REDIS STUDENT BAR - Per Student, Global */}
         <div className="flex flex-wrap gap-2 mb-4 items-center bg-white/5 border border-white/10 rounded-2xl p-3">
           <div className="flex-1 min-w-[160px]">
             <p className="text-[11px] text-white/50">Student</p>
@@ -135,7 +142,6 @@ export default function Home() {
           <Link href="/galaxy/tutor" className="bg-violet-600 px-4 py-2 rounded-full text-xs font-medium">Open Tutor →</Link>
         </div>
 
-        {/* NEW: WEEKLY REPORT - Persistent Mode */}
         <div className="mb-4 bg-white/5 border border-white/10 rounded-2xl p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -156,7 +162,6 @@ export default function Home() {
             </div>
           )}
         </div>
-        {/* END NEW */}
 
         {hasPausedQuiz && (
           <div className="mb-4 bg-amber-500/20 border border-amber-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
@@ -175,9 +180,18 @@ export default function Home() {
           <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={(f) => setQuickText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`)} />
         </div>
 
-        {/* SMALLER GALAXIES + TAP / HOVER POPUP IN SMALL TEXT */}
+        {/* CLEAN GALAXIES - Only Active, No Junk, No Duplicates */}
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs text-white/50">Galaxies ({cleanActiveGalaxies.length} active)</p>
+          {archivedGalaxies.length > 0 && (
+            <button onClick={() => setShowArchived(!showArchived)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">
+              {showArchived ? "Hide Archived" : `Show Archived (${archivedGalaxies.length})`}
+            </button>
+          )}
+        </div>
+
         <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2">
-          {galaxies.map((g, i) => {
+          {cleanActiveGalaxies.map((g, i) => {
             const msgs = messages.filter(m=>m.galaxyId===g.id);
             const open = missions.filter(m=>m.galaxyId===g.id && m.status==="open").length;
             const color = g.color || "#7c3aed";
@@ -211,7 +225,21 @@ export default function Home() {
           })}
         </div>
 
-        {galaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet. Ask above to create one.</p>}
+        {showArchived && archivedGalaxies.length > 0 && (
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <p className="text-xs text-white/50 mb-2">Archived - No activity in 7 days</p>
+            <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2 opacity-50">
+              {archivedGalaxies.map((g) => (
+                <Link key={g.id} href={`/galaxy/${g.id}`} className="flex flex-col items-center min-w-0">
+                  <div className="rounded-full flex items-center justify-center aspect-square w-[28px] h-[28px] text-sm" style={{ background: "#222", border: "1px solid #444" }}>{g.icon}</div>
+                  <div className="text-[8px] text-white/40 mt-1 text-center truncate w-full">{g.name.split(" ")[0]}</div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {cleanActiveGalaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet. Ask above to create one.</p>}
 
         <div className="max-w-md mx-auto mt-8 w-full">
           <div className="flex gap-2">
@@ -222,4 +250,4 @@ export default function Home() {
       </div>
     </div>
   );
-        }
+                 }

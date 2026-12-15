@@ -1,6 +1,7 @@
-// src/app/api/chat/route.ts - Gemini + Upstash Redis Cache + Rate Limit
+// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + Tavily Proof + Redis Cache + Rate Limit
 import { NextRequest, NextResponse } from "next/server";
 import { redis, keys } from "@/lib/redis";
+import { searchTavily } from "@/lib/tavily";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +9,20 @@ export const maxDuration = 60;
 
 function clean(s: string) {
   return s.trim().replace(/\s+/g, " ").slice(0, 12000);
+}
+
+async function callGemini(apiKey: string, prompt: string, maxTokens: number) {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens } }),
+      signal: AbortSignal.timeout(50000),
+    });
+    if (!res.ok) return "";
+    const data = await res.json();
+    return (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+  } catch { return ""; }
 }
 
 export async function POST(req: NextRequest) {
@@ -47,11 +62,21 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
-    // --- 3. Gemini Call - Env Only, No Hardcoded Key ---
-    const apiKey = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
-    if (!apiKey) return NextResponse.json({ ok: false, error: "NO_API_KEY" }, { status: 500 });
+    // --- 2.5 Tavily Proof - Only for fact questions, not Hi / Hello ---
+    let proofText = "";
+    let proofSources: any[] = [];
+    const needsProof = /kya hai|what is|why|kaise|how|price|rate|kab|when|kisne|who|latest|news|aaj|today|ilaj|treatment|wajah|reason/i.test(msg);
+    if (needsProof && !isPersonal && !isWriting) {
+      try {
+        const proof = await searchTavily(msg);
+        if (proof) {
+          proofText = proof.answer || "";
+          proofSources = proof.sources || [];
+        }
+      } catch {}
+    }
 
-    const model = "gemini-3.5-flash-lite";
+    // --- 3. Build Prompt - Same as before, + Tavily facts ---
     const historyText = history.map((h: any) => `${h.role === "user" ? "User" : "Assistant"}: ${String(h.text || "").slice(0, 800)}`).join("\n");
     const maxTokens = isWriting ? 4000 : 1500;
 
@@ -79,6 +104,8 @@ CURRENT STUDENT (Do NOT confuse with founder family):
 
 ${instruction ? `IMPORTANT USER RULE - FOLLOW THIS FIRST:\n${instruction}\n` : ""}
 
+${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\nSources: ${proofSources.map(s => s.title + " - " + s.url).join("\n")}\nIf you use these facts, end with: Sources: [link]\n` : ""}
+
 ${isWriting ? `
 WRITING MODE IS ON:
 - User asked for writing (essay, story, letter, application, homework, test, quiz, tutor).
@@ -92,7 +119,7 @@ WRITING MODE IS ON:
 ` : `
 NORMAL MODE:
 - Use PLAIN TEXT ONLY. Do NOT use markdown, no **, no *, no #, no _. Use simple dashes - for lists. Short paragraphs.
-- If you don't know, say so. Don't invent facts.
+- If you don't know, say so. Don't invent facts. If Tavily facts are given above, use them.
 `}
 
 ${memory ? `User's memory / context:\n${memory}\n` : ""}
@@ -100,19 +127,38 @@ ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 User: ${msg}
 Assistant:`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens } }),
-      signal: AbortSignal.timeout(50000),
-    });
+    // --- 3.5 Try Keys In Order: Gemini 1 -> Gemini 2 -> Groq ---
+    let text = "";
+    let provider = "";
 
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      return NextResponse.json({ ok: false, error: `AI_HTTP_${res.status}: ${t.slice(0, 400)}` }, { status: 502 });
+    const key1 = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
+    if (key1) {
+      text = await callGemini(key1, prompt, maxTokens);
+      if (text) provider = "gemini-1";
     }
-    const data = await res.json();
-    const text = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+
+    const key2 = (process.env.GEMINI_API_KEY_2 || "").trim();
+    if (!text && key2) {
+      text = await callGemini(key2, prompt, maxTokens);
+      if (text) provider = "gemini-2";
+    }
+
+    // Groq fallback - if you add GROQ_API_KEY later, it will auto-work
+    if (!text && process.env.GROQ_API_KEY) {
+      try {
+        const g = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+          body: JSON.stringify({ model: "openai/gpt-oss-20b", messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, temperature: 0.8 }),
+        });
+        if (g.ok) {
+          const gd = await g.json();
+          text = (gd?.choices?.[0]?.message?.content || "").trim();
+          if (text) provider = "groq";
+        }
+      } catch {}
+    }
+
     if (!text) return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
 
     // --- 4. Save To Redis Cache ---
@@ -120,8 +166,8 @@ Assistant:`;
       try { await redis.set(cacheKey, text, { ex: 86400 }); } catch {}
     }
 
-    return NextResponse.json({ ok: true, source: "ai", cached: false, text });
+    return NextResponse.json({ ok: true, source: provider || "ai", cached: false, text, proofSources });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-                               }
+                              }

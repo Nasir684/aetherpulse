@@ -568,11 +568,11 @@ Now answer following ALL rules.`;
       {openTool === t.id && <div className="px-2 pb-2">{t.el}</div>}
     </div>
   ))}
-</div>
-
-            </>
-          )}
-          <div className="flex gap-2 items-center">
+      </div>
+    </>
+    )}
+    </div>
+    <div className="flex gap-2 items-center">
             <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "Stop" : "Mic"}</button>
             <ChatInput value={text} onChange={setText} onSend={() => send()} placeholder={blackHoleMode ? "Paste a claim to check..." : isHigherSecondary() ? "Ask Board-style... e.g. Explain Newton's 2nd Law + MCQs" : `Ask Tutor... e.g. Hi, my name is ${displayName}`} buttonText="Send" onFile={handleFile} />
           </div>

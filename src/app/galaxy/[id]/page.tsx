@@ -533,25 +533,34 @@ Now answer following ALL rules.`;
                 </div>
               )}
 
-              {/* OLD 5 */}
-              <div className="mb-2"><VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /></div>
-              <div className="mb-2"><AutoDiagram topic={voiceCoachTopic} studentClass={studentClass} /></div>
-              <div className="mb-2"><ExperimentVideo student={displayName} studentClass={studentClass} /></div>
-              <div className="mb-2"><ChapterBrain student={displayName} studentClass={studentClass} /></div>
-
-              {/* NEW 11 - ALL FREE ASTRA */}
-              <div className="mb-2"><LiveCamera student={displayName} studentClass={studentClass} /></div>
-              <div className="mb-2"><ScreenShare studentClass={studentClass} /></div>
-              <div className="mb-2"><VisualMemory student={displayName} /></div>
-              <div className="mb-2"><HighlightCam studentClass={studentClass} /></div>
-              <div className="mb-2"><ProactiveAgent student={displayName} studentClass={studentClass} /></div>
-              <div className="mb-2"><Flashcards studentClass={studentClass} topic={voiceCoachTopic} /></div>
-              <div className="mb-2"><Podcast studentClass={studentClass} topic={voiceCoachTopic} /></div>
-              <div className="mb-2"><StudyPlan studentClass={studentClass} /></div>
-              <div className="mb-2"><SocraticMode /></div>
-              <div className="mb-2"><OralMockExam student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /></div>
-              <div className="mb-2"><ToolsWidget /></div>
-              {/* END NEW */}
+              {/* AUTOMATED TOOLS - Only 1 open at a time, rest hidden */}
+<div className="space-y-2 mt-2">
+  <p className="text-[11px] text-white/50">More Tools - Tap to open 1, Aether keeps rest hidden</p>
+  {[
+    { id: "voice", label: "🎤 Voice Coach", el: <VoiceCoach student={displayName} studentClass={studentClass} topic={voiceCoachTopic} /> },
+    { id: "diagram", label: "📊 Auto-Diagram", el: <AutoDiagram topic={voiceCoachTopic} studentClass={studentClass} /> },
+    { id: "experiment", label: "🧪 Experiment Video", el: <ExperimentVideo student={displayName} studentClass={studentClass} /> },
+    { id: "chapter", label: "📚 Chapter Brain - Sirf Kitab Se", el: <ChapterBrain student={displayName} studentClass={studentClass} /> },
+    { id: "camera", label: "📷 Live Camera", el: <LiveCamera student={displayName} studentClass={studentClass} /> },
+    { id: "screen", label: "🖥️ Screen Share", el: <ScreenShare studentClass={studentClass} /> },
+    { id: "visual", label: "👁️ Visual Memory", el: <VisualMemory student={displayName} /> },
+    { id: "highlight", label: "✨ Highlight Cam", el: <HighlightCam studentClass={studentClass} /> },
+    { id: "proactive", label: "🤖 Proactive Agent", el: <ProactiveAgent student={displayName} studentClass={studentClass} /> },
+    { id: "flash", label: "🃏 Flashcards", el: <Flashcards /> },
+    { id: "podcast", label: "🎧 Podcast", el: <Podcast /> },
+    { id: "plan", label: "📅 Study Plan", el: <StudyPlan /> },
+    { id: "socratic", label: "❓ Socratic Mode", el: <SocraticMode /> },
+    { id: "oral", label: "🎙️ Oral Mock Exam", el: <OralMockExam /> },
+    { id: "tools", label: "🛠️ Tools", el: <ToolsWidget /> },
+  ].map(t => (
+    <div key={t.id} className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
+      <button onClick={() => setOpenTool(openTool === t.id ? null : t.id)} className="w-full text-left px-3 py-2.5 text-xs flex justify-between">
+        <span>{t.label}</span><span>{openTool === t.id ? "▲" : "▼"}</span>
+      </button>
+      {openTool === t.id && <div className="px-2 pb-2">{t.el}</div>}
+    </div>
+  ))}
+</div>
 
             </>
           )}

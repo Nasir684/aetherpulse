@@ -424,11 +424,14 @@ Now answer following ALL rules.`;
         </div>
         <h1 className="text-lg sm:text-xl font-bold mt-2 truncate select-text">{galaxy.name}</h1>
         <p className="text-xs text-white/60 truncate select-text">{galaxy.summary || "Ask anything."}</p>
-        <div className="flex gap-2 mt-2 flex-wrap">
-          <span className="text-[11px] bg-violet-600/30 border border-violet-400/40 px-2 py-1 rounded-full">🧠 {getLevelProfile().label}</span>
-          <span className="text-[11px] bg-amber-500/20 border border-amber-400/40 px-2 py-1 rounded-full">⭐ Streak: {correctStreak}/3 to Level Up</span>
-          {isHigherSecondary() && <span className="text-[11px] bg-red-600/30 border border-red-400/40 px-2 py-1 rounded-full">📝 Board Exam Mode ON</span>}
-          <button onClick={() => setShowMemory(!showMemory)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}</button>
+        {isTutor && (
+<div className="flex gap-2 mt-2 flex-wrap">
+  <span className="text-[11px] bg-violet-600/30...">🧠 {getLevelProfile().label}</span>
+  <span ...>⭐ Streak: {correctStreak}/3 to Level Up</span>
+  {isHigherSecondary() && <span ...>📝 Board Exam Mode ON</span>}
+  <button onClick={() => setShowMemory...}>💭 My Memory...
+</div>
+)}
         </div>
         {blackHoleMode && <p className="text-[11px] text-violet-300 mt-1">Black Hole Mode - Truth Check</p>}
         {socraticOn && <p className="text-[11px] text-purple-300 mt-1">❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega</p>}

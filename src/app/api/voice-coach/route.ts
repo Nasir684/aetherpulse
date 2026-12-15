@@ -1,4 +1,4 @@
-// src/app/api/voice-coach/route.ts
+// src/app/api/voice-coach/route.ts - Works with Groq OR Gemini, no crash if one missing
 import { NextResponse } from "next/server";
 import { callAI } from "@/lib/ai";
 
@@ -14,34 +14,61 @@ export async function POST(req: Request) {
 
     if (!audio) return NextResponse.json({ ok: false, error: "No audio" }, { status: 400 });
 
-    // --- STEP 1: Groq Whisper - Audio -> Text (FREE) ---
     let transcript = "";
+
+    // --- STEP 1A: Try Groq Whisper First - Fast, Free ---
     const groqKey = process.env.GROQ_API_KEY;
-    if (!groqKey) {
-      return NextResponse.json({ ok: false, error: "GROQ_API_KEY missing in Vercel. Add it first." }, { status: 500 });
+    if (groqKey) {
+      try {
+        const whisperForm = new FormData();
+        whisperForm.append("file", audio, "voice.webm");
+        whisperForm.append("model", "whisper-large-v3-turbo");
+        whisperForm.append("language", "ur");
+        whisperForm.append("response_format", "json");
+
+        const w = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${groqKey}` },
+          body: whisperForm,
+        });
+        if (w.ok) {
+          const wData = await w.json();
+          transcript = (wData.text || "").trim();
+        }
+      } catch {}
     }
 
-    const whisperForm = new FormData();
-    whisperForm.append("file", audio, "voice.webm");
-    whisperForm.append("model", "whisper-large-v3-turbo");
-    whisperForm.append("language", "ur"); // Urdu + English mix - Whisper auto-detects
-    whisperForm.append("response_format", "json");
-
-    const w = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${groqKey}` },
-      body: whisperForm,
-    });
-
-    if (!w.ok) {
-      const t = await w.text().catch(() => "");
-      return NextResponse.json({ ok: false, error: `Whisper failed: ${t.slice(0, 200)}` }, { status: 500 });
+    // --- STEP 1B: If Groq failed / no key, Try Gemini Audio ---
+    if (!transcript) {
+      const geminiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2;
+      if (geminiKey) {
+        try {
+          const buffer = Buffer.from(await audio.arrayBuffer());
+          const base64 = buffer.toString("base64");
+          const mimeType = audio.type || "audio/webm";
+          const g = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: "Transcribe this audio exactly, in Roman Urdu / English as spoken. Only transcript, no extra text." }, { inlineData: { mimeType, data: base64 } }] }],
+              }),
+            }
+          );
+          if (g.ok) {
+            const gData = await g.json();
+            transcript = (gData?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+          }
+        } catch {}
+      }
     }
-    const wData = await w.json();
-    transcript = (wData.text || "").trim();
-    if (!transcript) return NextResponse.json({ ok: false, error: "Kuch sunai nahi diya, dobara bolo" });
 
-    // --- STEP 2: Gemini/Groq - Score it (via your fallback chain) ---
+    if (!transcript) {
+      return NextResponse.json({ ok: false, error: "Kuch sunai nahi diya, dobara bolo. Voice ke liye Groq ya Gemini key chahiye." }, { status: 500 });
+    }
+
+    // --- STEP 2: Score it - Uses your callAI chain: Groq -> Gemini 1 -> Gemini 2 ---
     const prompt = `You are Aether, kind Pakistani teacher. Student: ${student}, ${studentClass}. Topic: ${topic}.
     Student said (transcript): "${transcript}"
     Give JSON ONLY, no extra text:
@@ -57,7 +84,6 @@ export async function POST(req: Request) {
     }`;
 
     const { text, provider } = await callAI(prompt, 800);
-    // Extract JSON even if AI adds extra text
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     const result = jsonMatch ? JSON.parse(jsonMatch[0]) : { transcript, fluency: 5, pronunciation: 5, content: 5, mistake: "Samajh aa gaya, thoda aur practice karo", correctVersion: transcript, encouragement: "Bohat acha, keep going!", nextPractice: "Dobara bolo" };
 

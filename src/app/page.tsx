@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
 import { cleanGalaxies } from "@/lib/cleanup";
+import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
 
 export default function Home() {
   const { galaxies, messages, missions, memories, hydrate, hydrated, createGalaxy } = useAether();
@@ -14,14 +15,12 @@ export default function Home() {
   const [showInstall, setShowInstall] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
-  // --- REDIS: Student from Profile ---
   const [studentName, setStudentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Nishaal" : "Nishaal");
   const [studentClass, setStudentClass] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 1" : "Class 1");
   const [myMemory, setMyMemory] = useState("");
   const [hasPausedQuiz, setHasPausedQuiz] = useState(false);
   const router = useRouter();
 
-  // --- NEW: Persistent Report Job (Astra style) ---
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<string>("");
   const [jobResult, setJobResult] = useState<string>("");
@@ -93,7 +92,6 @@ export default function Home() {
   const openMissions = missions.filter(m => m.status === "open").length;
   const activeMemories = memories.filter(m=>m.active).length;
 
-  // --- AUTOMATION: Clean galaxies - merge duplicates, remove junk, split active/archived ---
   const { active: cleanActiveGalaxies, archived: archivedGalaxies } = cleanGalaxies(galaxies);
 
   const startQuickChat = () => {
@@ -180,7 +178,6 @@ export default function Home() {
           <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={(f) => setQuickText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`)} />
         </div>
 
-        {/* CLEAN GALAXIES - Only Active, No Junk, No Duplicates */}
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs text-white/50">Galaxies ({cleanActiveGalaxies.length} active)</p>
           {archivedGalaxies.length > 0 && (
@@ -213,10 +210,18 @@ export default function Home() {
                   <div className="text-[8px] sm:text-[9px] text-white/50 mt-1.5 text-center truncate w-full px-0.5 select-text leading-none">{g.name.split(" ")[0]}</div>
                 </Link>
                 {isActive && (
-                  <div className="absolute left-1/2 -translate-x-1/2 -top-1 -translate-y-full z-30 w-[132px] bg-[#1a1d28] border border-white/15 rounded-lg p-2 shadow-xl pointer-events-none">
-                    <p className="text-[11px] font-medium leading-tight text-white">{g.name}</p>
-                    <p className="text-[9px] text-white/60 leading-tight mt-1">{g.summary || "Tap again to open"}</p>
-                    <p className="text-[8px] text-white/40 mt-1">{msgs.length} msgs {open > 0 ? `• ${open} open` : ""}</p>
+                  <div className="absolute left-1/2 -translate-x-1/2 -top-1 -translate-y-full z-30 w-[132px] bg-[#1a1d28] border border-white/15 rounded-lg overflow-hidden shadow-xl pointer-events-none">
+                    <img
+                      src={galaxyCover(g.name, g.name) || coverBySeed(g.name)}
+                      alt={g.name}
+                      className="w-full h-[60px] object-cover"
+                      onError={(e) => { (e.target as any).src = coverBySeed(g.name); }}
+                    />
+                    <div className="p-2">
+                      <p className="text-[11px] font-medium leading-tight text-white">{g.name}</p>
+                      <p className="text-[9px] text-white/60 leading-tight mt-1">{g.summary || "Tap again to open"}</p>
+                      <p className="text-[8px] text-white/40 mt-1">{msgs.length} msgs {open > 0 ? `• ${open} open` : ""}</p>
+                    </div>
                     <div className="absolute left-1/2 -translate-x-1/2 -bottom-1 w-2 h-2 bg-[#1a1d28] border-b border-r border-white/15 rotate-45"></div>
                   </div>
                 )}
@@ -250,4 +255,4 @@ export default function Home() {
       </div>
     </div>
   );
-                 }
+      }

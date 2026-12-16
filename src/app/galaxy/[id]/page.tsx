@@ -472,7 +472,6 @@ Now answer following ALL rules.`;
     onDone={() => setTeach(false)}
   />
 )}
-  </div>
     {blackHoleMode && <p className="text-[11px] text-violet-300 mt-1">Black Hole Mode - Truth Check</p>}
         {socraticOn && <p className="text-[11px] text-purple-300 mt-1">❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega</p>}
       </header>

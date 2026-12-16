@@ -607,6 +607,8 @@ Now answer following ALL rules.`;
     </div>
   ))}
       </div>
+              </>
+)}
           <div className="flex gap-2 items-center">
             <button onClick={toggleVoice} data-teach-id="mic-btn" className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "Stop" : "Mic"}</button>
             <div data-teach-id="ask-box"><ChatInput value={text} onChange={setText} onSend={() => send()} placeholder={blackHoleMode ? "Paste a claim to check..." : isHigherSecondary() ? "Ask Board-style... e.g. Explain Newton's 2nd Law + MCQs" : `Ask Tutor... e.g. Hi, my name is ${displayName}`} buttonText="Send" onFile={handleFile} /></div>

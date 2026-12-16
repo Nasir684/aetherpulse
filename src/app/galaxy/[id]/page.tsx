@@ -21,6 +21,7 @@ import SocraticMode from "@/components/SocraticMode";
 import OralMockExam from "@/components/OralMockExam";
 import ToolsWidget from "@/components/ToolsWidget";
 import { detectFormat, makePPT, makeCSV, makeExcel, makePDF, makeDocx, makeChart } from "@/lib/generators";
+import TeachMode from "@/components/TeachMode";
 
 export default function GalaxyPage() {
   const params = useParams();

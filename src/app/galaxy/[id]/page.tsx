@@ -433,8 +433,10 @@ Now answer following ALL rules.`;
     <button onClick={() => setShowMemory(!showMemory)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}</button>
   </div>
   <div>
-    <button onClick={()=>setTeach(true)} className="px-3 py-1 bg-yellow-400 text-black rounded-full text-xs font-bold mt-2">🎓 Teach Me</button>
-  </div>
+        {teach && <TeachMode steps={[{id:"ask-box", title:"Ask Anything", text:"Type your question here", speak:"Type your question here"}, {id:"mic-btn", title:"Speak", text:"Tap mic to speak", speak:"Tap mic to speak"}, {id:"controls-btn", title:"Tools", text:"Tap to see Tools", speak:"Tap to see Tools"}]} onDone={()=>setTeach(false)}></TeachMode>}
+    </div>
+  );
+}
       {id:"ask-box", title:"Ask Anything", text:"Type your question here, like 'Weather in D.I.Khan'", speak:"Type your question here"},
       {id:"mic-btn", title:"Speak", text:"Tap mic to speak instead of typing", speak:"Tap mic to speak"},
       {id:"controls-btn", title:"Tools", text:"Tap to see Tutor Tools, Homework, Parent Setup", speak:"Tap to see tools"},

@@ -426,21 +426,52 @@ Now answer following ALL rules.`;
         <h1 className="text-lg sm:text-xl font-bold mt-2 truncate select-text">{galaxy.name}</h1>
         <p className="text-xs text-white/60 truncate select-text">{galaxy.summary || "Ask anything."}</p>
         {isTutor && (
-<div className="flex gap-2 mt-2 flex-wrap">
-  <span className="text-[11px] bg-violet-600/30 border border-violet-400/40 px-2 py-1 rounded-full">🧠 {getLevelProfile().label}</span>
-  <span className="text-[11px] bg-amber-500/20 border border-amber-400/40 px-2 py-1 rounded-full">⭐ Streak: {correctStreak}/3 to Level Up</span>
-  {isHigherSecondary() && <span className="text-[11px] bg-red-600/30 border border-red-400/40 px-2 py-1 rounded-full">📝 Board Exam Mode ON</span>}
-    <button onClick={() => setShowMemory(!showMemory)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}</button>
+  <div className="flex gap-2 mt-2 flex-wrap">
+    <span className="text-[11px] bg-violet-600/30 border border-violet-400/40 px-2 py-1 rounded-full">
+      🧠 {getLevelProfile().label}
+    </span>
+    <span className="text-[11px] bg-amber-500/20 border border-amber-400/40 px-2 py-1 rounded-full">
+      ⭐ Streak: {correctStreak}/3 to Level Up
+    </span>
+    {isHigherSecondary() && (
+      <span className="text-[11px] bg-red-600/30 border border-red-400/40 px-2 py-1 rounded-full">
+        📝 Board Exam Mode ON
+      </span>
+    )}
+    <button
+      onClick={() => setShowMemory(!showMemory)}
+      className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
+    >
+      💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}
+    </button>
   </div>
-  <div>
-        {teach && <TeachMode steps={[{id:"ask-box", title:"Ask Anything", text:"Type your question here", speak:"Type your question here"}, {id:"mic-btn", title:"Speak", text:"Tap mic to speak", speak:"Tap mic to speak"}, {id:"controls-btn", title:"Tools", text:"Tap to see Tools", speak:"Tap to see Tools"}]} onDone={()=>setTeach(false)}></TeachMode>}
-    </div>
-  );
-}
-      {id:"ask-box", title:"Ask Anything", text:"Type your question here, like 'Weather in D.I.Khan'", speak:"Type your question here"},
-      {id:"mic-btn", title:"Speak", text:"Tap mic to speak instead of typing", speak:"Tap mic to speak"},
-      {id:"controls-btn", title:"Tools", text:"Tap to see Tutor Tools, Homework, Parent Setup", speak:"Tap to see tools"},
-    ]} onDone={()=>setTeach(false)} />}
+)}
+
+{teach && (
+  <TeachMode
+    steps={[
+      {
+        id: "ask-box",
+        title: "Ask Anything",
+        text: "Type your question here",
+        speak: "Type your question here",
+      },
+      {
+        id: "mic-btn",
+        title: "Speak",
+        text: "Tap mic to speak",
+        speak: "Tap mic to speak",
+      },
+      {
+        id: "controls-btn",
+        title: "Tools",
+        text: "Tap to see Tools",
+        speak: "Tap to see Tools",
+      },
+    ]}
+    onDone={() => setTeach(false)}
+  />
+)}
   </div>
     {blackHoleMode && <p className="text-[11px] text-violet-300 mt-1">Black Hole Mode - Truth Check</p>}
         {socraticOn && <p className="text-[11px] text-purple-300 mt-1">❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega</p>}

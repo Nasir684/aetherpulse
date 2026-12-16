@@ -434,7 +434,7 @@ Now answer following ALL rules.`;
   </div>
   <div>
     <button onClick={()=>setTeach(true)} className="px-3 py-1 bg-yellow-400 text-black rounded-full text-xs font-bold mt-2">🎓 Teach Me</button>
-    {teach && <TeachMode steps={[
+  </div>
       {id:"ask-box", title:"Ask Anything", text:"Type your question here, like 'Weather in D.I.Khan'", speak:"Type your question here"},
       {id:"mic-btn", title:"Speak", text:"Tap mic to speak instead of typing", speak:"Tap mic to speak"},
       {id:"controls-btn", title:"Tools", text:"Tap to see Tutor Tools, Homework, Parent Setup", speak:"Tap to see tools"},

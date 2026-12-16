@@ -432,13 +432,14 @@ Now answer following ALL rules.`;
   {isHigherSecondary() && <span className="text-[11px] bg-red-600/30 border border-red-400/40 px-2 py-1 rounded-full">📝 Board Exam Mode ON</span>}
     <button onClick={() => setShowMemory(!showMemory)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}</button>
   </div>
-  <button onClick={()=>setTeach(true)} className="px-3 py-1 bg-yellow-400 text-black rounded-full text-xs font-bold mt-2">🎓 Teach Me</button>
-  {teach && <TeachMode steps={[
-    {id:"ask-box", title:"Ask Anything", text:"Type your question here, like 'Weather in D.I.Khan'", speak:"Type your question here"},
-    {id:"mic-btn", title:"Speak", text:"Tap mic to speak instead of typing", speak:"Tap mic to speak"},
-    {id:"controls-btn", title:"Tools", text:"Tap to see Tutor Tools, Homework, Parent Setup", speak:"Tap to see tools"},
-  ]} onDone={()=>setTeach(false)} />}
-  )}
+  <div>
+    <button onClick={()=>setTeach(true)} className="px-3 py-1 bg-yellow-400 text-black rounded-full text-xs font-bold mt-2">🎓 Teach Me</button>
+    {teach && <TeachMode steps={[
+      {id:"ask-box", title:"Ask Anything", text:"Type your question here, like 'Weather in D.I.Khan'", speak:"Type your question here"},
+      {id:"mic-btn", title:"Speak", text:"Tap mic to speak instead of typing", speak:"Tap mic to speak"},
+      {id:"controls-btn", title:"Tools", text:"Tap to see Tutor Tools, Homework, Parent Setup", speak:"Tap to see tools"},
+    ]} onDone={()=>setTeach(false)} />}
+  </div>
     {blackHoleMode && <p className="text-[11px] text-violet-300 mt-1">Black Hole Mode - Truth Check</p>}
         {socraticOn && <p className="text-[11px] text-purple-300 mt-1">❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega</p>}
       </header>

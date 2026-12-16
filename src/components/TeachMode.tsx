@@ -28,11 +28,9 @@ export default function TeachMode({ steps, onDone }: { steps: TeachStep[], onDon
     <div className="fixed inset-0 z-[9999]">
       <div className="absolute inset-0 bg-black/70" onClick={onDone} />
       {/* Highlight Hole */}
-      <div className="absolute border-4 border-yellow-400 rounded-2xl animate-pulse
-        style={{left:pos.x-6, top:pos.y-6, width:pos.w+12, height:pos.h+12}} />
+      <div className="absolute border-4 border-yellow-400 rounded-2xl animate-pulse" style={{left:pos.x-6, top:pos.y-6, width:pos.w+12, height:pos.h+12}} />
       {/* Tooltip */}
-      <div className="absolute bg-white text-black p-4 rounded-2xl max-w-[280px] shadow-2xl"
-        style={{left: Math.min(pos.x, window.innerWidth-300), top: pos.y+pos.h+14}}>
+      <div className="absolute bg-white text-black p-4 rounded-2xl max-w-[280px] shadow-2xl" style={{left: Math.min(pos.x, window.innerWidth-300), top: pos.y+pos.h+14}}>
         <p className="font-bold">{i+1}/{steps.length} - {step.title}</p>
         <p className="text-sm mt-1">{step.text}</p>
         <div className="flex gap-2 mt-3">

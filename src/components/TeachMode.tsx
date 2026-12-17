@@ -1,46 +1,46 @@
+// src/components/TeachMode.tsx
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
-export type TeachStep = {
-  id: string; // data-teach-id on button
-  title: string;
-  text: string;
-  speak?: string;
-  autoClick?: boolean;
-};
+type Step = { id: string; title: string; text: string; speak?: string };
 
-export default function TeachMode({ steps, onDone }: { steps: TeachStep[], onDone: () => void }) {
-  const [i, setI] = useState(0);
-  const [pos, setPos] = useState({x:0,y:0,w:0,h:0});
-  const step = steps[i];
-  useEffect(() => {
-    const el = document.querySelector(`[data-teach-id="${step?.id}"]`) as HTMLElement;
-    if (el) {
-      const r = el.getBoundingClientRect();
-      setPos({x:r.left,y:r.top,w:r.width,h:r.height});
-      el.scrollIntoView({behavior:"smooth", block:"center"});
-      if (step.speak) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(step.speak); u.lang="en-US"; speechSynthesis.speak(u);} catch{} }
-    }
-  }, [i, step]);
+export default function TeachMode({ steps, onDone }: { steps: Step[]; onDone: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [speaking, setSpeaking] = useState(false);
+  const current = steps[index];
 
-  if (!step) return null;
+  const speak = () => {
+    if (!current) return;
+    if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); return; }
+    const u = new SpeechSynthesisUtterance(current.speak || current.text);
+    u.lang = "en-US";
+    u.rate = 0.95;
+    u.onend = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(u);
+  };
+
+  if (!current) { onDone(); return null; }
+
   return (
-    <div className="fixed inset-0 z-[9999]">
-      <div className="absolute inset-0 bg-black/70" onClick={onDone} />
-      {/* Highlight Hole */}
-      <div className="absolute border-4 border-yellow-400 rounded-2xl animate-pulse" style={{left:pos.x-6, top:pos.y-6, width:pos.w+12, height:pos.h+12}} />
-      {/* Tooltip */}
-      <div className="absolute bg-white text-black p-4 rounded-2xl max-w-[280px] shadow-2xl" style={{left: Math.min(pos.x, window.innerWidth-300), top: pos.y+pos.h+14}}>
-        <p className="font-bold">{i+1}/{steps.length} - {step.title}</p>
-        <p className="text-sm mt-1">{step.text}</p>
-        <div className="flex gap-2 mt-3">
-          <button className="px-3 py-1 bg-black text-white rounded-full text-sm" onClick={()=>{
-            if(step.autoClick){ document.querySelector(`[data-teach-id="${step.id}"]`)?.dispatchEvent(new MouseEvent("click",{bubbles:true})); }
-            if(i+1>=steps.length) onDone(); else setI(i+1);
-          }}>{i+1>=steps.length ? "Finish ✅" : "Next →"}</button>
-          <button className="px-3 py-1 bg-gray-200 rounded-full text-sm" onClick={onDone}>Skip ✕</button>
+    <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-4">
+      <div className="w-full max-w-md bg-[#1a1d28] border border-white/15 rounded-2xl p-4">
+        <div className="flex justify-between items-center">
+          <p className="text-sm font-medium">Teach Me - {index + 1} / {steps.length}</p>
+          <button onClick={() => { window.speechSynthesis.cancel(); onDone(); }} className="bg-white/10 px-2 py-1 rounded-full text-xs">Skip</button>
+        </div>
+        <h3 className="text-base font-semibold mt-3">{current.title}</h3>
+        <p className="text-sm text-white/70 mt-1 leading-relaxed">{current.text}</p>
+        <button onClick={speak} className="w-full mt-3 bg-violet-600 py-2.5 rounded-xl text-sm font-medium">{speaking ? "Stop Voice" : "Listen"}</button>
+        <div className="flex gap-2 mt-2">
+          <button onClick={() => setIndex(Math.max(0, index - 1))} disabled={index === 0} className="flex-1 bg-white/10 py-2.5 rounded-xl text-sm disabled:opacity-40">Back</button>
+          {index < steps.length - 1 ? (
+            <button onClick={() => { window.speechSynthesis.cancel(); setSpeaking(false); setIndex(index + 1); }} className="flex-1 bg-white text-black py-2.5 rounded-xl text-sm font-medium">Next</button>
+          ) : (
+            <button onClick={() => { window.speechSynthesis.cancel(); onDone(); }} className="flex-1 bg-white text-black py-2.5 rounded-xl text-sm font-medium">Done</button>
+          )}
         </div>
       </div>
     </div>
   );
-}
+              }

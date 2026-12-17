@@ -8,79 +8,17 @@ import { cleanGalaxies } from "@/lib/cleanup";
 import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
 
 export default function Home() {
-  const { galaxies, messages, missions, memories, hydrate, hydrated, createGalaxy } = useAether();
+  const { galaxies, messages, missions, hydrate, hydrated, createGalaxy } = useAether();
   const [name, setName] = useState("");
   const [quickText, setQuickText] = useState("");
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstall, setShowInstall] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
-  const [studentName, setStudentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Nishaal" : "Nishaal");
-  const [studentClass, setStudentClass] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 1" : "Class 1");
-  const [myMemory, setMyMemory] = useState("");
-  const [hasPausedQuiz, setHasPausedQuiz] = useState(false);
-  const [showReport, setShowReport] = useState(false);
+  const [studentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Nishaal" : "Nishaal");
   const router = useRouter();
 
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [jobStatus, setJobStatus] = useState<string>("");
-  const [jobResult, setJobResult] = useState<string>("");
-  const [parentEmail, setParentEmail] = useState("");
-  const [emailStatus, setEmailStatus] = useState("");
-
-  async function sendReportByEmail() {
-    if (!parentEmail.includes("@")) { setEmailStatus("Email likho pehle"); return; }
-    if (!jobResult) { setEmailStatus("Pehle Report Banao"); return; }
-    setEmailStatus("Sending...");
-    const r = await fetch("/api/send-report", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: parentEmail, student: studentName, report: jobResult }),
-    });
-    const d = await r.json().catch(() => null);
-    setEmailStatus(d?.ok ? "✅ Sent!" : "❌ Fail");
-  }
-
-  async function startReport() {
-    setJobStatus("pending");
-    setJobResult("");
-    setEmailStatus("");
-    const res = await fetch("/api/jobs/create", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ student: studentName, type: "weekly-report" }),
-    });
-    const data = await res.json();
-    if (!data.jobId) { setJobStatus("failed"); return; }
-    setJobId(data.jobId);
-    checkAgain(data.jobId);
-  }
-
-  async function checkAgain(id: string) {
-    const r = await fetch(`/api/jobs/status?id=${id}`);
-    const d = await r.json().catch(() => null);
-    if (!d?.job) return;
-    setJobStatus(d.job.status);
-    if (d.job.status === "done") setJobResult(d.job.result || "");
-    else if (d.job.status === "pending" || d.job.status === "working") setTimeout(() => checkAgain(id), 10000);
-  }
-
   useEffect(() => { hydrate(); }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      if (!studentName) return;
-      try {
-        const mem = await fetch(`/api/memory?student=${encodeURIComponent(studentName)}`).then(r => r.json()).catch(() => null);
-        if (mem?.memory) setMyMemory(mem.memory);
-        const q = await fetch(`/api/quiz?student=${encodeURIComponent(studentName)}`).then(r => r.json()).catch(() => null);
-        if (q?.quiz?.mcqQuiz?.length && Date.now() - (q.quiz.updatedAt || 0) < 7200000) setHasPausedQuiz(true);
-        const v = await fetch(`/api/voice-quiz?student=${encodeURIComponent(studentName)}`).then(r => r.json()).catch(() => null);
-        if (v?.quiz?.voiceQuiz?.length && Date.now() - (v.quiz.updatedAt || 0) < 7200000) setHasPausedQuiz(true);
-      } catch {}
-    };
-    load();
-  }, [studentName]);
 
   useEffect(() => {
     const handler = (e: any) => { e.preventDefault(); setDeferredPrompt(e); setShowInstall(true); };
@@ -103,8 +41,6 @@ export default function Home() {
   };
 
   if (!hydrated) return <div className="min-h-screen bg-[#080b12] text-white p-6">Loading...</div>;
-  const openMissions = missions.filter(m => m.status === "open").length;
-  const activeMemories = memories.filter(m=>m.active).length;
   const { active: cleanActiveGalaxies, archived: archivedGalaxies } = cleanGalaxies(galaxies);
 
   const startQuickChat = () => {
@@ -131,57 +67,13 @@ export default function Home() {
       `}</style>
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
         {/* Header - Sirf Logo */}
-        <header className="pt-6 sm:pt-10 pb-4 flex items-center justify-between">
+        <header className="pt-6 sm:pt-10 pb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/icon-512.png" alt="AetherPulse" className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover" />
             <h1 className="text-xl sm:text-2xl font-semibold">AetherPulse</h1>
           </div>
           {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">↓ Install</button>}
         </header>
-
-        {/* Student - 1 Line */}
-        <div className="flex gap-2 items-center bg-white/5 border border-white/10 rounded-2xl p-3 mb-3">
-          <p className="text-sm font-medium flex-1 truncate">👋 {studentName} • {studentClass}</p>
-          <input value={studentName} onChange={e => { setStudentName(e.target.value); localStorage.setItem("aether_student_name", e.target.value); }} placeholder="Name" className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none w-[110px]" />
-          <input value={studentClass} onChange={e => { setStudentClass(e.target.value); localStorage.setItem("aether_student_class", e.target.value); }} placeholder="Class" className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none w-[80px]" />
-          <Link href="/galaxy/tutor" className="bg-violet-600 px-4 py-2 rounded-full text-xs font-medium shrink-0">Tutor →</Link>
-        </div>
-
-        {/* Weekly Report - Collapsed, 1 Line */}
-        <div className="mb-3 bg-white/5 border border-white/10 rounded-2xl p-3">
-          <div className="flex items-center justify-between gap-2">
-            <button onClick={() => setShowReport(!showReport)} className="text-sm font-medium">📊 Weekly Report {showReport ? "▾" : "▸"}</button>
-            <button onClick={startReport} disabled={jobStatus === "pending" || jobStatus === "working"} className="bg-emerald-500 text-black px-4 py-2 rounded-full text-xs font-medium disabled:opacity-50">
-              {jobStatus === "pending" || jobStatus === "working" ? "⏳..." : "Banao"}
-            </button>
-          </div>
-          {showReport && jobStatus === "done" && (
-            <div className="mt-3 bg-[#0f1a12] border border-emerald-500/30 rounded-xl p-3">
-              <p className="text-xs text-white/80 whitespace-pre-wrap leading-relaxed">{jobResult}</p>
-              <div className="flex gap-2 mt-3">
-                <input value={parentEmail} onChange={e => setParentEmail(e.target.value)} placeholder="Parent email" className="flex-1 min-w-0 bg-black/30 rounded-full px-3 py-2 text-xs outline-none" />
-                <button onClick={sendReportByEmail} className="bg-white text-black px-4 py-2 rounded-full text-xs font-medium">📧 Send</button>
-              </div>
-              {emailStatus && <p className="text-xs text-white/70 mt-2">{emailStatus}</p>}
-            </div>
-          )}
-          {jobStatus === "pending" && <p className="text-xs text-amber-300 mt-2">⏳ Ban raha hai...</p>}
-          {jobStatus === "failed" && <p className="text-xs text-red-300 mt-2">❌ Fail - Dobara try karo</p>}
-        </div>
-
-        {hasPausedQuiz && (
-          <div className="mb-3 bg-amber-500/20 border border-amber-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
-            <span>🔄 Paused Quiz</span>
-            <Link href="/galaxy/tutor" className="bg-amber-500 text-black px-3 py-1.5 rounded-full">Resume</Link>
-          </div>
-        )}
-
-        {/* 3 Buttons - Sirf Icon + Naam */}
-        <div className="flex gap-2 mb-6">
-          <Link href="/pulse" className="flex-1 text-center bg-violet-600 px-4 py-2.5 rounded-full text-sm">Daily Pulse</Link>
-          <Link href="/memory" className="flex-1 text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Memory ({activeMemories})</Link>
-          <Link href="/missions" className="flex-1 text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Missions ({openMissions})</Link>
-        </div>
 
         {/* Ask - Sirf Input */}
         <div className="max-w-2xl mx-auto w-full mb-8">
@@ -201,7 +93,6 @@ export default function Home() {
         <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2">
           {cleanActiveGalaxies.map((g, i) => {
             const msgs = messages.filter(m=>m.galaxyId===g.id);
-            const open = missions.filter(m=>m.galaxyId===g.id && m.status==="open").length;
             const color = g.color || "#7c3aed";
             const size = Math.min(26 + msgs.length * 1, 36);
             const isActive = activeTooltip === g.id;
@@ -256,4 +147,4 @@ export default function Home() {
       </div>
     </div>
   );
-        }
+                }

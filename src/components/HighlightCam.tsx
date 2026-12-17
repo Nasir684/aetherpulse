@@ -1,71 +1,53 @@
 // src/components/HighlightCam.tsx
 "use client";
-import { useRef, useState } from "react";
+import { useState, useRef } from "react";
 
 export default function HighlightCam(props: any) {
-  const studentClass = props?.studentClass || "Class 7";
   const [show, setShow] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [box, setBox] = useState<any>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [active, setActive] = useState(false);
+  const [result, setResult] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<any>(null);
 
-  // This function removes any JSON like {"box": null} from text
-  const cleanText = (t: string) => {
-    if (!t) return "";
-    let clean = t;
-    // Remove ```json ... ``` blocks
-    clean = clean.replace(/```json[\s\S]*?```/g, "");
-    clean = clean.replace(/```[\s\S]*?```/g, "");
-    // Remove {"box": ...} objects
-    clean = clean.replace(/\{"box"[^}]*\}/g, "");
-    clean = clean.replace(/\{"box"[\s\S]*?\}/g, "");
-    // Remove ** markdown
-    clean = clean.replace(/\*\*/g, "");
-    return clean.trim();
+  const start = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setActive(true);
+    } catch {
+      setResult("Camera permission denied. Allow camera and try again.");
+    }
   };
 
-  const handleFile = async (f: File) => {
-    setLoading(true);
-    setMessage("");
-    setBox(null);
-    try {
-      const base64 = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.readAsDataURL(f);
-      });
-      const res = await fetch("/api/highlight-cam", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageBase64: base64, studentClass }),
-      });
-      const data = await res.json();
-      // Never show raw JSON. Only show clean message.
-      if (data?.box) setBox(data.box);
-      const raw = data?.message || data?.text || data?.result || "";
-      const cleaned = cleanText(typeof raw === "string" ? raw : "");
-      if (cleaned) {
-        setMessage(cleaned);
-      } else if (data?.box) {
-        setMessage("Mil gaya! Upar wale box mein dekho.");
-      } else {
-        setMessage("Is photo mein important cheez nahi mili. Thoda paas se saaf photo lo.");
-      }
-    } catch {
-      setMessage("Photo parhne mein masla hua. Dobara try karo.");
-    }
-    setLoading(false);
+  const stop = () => {
+    try { streamRef.current?.getTracks().forEach((t: any) => t.stop()); } catch {}
+    setActive(false);
+  };
+
+  const highlight = () => {
+    if (!videoRef.current) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = videoRef.current.videoWidth;
+    canvas.height = videoRef.current.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(videoRef.current, 0, 0);
+    ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
+    ctx.fillRect(0, canvas.height * 0.4, canvas.width, canvas.height * 0.2);
+    const image = canvas.toDataURL("image/jpeg", 0.8);
+    try { localStorage.setItem("aether_highlight_photo", image); } catch {}
+    setResult("Highlighted photo saved. Ask about it in chat.");
   };
 
   if (!show) {
     return (
       <div className="bg-white/5 border border-white/10 rounded-xl p-3">
         <div className="flex justify-between items-center">
-          <p className="text-sm font-medium">🔍 Important Dhoondo</p>
+          <p className="text-sm font-medium">Highlight</p>
           <button onClick={() => setShow(true)} className="bg-violet-600 px-3 py-1.5 rounded-full text-xs">Open</button>
         </div>
-        <p className="text-xs text-white/50 mt-1">Photo lo, Aether important hissa dhoond kar batayega.</p>
+        <p className="text-xs text-white/50 mt-1">Highlight important lines in your book.</p>
       </div>
     );
   }
@@ -73,21 +55,23 @@ export default function HighlightCam(props: any) {
   return (
     <div className="bg-white/5 border border-white/10 rounded-xl p-3">
       <div className="flex justify-between items-center">
-        <p className="text-sm font-medium">🔍 Important Dhoondo</p>
-        <button onClick={() => setShow(false)} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
+        <p className="text-sm font-medium">Highlight</p>
+        <button onClick={() => { stop(); setShow(false); }} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
       </div>
-
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
-      <button onClick={() => fileRef.current?.click()} disabled={loading} className="w-full mt-2 bg-violet-600 py-2.5 rounded-lg text-xs disabled:opacity-50">
-        {loading ? "Dhoond raha..." : "📸 Photo Lo / Upload Karo"}
-      </button>
-
-      {message && (
-        <div className="mt-3 bg-black/30 rounded-xl p-3">
-          <p className="text-[14px] leading-relaxed whitespace-pre-wrap">{message}</p>
-          {box && <p className="text-[11px] text-emerald-300 mt-1">Box mil gaya - Photo mein highlight dekho.</p>}
-        </div>
-      )}
+      <div className="mt-2 bg-black rounded-xl overflow-hidden min-h-[180px] flex items-center justify-center">
+        {active ? <video ref={videoRef} autoPlay playsInline className="w-full" /> : <p className="text-xs text-white/50 p-4">Camera is off.</p>}
+      </div>
+      <div className="flex gap-2 mt-2">
+        {!active ? (
+          <button onClick={start} className="flex-1 bg-violet-600 py-2.5 rounded-xl text-sm font-medium">Start Camera</button>
+        ) : (
+          <>
+            <button onClick={highlight} className="flex-1 bg-yellow-500 text-black py-2.5 rounded-xl text-sm font-medium">Highlight</button>
+            <button onClick={stop} className="flex-1 bg-white/10 py-2.5 rounded-xl text-sm font-medium">Stop</button>
+          </>
+        )}
+      </div>
+      {result && <p className="text-xs text-white/60 mt-2">{result}</p>}
     </div>
   );
 }

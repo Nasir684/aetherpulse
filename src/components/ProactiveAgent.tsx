@@ -2,35 +2,52 @@
 "use client";
 import { useState } from "react";
 
-export default function ProactiveAgent({ student, studentClass }: { student: string; studentClass: string }) {
-  const [topic, setTopic] = useState("");
-  const [type, setType] = useState("ppt");
-  const [status, setStatus] = useState("");
-  const [result, setResult] = useState("");
+export default function ProactiveAgent(props: any) {
+  const student = props?.student || "Student";
+  const [suggestion, setSuggestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [show, setShow] = useState(false);
 
-  async function startJob() {
-    if (!topic.trim()) return;
-    setStatus("⏳ Kaam shuru - Tum baat karte raho, main bana raha hoon...");
-    setResult("");
-    const res = await fetch("/api/long-job", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student, type, topic, studentClass }) });
-    const d = await res.json();
-    if (d.ok) { setStatus("✅ Ho gaya! Neeche dekho"); setResult(d.result); }
-    else setStatus("❌ " + d.error);
+  const getSuggestion = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student }),
+      });
+      const data = await res.json();
+      setSuggestion(data.suggestion || data.text || "Revise yesterday's topic for 10 minutes, then try 5 MCQs.");
+    } catch {
+      setSuggestion("Revise yesterday's topic for 10 minutes, then try 5 MCQs.");
+    }
+    setLoading(false);
+  };
+
+  if (!show) {
+    return (
+      <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+        <div className="flex justify-between items-center">
+          <p className="text-sm font-medium">Agent</p>
+          <button onClick={() => { setShow(true); getSuggestion(); }} className="bg-violet-600 px-3 py-1.5 rounded-full text-xs">Open</button>
+        </div>
+        <p className="text-xs text-white/50 mt-1">Smart suggestion for today.</p>
+      </div>
+    );
   }
 
   return (
-    <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
-      <p className="text-sm font-medium">⏳ Proactive Agent - Baad Mein Bata Dena</p>
-      <p className="text-[11px] text-white/50 mb-2">Kaam do, Aether background mein banayega, tum chat karte raho</p>
-      <div className="flex gap-2 mb-2">
-        <select value={type} onChange={e => setType(e.target.value)} className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none">
-          <option value="ppt">📊 PPT Outline</option><option value="mcq">📝 10 MCQs</option><option value="grade">✅ Answer Check</option>
-        </select>
-        <input value={topic} onChange={e => setTopic(e.target.value)} placeholder="Topic... e.g. Photosynthesis" className="flex-1 bg-black/30 rounded-full px-3 py-2 text-xs outline-none" />
+    <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+      <div className="flex justify-between items-center">
+        <p className="text-sm font-medium">Agent</p>
+        <button onClick={() => setShow(false)} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
       </div>
-      <button onClick={startJob} className="bg-violet-600 px-4 py-2 rounded-full text-xs font-medium">🚀 Kaam Shuru Karo</button>
-      {status && <p className="text-xs text-amber-300 mt-2">{status}</p>}
-      {result && <div className="mt-2 bg-black/20 rounded-lg p-3 max-h-[200px] overflow-y-auto"><p className="text-xs whitespace-pre-wrap leading-relaxed">{result}</p></div>}
+      {loading ? (
+        <p className="text-xs text-white/50 mt-3">Thinking...</p>
+      ) : (
+        <div className="mt-3 bg-black/30 rounded-xl p-3 text-sm leading-relaxed">{suggestion}</div>
+      )}
+      <button onClick={getSuggestion} disabled={loading} className="w-full mt-3 bg-violet-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">{loading ? "Thinking..." : "New Suggestion"}</button>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // src/app/galaxy/[id]/page.tsx
 "use client";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Flashcards from "@/components/Flashcards";
@@ -50,24 +50,53 @@ export default function GalaxyPage() {
   const [topic] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
+  const [attachedImage, setAttachedImage] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const p: any = { student, studentClass, topic };
 
+  // Load pending text + image from Home
+  useEffect(() => {
+    try {
+      const pendingText = localStorage.getItem(`aether_pending_${id}`);
+      const pendingImage = localStorage.getItem(`aether_pending_image_${id}`);
+      if (pendingText) {
+        setMsg(pendingText);
+        localStorage.removeItem(`aether_pending_${id}`);
+      }
+      if (pendingImage) {
+        setAttachedImage(pendingImage);
+      }
+    } catch {}
+  }, [id]);
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => setAttachedImage(reader.result as string);
+    reader.readAsDataURL(f);
+    e.target.value = "";
+  };
+
   const send = async () => {
-    if (!msg.trim() || loading) return;
-    const userMsg = msg;
+    if ((!msg.trim() && !attachedImage) || loading) return;
+    const userMsg = msg.trim() || "What is in this photo? Explain it and solve it if it is a question.";
+    const imageToSend = attachedImage;
     setMessages((prev) => [...prev, "You: " + userMsg]);
     setMsg("");
+    setAttachedImage(null);
     setLoading(true);
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg, galaxyId: id, student, studentClass }),
+        body: JSON.stringify({ message: userMsg, galaxyId: id, student, studentClass, image: imageToSend || undefined }),
       });
       const data = await res.json();
-      const reply = data.reply || data.answer || data.text || "No reply.";
+      const reply = data.text || data.reply || data.answer || "No reply.";
       setMessages((prev) => [...prev, "Aether: " + reply]);
+      try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {}
     } catch {
       setMessages((prev) => [...prev, "AI API not connected yet."]);
     }
@@ -101,13 +130,23 @@ export default function GalaxyPage() {
 
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
-          {messages.map((m, i) => <div key={i} className="bg-white/10 p-3 rounded-xl text-sm">{m}</div>)}
+          {messages.map((m, i) => <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">{m}</div>)}
           {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Thinking...</div>}
         </div>
 
-        <div className="flex gap-2 mt-4">
-          <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none" />
-          <button onClick={send} disabled={loading} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50">{loading ? "..." : "Send"}</button>
+        {/* Attached Photo Preview */}
+        {attachedImage && (
+          <div className="mt-4 relative w-28 h-28">
+            <img src={attachedImage} alt="Attached" className="w-28 h-28 object-cover rounded-xl border border-white/20" />
+            <button onClick={() => { setAttachedImage(null); try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {} }} className="absolute -top-2 -right-2 bg-red-600 w-6 h-6 rounded-full text-xs">X</button>
+          </div>
+        )}
+
+        <div className="flex gap-2 mt-4 items-center">
+          <input type="file" ref={fileRef} accept="image/*" onChange={handleFile} className="hidden" />
+          <button onClick={() => fileRef.current?.click()} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Attach Photo">📎</button>
+          <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none min-w-0" />
+          <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
         </div>
 
         {isTutor && (
@@ -179,4 +218,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-}
+  }

@@ -19,6 +19,9 @@ export default function GalaxyPage() {
   const [showMemory, setShowMemory] = useState(false);
   const [myMemory, setMyMemory] = useState("");
 
+  // Socratic Mode
+  const [socraticOn, setSocraticOn] = useState(false);
+
   const getLevelLabel = () => {
     if (level <= 2) return "Class 1-5";
     if (level <= 4) return "Class 6-8";
@@ -26,15 +29,25 @@ export default function GalaxyPage() {
     return "Class 11-12";
   };
 
+  const getSocraticQuestion = (q: string) => {
+    return `❓ Socratic: Tumhe kya lagta hai - "${q}" ka pehla step kya hoga? Socho, phir jawab do, main jawab nahi dunga, sirf sawal poochunga.`;
+  };
+
   const send = () => {
     if (!msg.trim()) return;
-    setMessages((prev) => [...prev, msg]);
+    const userMsg = msg;
+    setMessages((prev) => [...prev, "You: " + userMsg]);
     setMsg("");
+    if (socraticOn) {
+      setMessages((prev) => [...prev, getSocraticQuestion(userMsg)]);
+      return;
+    }
     if (isTutor) {
       const next = correctStreak + 1;
       if (next >= 3) {
         setLevel((l) => l + 1);
         setCorrectStreak(0);
+        setMessages((prev) => [...prev, "🎉 Level Up! Ab tum Level " + (level + 1) + " par ho!"]);
       } else {
         setCorrectStreak(next);
       }
@@ -63,11 +76,22 @@ export default function GalaxyPage() {
                 📝 Board Exam Mode ON
               </span>
             )}
+            {socraticOn && (
+              <span className="text-[11px] bg-purple-600 px-2 py-1 rounded-full">
+                ❓ Socratic ON
+              </span>
+            )}
             <button
               onClick={() => setBoardExam(!boardExam)}
               className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
             >
               📝 Board Exam: {boardExam ? "ON" : "OFF"}
+            </button>
+            <button
+              onClick={() => setSocraticOn(!socraticOn)}
+              className="text-[11px] bg-purple-600/40 border border-purple-400/40 px-2 py-1 rounded-full"
+            >
+              ❓ Socratic: {socraticOn ? "ON" : "OFF"}
             </button>
             <button
               onClick={() => setShowMemory(!showMemory)}
@@ -82,6 +106,12 @@ export default function GalaxyPage() {
               🎓 Teach Me
             </button>
           </div>
+        )}
+
+        {socraticOn && (
+          <p className="text-[11px] text-purple-300 mt-2">
+            ❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega
+          </p>
         )}
 
         {isTutor && showMemory && (
@@ -112,7 +142,7 @@ export default function GalaxyPage() {
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-            placeholder="Ask anything..."
+            placeholder={socraticOn ? "Soch kar jawab likho..." : "Ask anything..."}
             className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none"
           />
           <button
@@ -135,4 +165,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-                         }
+}

@@ -6,10 +6,13 @@ export function extractUrl(text: string) {
 export function isLinkSummary(text: string) {
   const t = text.toLowerCase();
   return Boolean(extractUrl(text)) && (
+    t.includes("link summary") ||
     t.includes("summarize") ||
     t.includes("summarise") ||
+    t.includes("summary") ||
     t.includes("explain this link") ||
-    t.includes("what is this link")
+    t.includes("what is this link") ||
+    t.includes("read this link")
   );
 }
 

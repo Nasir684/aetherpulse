@@ -17,7 +17,7 @@ export default function Home() {
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
-  const [studentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Nishaal" : "Nishaal");
+  const [studentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Student" : "Student");
   const router = useRouter();
 
   useEffect(() => { hydrate(); }, []);

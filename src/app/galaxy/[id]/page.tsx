@@ -135,20 +135,20 @@ export default function GalaxyPage() {
       let userMsg = rawMsg;
       let label = "Aether: ";
       if (!isTutor && !imageToSend) {
-        if (isBlackHole(rawMsg)) { mode = "black-hole"; userMsg = blackHolePrompt(rawMsg); label = "Black Hole:\n"; }
+        if (isImageEdit(rawMsg)) { mode = "pro-image-edit"; userMsg = imageEditPrompt(rawMsg); label = "Image Edit Pro:\n"; }
+        else if (isDataAnalysis(rawMsg)) { mode = "pro-data"; userMsg = dataAnalysisPrompt(rawMsg, rawMsg); label = "Data Analysis:\n"; }
+        else if (isFileAnalysis(rawMsg)) { mode = "pro-file"; userMsg = fileAnalysisPrompt(rawMsg, rawMsg); label = "File Analysis:\n"; }
+        else if (isLinkSummary(rawMsg)) { mode = "pro-link"; userMsg = linkSummaryPrompt(extractUrl(rawMsg), rawMsg); label = "Link Summary:\n"; }
+        else if (isTranslate(rawMsg)) { mode = "pro-translate"; userMsg = translatePrompt(rawMsg); label = "Translate Pro:\n"; }
+        else if (isNewsBrief(rawMsg)) { mode = "pro-news"; userMsg = newsBriefPrompt(rawMsg); label = "News Brief:\n"; }
+        else if (isDeepSearchPro(rawMsg)) { mode = "pro-deep-search"; userMsg = deepSearchPrompt(rawMsg); label = "DeepSearch Pro:\n"; }
+        else if (isThinkMode(rawMsg)) { mode = "pro-think"; userMsg = thinkPrompt(rawMsg); label = "Think Mode:\n"; }
+        else if (isCanvasEdit(rawMsg)) { mode = "pro-canvas"; userMsg = canvasEditPrompt(rawMsg, rawMsg); label = "Canvas Edit:\n"; }
+        else if (isVoiceConversation(rawMsg)) { mode = "pro-voice"; userMsg = voiceConversationPrompt(rawMsg); label = "Voice Conversation:\n"; }
+        else if (isBlackHole(rawMsg)) { mode = "black-hole"; userMsg = blackHolePrompt(rawMsg); label = "Black Hole:\n"; }
         else if (isCoding(rawMsg)) { mode = "coding"; userMsg = codingPrompt(rawMsg); label = "Coding Pro:\n"; }
         else if (isCreatorPro(rawMsg)) { mode = "creator-pro"; userMsg = creatorProPrompt(rawMsg); label = "Creator Pro:\n"; }
         else if (isDeepResearch(rawMsg)) { mode = "deep-research"; userMsg = deepResearchPrompt(rawMsg); label = "Deep Research:\n"; }
-        else if (isImageEdit(rawMsg)) { mode = "pro-image-edit"; userMsg = imageEditPrompt(rawMsg); label = "Image Edit Pro:\n"; }
-        else if (isDeepSearchPro(rawMsg)) { mode = "pro-deep-search"; userMsg = deepSearchPrompt(rawMsg); label = "DeepSearch Pro:\n"; }
-        else if (isNewsBrief(rawMsg)) { mode = "pro-news"; userMsg = newsBriefPrompt(rawMsg); label = "News Brief:\n"; }
-        else if (isLinkSummary(rawMsg)) { mode = "pro-link"; userMsg = linkSummaryPrompt(extractUrl(rawMsg), rawMsg); label = "Link Summary:\n"; }
-        else if (isFileAnalysis(rawMsg)) { mode = "pro-file"; userMsg = fileAnalysisPrompt(rawMsg, rawMsg); label = "File Analysis:\n"; }
-        else if (isDataAnalysis(rawMsg)) { mode = "pro-data"; userMsg = dataAnalysisPrompt(rawMsg, rawMsg); label = "Data Analysis:\n"; }
-        else if (isThinkMode(rawMsg)) { mode = "pro-think"; userMsg = thinkPrompt(rawMsg); label = "Think Mode:\n"; }
-        else if (isCanvasEdit(rawMsg)) { mode = "pro-canvas"; userMsg = canvasEditPrompt(rawMsg, rawMsg); label = "Canvas Edit:\n"; }
-        else if (isTranslate(rawMsg)) { mode = "pro-translate"; userMsg = translatePrompt(rawMsg); label = "Translate Pro:\n"; }
-        else if (isVoiceConversation(rawMsg)) { mode = "pro-voice"; userMsg = voiceConversationPrompt(rawMsg); label = "Voice Conversation:\n"; }
       }
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
       const instruction = isPro
@@ -259,4 +259,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-      }
+          }

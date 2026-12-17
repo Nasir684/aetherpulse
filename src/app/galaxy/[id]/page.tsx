@@ -18,6 +18,10 @@ import OralMockExam from "@/components/OralMockExam";
 import ProactiveAgent from "@/components/ProactiveAgent";
 import ToolsWidget from "@/components/ToolsWidget";
 import TeachMode from "@/components/TeachMode";
+import { isDeepResearch, deepResearchPrompt } from "@/lib/deepResearch";
+import { isImageCreate, createImage } from "@/lib/imageCreate";
+import { isBlackHole, blackHolePrompt } from "@/lib/blackHolePro";
+import { isCoding, isCreatorPro, codingPrompt, creatorProPrompt } from "@/lib/creatorPro";
 
 const FEATURES = [
   { id: "flashcards", label: "Flashcards", icon: "🃏" },
@@ -94,21 +98,52 @@ export default function GalaxyPage() {
 
   const send = async () => {
     if ((!msg.trim() && !attachedImage) || loading) return;
-    const userMsg = msg.trim() || "What is in this photo? Explain it and solve it if it is a question.";
+    const rawMsg = msg.trim() || "What is in this photo? Explain it and solve it if it is a question.";
     const imageToSend = attachedImage;
-    setMessages((prev) => [...prev, "You: " + userMsg]);
+    setMessages((prev) => [...prev, "You: " + rawMsg]);
     setMsg("");
     setAttachedImage(null);
     setLoading(true);
     try {
+      if (!isTutor && !imageToSend && isImageCreate(rawMsg)) {
+        const result = await createImage(rawMsg);
+        setMessages((prev) => [...prev, "Image: " + result]);
+        setLoading(false);
+        return;
+      }
+
+      let mode = "chat";
+      let userMsg = rawMsg;
+      let label = "Aether: ";
+
+      if (!isTutor && !imageToSend) {
+        if (isBlackHole(rawMsg)) {
+          mode = "black-hole";
+          userMsg = blackHolePrompt(rawMsg);
+          label = "Black Hole:\n";
+        } else if (isCoding(rawMsg)) {
+          mode = "coding";
+          userMsg = codingPrompt(rawMsg);
+          label = "Coding Pro:\n";
+        } else if (isCreatorPro(rawMsg)) {
+          mode = "creator-pro";
+          userMsg = creatorProPrompt(rawMsg);
+          label = "Creator Pro:\n";
+        } else if (isDeepResearch(rawMsg)) {
+          mode = "deep-research";
+          userMsg = deepResearchPrompt(rawMsg);
+          label = "Deep Research:\n";
+        }
+      }
+
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg, galaxyId: id, student, studentClass, image: imageToSend || undefined }),
+        body: JSON.stringify({ message: userMsg, galaxyId: id, student, studentClass, mode, image: imageToSend || undefined }),
       });
       const data = await res.json();
       const reply = data.text || data.reply || data.answer || data.error || "No reply.";
-      setMessages((prev) => [...prev, "Aether: " + reply]);
+      setMessages((prev) => [...prev, label + reply]);
       try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {}
     } catch {
       setMessages((prev) => [...prev, "AI API not connected yet."]);
@@ -205,27 +240,17 @@ export default function GalaxyPage() {
       </div>
 
       {isTutor && (
-        <button
-          onClick={() => setShowMenu(!showMenu)}
-          className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40"
-        >
+        <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">
           {showMenu ? "X" : "+"}
         </button>
       )}
 
       {isTutor && showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
-          <div
-            className="absolute bottom-24 right-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="absolute bottom-24 right-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
             <p className="text-xs text-white/50 px-2 py-1">Tools</p>
             {FEATURES.map((f) => (
-              <button
-                key={f.id}
-                onClick={() => openFeature(f.id)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm"
-              >
+              <button key={f.id} onClick={() => openFeature(f.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm">
                 <span>{f.icon}</span>
                 <span>{f.label}</span>
               </button>
@@ -235,4 +260,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-                                                       }
+                                         }

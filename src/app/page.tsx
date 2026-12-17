@@ -28,7 +28,7 @@ export default function Home() {
   }, []);
 
   const handleInstall = async () => {
-    if (!deferredPrompt) { alert("On iPhone: Tap Share → Add to Home Screen"); return; }
+    if (!deferredPrompt) { alert("On iPhone: Tap Share -> Add to Home Screen"); return; }
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === "accepted") setShowInstall(false);
@@ -46,13 +46,8 @@ export default function Home() {
   const startQuickChat = () => {
     if (!quickText.trim()) return;
     const text = quickText.trim();
-    const lower = text.toLowerCase().trim();
-    const junk = ["hi", "hello", "hey", "ok", "who", "who are you", "what", "hii", "hi there", "hello there"];
-    if (junk.includes(lower) || text.length < 3) {
-      setQuickText("");
-      router.push(`/galaxy/tutor`);
-      return;
-    }
+    // Ask always creates a NEW Galaxy, never goes to Tutor
+    // Tutor is a separate Galaxy in the list
     const id = createGalaxy(text.slice(0, 30));
     try { localStorage.setItem(`aether_pending_${id}`, text); } catch {}
     setQuickText("");
@@ -66,16 +61,16 @@ export default function Home() {
         .galaxy-star { animation: twinkle 2.8s ease-in-out infinite; }
       `}</style>
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
-        {/* Header - Sirf Logo */}
+        {/* Header */}
         <header className="pt-6 sm:pt-10 pb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/icon-512.png" alt="AetherPulse" className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover" />
             <h1 className="text-xl sm:text-2xl font-semibold">AetherPulse</h1>
           </div>
-          {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">↓ Install</button>}
+          {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">Install</button>}
         </header>
 
-        {/* Ask - Sirf Input */}
+        {/* Ask */}
         <div className="max-w-2xl mx-auto w-full mb-8">
           <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={(f) => setQuickText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`)} />
         </div>
@@ -147,4 +142,4 @@ export default function Home() {
       </div>
     </div>
   );
-                }
+}

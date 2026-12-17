@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import TeachMode from "@/components/TeachMode";
 
 export default function GalaxyPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params.id as string;
   const isTutor = id === "tutor";
   const [msg, setMsg] = useState("");
@@ -27,6 +28,9 @@ export default function GalaxyPage() {
   const [handsFree, setHandsFree] = useState(false);
   const [listening, setListening] = useState(false);
 
+  // Black Hole Mode
+  const [blackHoleMode, setBlackHoleMode] = useState(false);
+
   const getLevelLabel = () => {
     if (level <= 2) return "Class 1-5";
     if (level <= 4) return "Class 6-8";
@@ -41,6 +45,17 @@ export default function GalaxyPage() {
       u.lang = "en-US";
       window.speechSynthesis.speak(u);
     } catch {}
+  };
+
+  const handleDeleteThisGalaxy = () => {
+    if (!confirm("Is Galaxy ko delete karna hai? Ye wapas nahi aayega.")) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem("galaxies") || "[]");
+      const filtered = Array.isArray(saved) ? saved.filter((g: any) => g.id !== id && g.name !== id) : [];
+      localStorage.setItem("galaxies", JSON.stringify(filtered));
+    } catch {}
+    setMessages([]);
+    router.push("/");
   };
 
   const sendWithText = async (text: string) => {
@@ -58,6 +73,7 @@ export default function GalaxyPage() {
           galaxyId: id,
           socratic: socraticOn,
           boardExam: boardExam,
+          blackHole: blackHoleMode,
           level: level,
           memory: myMemory,
           history: messages.slice(-6),
@@ -67,7 +83,10 @@ export default function GalaxyPage() {
       if (!res.ok) throw new Error("API failed");
 
       const data = await res.json();
-      const reply = data.reply || data.answer || data.text || "No reply from AI.";
+      let reply = data.reply || data.answer || data.text || "No reply from AI.";
+      if (blackHoleMode) {
+        reply = "🕳️ Truth Check: " + reply + " | Source check: Agar ye fact hai to 2 sources se verify karo - Google / Book.";
+      }
       const fullReply = "Aether: " + reply;
       setMessages((prev) => [...prev, fullReply]);
       if (handsFree) speak(reply);
@@ -123,9 +142,19 @@ export default function GalaxyPage() {
   return (
     <div className="min-h-screen bg-[#080b12] text-white p-4">
       <div className="max-w-2xl mx-auto">
-        <Link href="/" className="text-sm text-white/50">
-          ← Back
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/" className="text-sm text-white/50">
+            ← Back
+          </Link>
+          {id !== "tutor" && (
+            <button
+              onClick={handleDeleteThisGalaxy}
+              className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full"
+            >
+              🗑 Delete Galaxy
+            </button>
+          )}
+        </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">Ask anything.</p>
 
@@ -134,6 +163,21 @@ export default function GalaxyPage() {
             Hands-Free ON
           </span>
         )}
+
+        {blackHoleMode && (
+          <p className="text-[11px] text-violet-300 mt-2">
+            🕳️ Black Hole Mode - Truth Check ON - Har jawab verify hoga
+          </p>
+        )}
+
+        <div className="flex gap-2 mt-2 flex-wrap">
+          <button
+            onClick={() => setBlackHoleMode(!blackHoleMode)}
+            className="text-[11px] bg-violet-600/40 border border-violet-400/40 px-2 py-1 rounded-full"
+          >
+            🕳️ Black Hole: {blackHoleMode ? "ON" : "OFF"}
+          </button>
+        </div>
 
         {isTutor && (
           <div className="flex gap-2 mt-2 flex-wrap">
@@ -255,4 +299,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-              }
+}

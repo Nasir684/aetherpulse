@@ -19,6 +19,23 @@ import ProactiveAgent from "@/components/ProactiveAgent";
 import ToolsWidget from "@/components/ToolsWidget";
 import TeachMode from "@/components/TeachMode";
 
+const FEATURES = [
+  { id: "flashcards", label: "Flashcards", icon: "🃏" },
+  { id: "mcq", label: "MCQ Exam", icon: "📝" },
+  { id: "voice", label: "Voice Quiz", icon: "🎤" },
+  { id: "chapter", label: "Chapter Brain", icon: "📚" },
+  { id: "camera", label: "Live Camera", icon: "📷" },
+  { id: "screen", label: "Screen Share", icon: "🖥️" },
+  { id: "visual", label: "Visual Memory", icon: "👁️" },
+  { id: "highlight", label: "Highlight", icon: "✨" },
+  { id: "podcast", label: "Podcast", icon: "🎧" },
+  { id: "plan", label: "Study Plan", icon: "📅" },
+  { id: "oral", label: "Oral Exam", icon: "🗣️" },
+  { id: "agent", label: "Agent", icon: "🤖" },
+  { id: "tools", label: "Tools", icon: "🛠️" },
+  { id: "parent", label: "Parent Report", icon: "👨‍👩‍👦" },
+];
+
 export default function GalaxyPage() {
   const params = useParams();
   const router = useRouter();
@@ -30,8 +47,9 @@ export default function GalaxyPage() {
   const [student] = useState("Student");
   const [studentClass] = useState("Class 7");
   const [topic] = useState("");
+  const [showMenu, setShowMenu] = useState(false);
+  const [activeFeature, setActiveFeature] = useState<string | null>(null);
 
-  // 👇 Ek hi dafa sab props - TypeScript check bypass
   const p: any = { student, studentClass, topic };
 
   const send = async () => {
@@ -50,13 +68,13 @@ export default function GalaxyPage() {
       const reply = data.reply || data.answer || data.text || "No reply.";
       setMessages((prev) => [...prev, "Aether: " + reply]);
     } catch {
-      setMessages((prev) => [...prev, "⚠️ AI API not connected yet."]);
+      setMessages((prev) => [...prev, "AI API not connected yet."]);
     }
     setLoading(false);
   };
 
   const deleteGalaxy = () => {
-    if (!confirm("Is Galaxy ko delete karna hai?")) return;
+    if (!confirm("Delete this Galaxy?")) return;
     try {
       const saved = JSON.parse(localStorage.getItem("galaxies") || "[]");
       const filtered = Array.isArray(saved) ? saved.filter((g: any) => g.id !== id && g.name !== id) : [];
@@ -65,42 +83,54 @@ export default function GalaxyPage() {
     router.push("/");
   };
 
-  return (
-    <div className="min-h-screen bg-[#080b12] text-white p-4">
-      <div className="max-w-2xl mx-auto space-y-3">
-        <div className="flex items-center gap-2">
-          <Link href="/" className="text-sm text-white/50">← Back</Link>
-          {id !== "tutor" && <button onClick={deleteGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">🗑 Delete Galaxy</button>}
-        </div>
-        <h1 className="text-xl font-bold">Galaxy: {id}</h1>
-        <p className="text-xs text-white/60">{student} • {studentClass} • Ask anything.</p>
+  const openFeature = (fid: string) => {
+    setActiveFeature(fid);
+    setShowMenu(false);
+  };
 
-        <div className="space-y-2 min-h-[200px]">
-          {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet. Neeche likho.</p>}
-          {messages.map((m, i) => <div key={i} className="bg-white/10 p-3 rounded-xl text-sm">{m}</div>)}
-          {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Aether soch raha hai...</div>}
+  return (
+    <div className="min-h-screen bg-[#080b12] text-white p-4 pb-28">
+      <div className="max-w-2xl mx-auto">
+        <div className="flex items-center gap-2">
+          <Link href="/" className="text-sm text-white/50">Back</Link>
+          {id !== "tutor" && <button onClick={deleteGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
         </div>
-        <div className="flex gap-2">
+        <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
+        <p className="text-xs text-white/60">{student} | {studentClass}</p>
+
+        <div className="space-y-2 min-h-[200px] mt-4">
+          {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
+          {messages.map((m, i) => <div key={i} className="bg-white/10 p-3 rounded-xl text-sm">{m}</div>)}
+          {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Thinking...</div>}
+        </div>
+
+        <div className="flex gap-2 mt-4">
           <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none" />
           <button onClick={send} disabled={loading} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50">{loading ? "..." : "Send"}</button>
         </div>
-        <button onClick={() => setTeach(true)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">🎓 Teach Me</button>
 
-        {/* ASTRA Features - Sab alag files se, ek hi props object */}
-        <Flashcards {...p} />
-        <MCQExam {...p} />
-        <VoiceQuiz {...p} />
-        <ChapterBrain {...p} />
-        <LiveCamera {...p} />
-        <ScreenShare {...p} />
-        <VisualMemory {...p} />
-        <HighlightCam {...p} />
-        <Podcast {...p} />
-        <StudyPlan {...p} />
-        <OralMockExam {...p} />
-        <ProactiveAgent {...p} />
-        <ToolsWidget {...p} />
-        <ParentReport {...p} />
+        <button onClick={() => setTeach(true)} className="mt-3 text-[11px] bg-white/10 px-3 py-1 rounded-full">Teach Me</button>
+
+        {/* Active Feature - Only One Open At A Time, Same Page */}
+        {activeFeature && (
+          <div className="mt-4">
+            <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
+            {activeFeature === "flashcards" && <Flashcards {...p} />}
+            {activeFeature === "mcq" && <MCQExam {...p} />}
+            {activeFeature === "voice" && <VoiceQuiz {...p} />}
+            {activeFeature === "chapter" && <ChapterBrain {...p} />}
+            {activeFeature === "camera" && <LiveCamera {...p} />}
+            {activeFeature === "screen" && <ScreenShare {...p} />}
+            {activeFeature === "visual" && <VisualMemory {...p} />}
+            {activeFeature === "highlight" && <HighlightCam {...p} />}
+            {activeFeature === "podcast" && <Podcast {...p} />}
+            {activeFeature === "plan" && <StudyPlan {...p} />}
+            {activeFeature === "oral" && <OralMockExam {...p} />}
+            {activeFeature === "agent" && <ProactiveAgent {...p} />}
+            {activeFeature === "tools" && <ToolsWidget {...p} />}
+            {activeFeature === "parent" && <ParentReport {...p} />}
+          </div>
+        )}
 
         {teach && (
           <TeachMode
@@ -112,6 +142,36 @@ export default function GalaxyPage() {
           />
         )}
       </div>
+
+      {/* Single Floating Button */}
+      <button
+        onClick={() => setShowMenu(!showMenu)}
+        className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40"
+      >
+        {showMenu ? "X" : "+"}
+      </button>
+
+      {/* Vertical Popup Menu - Same Page, No Navigation */}
+      {showMenu && (
+        <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
+          <div
+            className="absolute bottom-24 right-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-xs text-white/50 px-2 py-1">Tools</p>
+            {FEATURES.map((f) => (
+              <button
+                key={f.id}
+                onClick={() => openFeature(f.id)}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm"
+              >
+                <span>{f.icon}</span>
+                <span>{f.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

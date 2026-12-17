@@ -2,146 +2,115 @@
 "use client";
 import { useState } from "react";
 
-type MCQ = { q: string; options: string[]; answer: number; explain?: string };
+type Q = { q: string; options: string[]; answer: number; explain?: string };
 
 export default function MCQExam(props: any) {
   const student = props?.student || "Student";
   const studentClass = props?.studentClass || "Class 7";
   const topicProp = props?.topic || "";
   const [topic, setTopic] = useState(topicProp);
-  const [mcqs, setMcqs] = useState<MCQ[]>([]);
-  const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [score, setScore] = useState(0);
-  const [done, setDone] = useState(false);
+  const [questions, setQuestions] = useState<Q[]>([]);
+  const [answers, setAnswers] = useState<number[]>([]);
+  const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
 
   const generate = async () => {
-    const t = topic.trim() || "Science";
+    const t = topic.trim() || "Photosynthesis";
     setLoading(true);
+    setSubmitted(false);
     try {
-      const res = await fetch("/api/quiz", {
+      const res = await fetch("/api/mcq", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic: t, studentClass, student, count: 5 }),
       });
       const data = await res.json();
-      let list: MCQ[] = [];
-      if (Array.isArray(data?.mcqs)) {
-        list = data.mcqs.map((c: any) => ({
-          q: c.q || c.question || "",
-          options: Array.isArray(c.options) ? c.options : [],
-          answer: typeof c.answer === "number" ? c.answer : 0,
-          explain: c.explain || c.explanation || "",
-        })).filter((c: MCQ) => c.q && c.options.length === 4);
-      }
-      // 👇 Agar /api/quiz alag naam se deta hai - quiz / questions
-      if (!list.length && Array.isArray(data?.quiz)) {
-        list = data.quiz.map((c: any) => ({
-          q: c.q || c.question || "",
-          options: Array.isArray(c.options) ? c.options : [],
-          answer: typeof c.answer === "number" ? c.answer : 0,
-          explain: c.explain || c.explanation || "",
-        })).filter((c: MCQ) => c.q && c.options.length === 4);
-      }
-      if (!list.length && Array.isArray(data?.questions)) {
-        list = data.questions.map((c: any) => ({
-          q: c.q || c.question || "",
-          options: Array.isArray(c.options) ? c.options : [],
-          answer: typeof c.answer === "number" ? c.answer : 0,
-          explain: c.explain || c.explanation || "",
-        })).filter((c: MCQ) => c.q && c.options.length === 4);
+      let list: Q[] = [];
+      if (Array.isArray(data?.questions)) {
+        list = data.questions.map((x: any) => ({
+          q: x.q || x.question || "",
+          options: x.options || x.choices || [],
+          answer: x.answer ?? x.correctIndex ?? 0,
+          explain: x.explain || x.explanation || "",
+        })).filter((x: Q) => x.q && x.options.length >= 2);
       }
       if (!list.length) {
         list = [
-          { q: `${t} ka main concept kya hai?`, options: ["Basic definition", "Galat concept", "Ulta concept", "Koi taluq nahi"], answer: 0, explain: "Basic definition hi sahi hai." },
-          { q: `${t} ki example kaunsi hai?`, options: ["Galat example", "Sahi example", "Ulti example", "Koi nahi"], answer: 1, explain: "Rozana wali example sahi hai." },
-          { q: `${t} kis kaam aata hai?`, options: ["Kisi kaam nahi", "Exam + Real life", "Sirf exam", "Sirf book"], answer: 1, explain: "Exam + Real life dono me kaam aata hai." },
-          { q: `${t} ka rule kya hai?`, options: ["Rule A", "Rule B (Sahi)", "Rule C", "Rule D"], answer: 1, explain: "Rule B yaad rakho." },
-          { q: `${t} ka 1 line summary?`, options: ["Galat summary", "Galat summary 2", "Sahi summary", "Galat summary 3"], answer: 2, explain: "Apne lafzon wali summary sahi hai." },
+          { q: `What is ${t} about?`, options: ["Read chapter intro", "Skip it", "Guess", "Ask teacher"], answer: 0, explain: "Start from the chapter intro." },
+          { q: `Best way to learn ${t}?`, options: ["Practice daily", "Read once", "Ignore", "Copy"], answer: 0, explain: "Daily practice works best." },
         ];
       }
-      setMcqs(list);
-      setIndex(0);
-      setSelected(null);
-      setScore(0);
-      setDone(false);
+      setQuestions(list);
+      setAnswers(new Array(list.length).fill(-1));
     } catch {
-      setMcqs([]);
+      setQuestions([{ q: "API not connected. Try again.", options: ["OK", "Retry"], answer: 0, explain: "" }]);
+      setAnswers([-1]);
     }
     setLoading(false);
   };
 
-  const answer = (i: number) => {
-    if (selected !== null) return;
-    setSelected(i);
-    if (mcqs[index].answer === i) setScore((s) => s + 1);
-    else {
-      setScore((s) => s - 0.25);
-      // 👇 Weak Topics - Chhupa hua logic
-      try {
-        const old = JSON.parse(localStorage.getItem("aether_weak") || "[]");
-        if (!old.includes(topic)) localStorage.setItem("aether_weak", JSON.stringify([...old, topic]));
-      } catch {}
-    }
-  };
-
-  const next = () => {
-    if (index + 1 >= mcqs.length) setDone(true);
-    else { setIndex((v) => v + 1); setSelected(null); }
-  };
+  const score = questions.filter((q, i) => answers[i] === q.answer).length;
 
   if (!show) {
     return (
       <div className="bg-white/5 border border-white/10 rounded-xl p-3">
         <div className="flex justify-between items-center">
-          <p className="text-sm font-medium">📝 MCQ Exam - Board Style</p>
-          <button onClick={() => setShow(true)} className="bg-emerald-600 px-3 py-1.5 rounded-full text-xs">Open</button>
+          <p className="text-sm font-medium">MCQ Exam</p>
+          <button onClick={() => setShow(true)} className="bg-violet-600 px-3 py-1.5 rounded-full text-xs">Open</button>
         </div>
-        <p className="text-xs text-white/50 mt-1">Sahi = +1, Galat = -0.25. 5 sawal, board style.</p>
+        <p className="text-xs text-white/50 mt-1">5 questions. Test yourself.</p>
       </div>
     );
   }
 
-  const current = mcqs[index];
-
   return (
     <div className="bg-white/5 border border-white/10 rounded-xl p-3">
       <div className="flex justify-between items-center">
-        <p className="text-sm font-medium">📝 MCQ Exam</p>
+        <p className="text-sm font-medium">MCQ Exam</p>
         <button onClick={() => setShow(false)} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
       </div>
       <div className="flex gap-2 mt-2">
-        <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Topic - e.g. Light, Fractions" className="flex-1 bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
-        <button onClick={generate} disabled={loading} className="bg-emerald-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">{loading ? "Ban raha..." : "Start"}</button>
+        <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Type topic - e.g. Photosynthesis" className="flex-1 bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
+        <button onClick={generate} disabled={loading} className="bg-violet-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">{loading ? "Creating..." : "Create"}</button>
       </div>
 
-      {mcqs.length > 0 && !done && current && (
-        <div className="mt-3">
-          <p className="text-[11px] text-white/50">Q {index + 1}/{mcqs.length} | Score: {score.toFixed(2)}</p>
-          <p className="text-sm font-medium mt-1">{current.q}</p>
-          <div className="space-y-2 mt-2">
-            {current.options.map((opt, i) => (
-              <button key={i} onClick={() => answer(i)} className={`w-full text-left p-3 rounded-xl text-sm ${selected === null ? "bg-black/30" : i === current.answer ? "bg-green-600" : selected === i ? "bg-red-600" : "bg-black/30"}`}>
-                {String.fromCharCode(65 + i)}. {opt}
-              </button>
-            ))}
-          </div>
-          {selected !== null && current.explain && <p className="text-xs mt-2 text-white/70">Explain: {current.explain}</p>}
-          {selected !== null && <button onClick={next} className="mt-2 bg-white text-black px-3 py-2 rounded-full text-xs font-bold">{index + 1 >= mcqs.length ? "Finish" : "Next →"}</button>}
+      {questions.length > 0 && (
+        <div className="mt-3 space-y-3">
+          {questions.map((q, qi) => (
+            <div key={qi} className="bg-black/30 rounded-xl p-3">
+              <p className="text-sm">{qi + 1}. {q.q}</p>
+              <div className="mt-2 space-y-1.5">
+                {q.options.map((opt, oi) => {
+                  const isSelected = answers[qi] === oi;
+                  const isCorrect = submitted && oi === q.answer;
+                  const isWrong = submitted && isSelected && oi !== q.answer;
+                  return (
+                    <button
+                      key={oi}
+                      disabled={submitted}
+                      onClick={() => { const next = [...answers]; next[qi] = oi; setAnswers(next); }}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-xs ${isCorrect ? "bg-green-600/30 border border-green-500" : isWrong ? "bg-red-600/30 border border-red-500" : isSelected ? "bg-violet-600/40 border border-violet-500" : "bg-white/5 border border-white/10"}`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+              {submitted && q.explain && <p className="text-[11px] text-white/60 mt-2">Explanation: {q.explain}</p>}
+            </div>
+          ))}
+          {!submitted ? (
+            <button onClick={() => setSubmitted(true)} className="w-full bg-violet-600 py-2.5 rounded-xl text-sm font-medium">Submit</button>
+          ) : (
+            <div className="bg-violet-600/20 border border-violet-500/30 rounded-xl p-3 text-center">
+              <p className="text-sm font-medium">Score: {score} / {questions.length}</p>
+              <button onClick={() => { setSubmitted(false); setAnswers(new Array(questions.length).fill(-1)); }} className="mt-2 bg-white/10 px-3 py-1.5 rounded-full text-xs">Try Again</button>
+            </div>
+          )}
         </div>
       )}
-
-      {done && (
-        <div className="mt-3 bg-white text-black p-4 rounded-xl">
-          <p className="font-bold">Result: {score.toFixed(2)} / {mcqs.length}</p>
-          <p className="text-sm">{score >= 3 ? "🎉 Pass! Zabardast!" : "💪 Try Again - Flashcards se revise karo."}</p>
-          <button onClick={generate} className="mt-2 bg-black text-white px-3 py-1 rounded-full text-xs">Retry</button>
-        </div>
-      )}
-
-      {mcqs.length === 0 && <p className="text-xs text-white/50 mt-2">Topic likh kar Start dabao.</p>}
+      {questions.length === 0 && <p className="text-xs text-white/50 mt-2">Type a topic and press Create.</p>}
     </div>
   );
-        }
+                    }

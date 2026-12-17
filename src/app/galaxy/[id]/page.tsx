@@ -88,7 +88,7 @@ export default function GalaxyPage() {
         <Flashcards student={student} studentClass={studentClass} topic={topic} />
         <MCQExam student={student} studentClass={studentClass} topic={topic} />
         <VoiceQuiz student={student} studentClass={studentClass} topic={topic} />
-        <ChapterBrain student={student} studentClass={studentClass} topic={topic} />
+        <ChapterBrain student={student} studentClass={studentClass} />
         <LiveCamera student={student} studentClass={studentClass} />
         <ScreenShare student={student} studentClass={studentClass} />
         <VisualMemory student={student} studentClass={studentClass} />

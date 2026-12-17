@@ -40,6 +40,7 @@ export default function GalaxyPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
+  const isTutor = id === "tutor";
   const [msg, setMsg] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
   const [teach, setTeach] = useState(false);
@@ -93,7 +94,7 @@ export default function GalaxyPage() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
           <Link href="/" className="text-sm text-white/50">Back</Link>
-          {id !== "tutor" && <button onClick={deleteGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
+          {!isTutor && <button onClick={deleteGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
         </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
@@ -109,10 +110,12 @@ export default function GalaxyPage() {
           <button onClick={send} disabled={loading} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50">{loading ? "..." : "Send"}</button>
         </div>
 
-        <button onClick={() => setTeach(true)} className="mt-3 text-[11px] bg-white/10 px-3 py-1 rounded-full">Teach Me</button>
+        {isTutor && (
+          <button onClick={() => setTeach(true)} className="mt-3 text-[11px] bg-white/10 px-3 py-1 rounded-full">Teach Me</button>
+        )}
 
-        {/* Active Feature - Only One Open At A Time, Same Page */}
-        {activeFeature && (
+        {/* Active Feature - Tutor Only, Same Page */}
+        {isTutor && activeFeature && (
           <div className="mt-4">
             <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
             {activeFeature === "flashcards" && <Flashcards {...p} />}
@@ -132,7 +135,7 @@ export default function GalaxyPage() {
           </div>
         )}
 
-        {teach && (
+        {isTutor && teach && (
           <TeachMode
             steps={[
               { id: "ask-box", title: "Ask Anything", text: "Type your question here", speak: "Type your question here" },
@@ -143,16 +146,18 @@ export default function GalaxyPage() {
         )}
       </div>
 
-      {/* Single Floating Button */}
-      <button
-        onClick={() => setShowMenu(!showMenu)}
-        className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40"
-      >
-        {showMenu ? "X" : "+"}
-      </button>
+      {/* Single Floating Button - Tutor Only */}
+      {isTutor && (
+        <button
+          onClick={() => setShowMenu(!showMenu)}
+          className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40"
+        >
+          {showMenu ? "X" : "+"}
+        </button>
+      )}
 
-      {/* Vertical Popup Menu - Same Page, No Navigation */}
-      {showMenu && (
+      {/* Vertical Popup Menu - Tutor Only, Same Page */}
+      {isTutor && showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
           <div
             className="absolute bottom-24 right-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl"

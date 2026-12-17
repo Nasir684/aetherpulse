@@ -2,6 +2,18 @@
 import { create } from "zustand";
 import type { Galaxy, Message, MemoryItem, Mission, BlackHoleResult } from "@/types";
 import { loadPersisted, savePersisted, uid } from "@/lib/storage";
+import { isThinkMode, thinkPrompt } from "@/lib/thinkModePro";
+import { isDeepSearchPro, deepSearchPrompt } from "@/lib/deepSearchPro";
+import { isNewsBrief, newsBriefPrompt } from "@/lib/newsBriefPro";
+import { isVoiceConversation, voiceConversationPrompt, speakText } from "@/lib/voiceConversationPro";
+import { isFileAnalysis, fileAnalysisPrompt } from "@/lib/fileAnalysisPro";
+import { isLinkSummary, linkSummaryPrompt, extractUrl } from "@/lib/linkSummaryPro";
+import { isDataAnalysis, dataAnalysisPrompt } from "@/lib/dataAnalysisPro";
+import { isMemorySave, saveMemoryPro, loadMemoryPro } from "@/lib/memoryPro";
+import { isReminder, saveReminderPro } from "@/lib/tasksRemindersPro";
+import { isCanvasEdit, canvasEditPrompt } from "@/lib/canvasEditPro";
+import { isTranslate, translatePrompt } from "@/lib/translatePro";
+import { isImageEdit, imageEditPrompt } from "@/lib/imageEditPro";
 
 type State = {
   galaxies: Galaxy[];
@@ -58,6 +70,21 @@ function isTruthCheckRequest(text: string) {
   );
 }
 
+function proPromptFor(galaxyId: string, clean: string) {
+  if (galaxyId === "tutor") return "";
+  if (isImageEdit(clean)) return imageEditPrompt(clean);
+  if (isDeepSearchPro(clean)) return deepSearchPrompt(clean);
+  if (isNewsBrief(clean)) return newsBriefPrompt(clean);
+  if (isLinkSummary(clean)) return linkSummaryPrompt(extractUrl(clean), clean);
+  if (isFileAnalysis(clean)) return fileAnalysisPrompt(clean, clean);
+  if (isDataAnalysis(clean)) return dataAnalysisPrompt(clean, clean);
+  if (isThinkMode(clean)) return thinkPrompt(clean);
+  if (isCanvasEdit(clean)) return canvasEditPrompt(clean, clean);
+  if (isTranslate(clean)) return translatePrompt(clean);
+  if (isVoiceConversation(clean)) return voiceConversationPrompt(clean);
+  return "";
+}
+
 export const useAether = create<State>((set, get) => ({
   galaxies: DEFAULT_GALAXIES,
   messages: [],
@@ -102,12 +129,29 @@ export const useAether = create<State>((set, get) => ({
     const userMsg: Message = { id: uid(), galaxyId, role: "user", text: clean, createdAt: Date.now() };
     set(s => ({ messages: [...s.messages, userMsg] }));
     get().persist();
+    if (galaxyId !== "tutor" && isMemorySave(clean)) {
+      saveMemoryPro(clean);
+      const reply = "Saved to Memory Pro.";
+      const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: reply, createdAt: Date.now(), source: "local" };
+      set(s => ({ messages: [...s.messages, aiMsg] }));
+      get().persist();
+      return reply;
+    }
+    if (galaxyId !== "tutor" && isReminder(clean)) {
+      saveReminderPro(clean);
+      const reply = "Saved to Tasks and Reminders Pro.";
+      const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: reply, createdAt: Date.now(), source: "local" };
+      set(s => ({ messages: [...s.messages, aiMsg] }));
+      get().persist();
+      return reply;
+    }
     const mems = get().memories.filter(m => m.active);
     const memoryText = mems.map(m => `- [${m.category}] ${m.text}`).join("\n");
     const history = get().messages.filter(m => m.galaxyId === galaxyId).slice(-10).map(m => ({ role: m.role, text: m.text }));
     const writing = isWritingRequest(clean);
     const truthCheck = isTruthCheckRequest(clean);
-    const effectiveMode = truthCheck ? "blackhole" : (galaxyId === "tutor" ? "chat" : (writing ? "chat" : mode));
+    const proPrompt = proPromptFor(galaxyId, clean);
+    const effectiveMode = truthCheck ? "blackhole" : (galaxyId === "tutor" ? "chat" : (proPrompt ? "chat" : (writing ? "chat" : mode)));
     const detectLangForAI = (txt: string) => {
       if (/[\u0600-\u06FF]/.test(txt)) return "Urdu script";
       const t = txt.toLowerCase();
@@ -118,6 +162,7 @@ export const useAether = create<State>((set, get) => ({
     const userLang = detectLangForAI(clean);
     const nowPK = new Date().toLocaleString("en-PK", { timeZone: "Asia/Karachi", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
     const followInstruction = `CURRENT TIME IN PAKISTAN: ${nowPK}. If user asks what time is it, answer with this exact time. Never say you don't know the time.
+${proPrompt ? `PRO MODE ACTIVE - FOLLOW THIS FIRST:\n${proPrompt}\n` : ""}
 LANGUAGE RULE - VERY IMPORTANT:
 - User language is: ${userLang}
 - Reply in EXACTLY the same language as the user.
@@ -154,12 +199,11 @@ CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
 - If user asks for Video: Return a full video script: Scene 1, Scene 2, Narration, Visuals. Say "This script can be used in CapCut to make video."`;
     try {
       if (effectiveMode === "chat") {
-        // --- REDIS: Send student info so Gemini + Redis cache are per-student ---
         const studentName = typeof window !== "undefined" ? (localStorage.getItem("aether_student_name") || "Nishaal") : "Nishaal";
         const studentClass = typeof window !== "undefined" ? (localStorage.getItem("aether_student_class") || "Class 1") : "Class 1";
         const level = typeof window !== "undefined" ? (localStorage.getItem(`aether_level_${studentName.toLowerCase().replace(/\s+/g, "_")}`) || localStorage.getItem("aether_level") || "1") : "1";
         const myMemory = typeof window !== "undefined" ? (localStorage.getItem(`aether_memory_${studentName.toLowerCase().replace(/\s+/g, "_")}`) || "") : "";
-        const combinedMemory = [memoryText, myMemory ? `My Memory (Per Student): ${myMemory}` : ""].filter(Boolean).join("\n");
+        const combinedMemory = [memoryText, loadMemoryPro(), myMemory ? `My Memory (Per Student): ${myMemory}` : ""].filter(Boolean).join("\n");
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -170,6 +214,7 @@ CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
           const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: data.text, createdAt: Date.now(), source: "ai" };
           set(s => ({ messages: [...s.messages, aiMsg] }));
           get().persist();
+          if (galaxyId !== "tutor" && isVoiceConversation(clean)) speakText(data.text);
           return data.text as string;
         } else {
           const errMsg: Message = { id: uid(), galaxyId, role: "assistant", text: `API ERROR: ${data?.error || "Unknown error"}\n\nScreenshot this.`, createdAt: Date.now(), source: "local" };

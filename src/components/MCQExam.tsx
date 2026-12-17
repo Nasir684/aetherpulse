@@ -60,7 +60,14 @@ export default function MCQExam(props: any) {
     if (selected !== null) return;
     setSelected(i);
     if (mcqs[index].answer === i) setScore((s) => s + 1);
-    else setScore((s) => s - 0.25);
+    else {
+      setScore((s) => s - 0.25);
+      // 👇 Weak Topics - Chhupa hua logic
+      try {
+        const old = JSON.parse(localStorage.getItem("aether_weak") || "[]");
+        if (!old.includes(topic)) localStorage.setItem("aether_weak", JSON.stringify([...old, topic]));
+      } catch {}
+    }
   };
 
   const next = () => {

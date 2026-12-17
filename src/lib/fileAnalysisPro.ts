@@ -1,10 +1,15 @@
 export function isFileAnalysis(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "file analysis",
     "analyze this file",
     "analyse this file",
+    "analyze file",
+    "analyse file",
     "summarize this pdf",
     "summarise this pdf",
+    "pdf analysis",
+    "document analysis",
     "explain this document",
     "read this file",
   ];

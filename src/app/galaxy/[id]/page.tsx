@@ -31,6 +31,14 @@ export default function GalaxyPage() {
   // Black Hole Mode
   const [blackHoleMode, setBlackHoleMode] = useState(false);
 
+  // Homework + Parent Setup
+  const [homeworkOn, setHomeworkOn] = useState(false);
+  const [showParent, setShowParent] = useState(false);
+  const [parentPin, setParentPin] = useState("");
+  const [savedPin, setSavedPin] = useState("");
+  const [safeMode, setSafeMode] = useState(true);
+  const [timeLimit, setTimeLimit] = useState("60");
+
   const getLevelLabel = () => {
     if (level <= 2) return "Class 1-5";
     if (level <= 4) return "Class 6-8";
@@ -58,6 +66,19 @@ export default function GalaxyPage() {
     router.push("/");
   };
 
+  const saveParentSettings = () => {
+    if (parentPin.length < 4) {
+      alert("PIN 4 digits ka hona chahiye");
+      return;
+    }
+    setSavedPin(parentPin);
+    try {
+      localStorage.setItem("aether_parent", JSON.stringify({ pin: parentPin, safeMode, timeLimit }));
+    } catch {}
+    alert("Parent Setup Saved! Safe Mode: " + (safeMode ? "ON" : "OFF") + " | Time: " + timeLimit + " min");
+    setShowParent(false);
+  };
+
   const sendWithText = async (text: string) => {
     if (!text.trim() || loading) return;
     const userMsg = text;
@@ -74,6 +95,8 @@ export default function GalaxyPage() {
           socratic: socraticOn,
           boardExam: boardExam,
           blackHole: blackHoleMode,
+          homework: homeworkOn,
+          safeMode: safeMode,
           level: level,
           memory: myMemory,
           history: messages.slice(-6),
@@ -84,6 +107,9 @@ export default function GalaxyPage() {
 
       const data = await res.json();
       let reply = data.reply || data.answer || data.text || "No reply from AI.";
+      if (homeworkOn) {
+        reply = "📚 Homework Help (Step-by-step, direct answer nahi): " + reply;
+      }
       if (blackHoleMode) {
         reply = "🕳️ Truth Check: " + reply + " | Source check: Agar ye fact hai to 2 sources se verify karo - Google / Book.";
       }
@@ -170,6 +196,12 @@ export default function GalaxyPage() {
           </p>
         )}
 
+        {homeworkOn && (
+          <p className="text-[11px] text-amber-300 mt-2">
+            📚 Homework Mode ON - Step-by-step help, direct answer nahi milega
+          </p>
+        )}
+
         <div className="flex gap-2 mt-2 flex-wrap">
           <button
             onClick={() => setBlackHoleMode(!blackHoleMode)}
@@ -177,7 +209,59 @@ export default function GalaxyPage() {
           >
             🕳️ Black Hole: {blackHoleMode ? "ON" : "OFF"}
           </button>
+          <button
+            onClick={() => setHomeworkOn(!homeworkOn)}
+            className="text-[11px] bg-amber-600/40 border border-amber-400/40 px-2 py-1 rounded-full"
+          >
+            📚 Homework: {homeworkOn ? "ON" : "OFF"}
+          </button>
+          <button
+            onClick={() => setShowParent(!showParent)}
+            className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
+          >
+            👨‍👩‍👦 Parent Setup {savedPin ? "✓" : ""}
+          </button>
         </div>
+
+        {showParent && (
+          <div className="mt-2 bg-white/5 p-3 rounded-xl">
+            <p className="text-sm font-bold">👨‍👩‍👦 Parent Setup</p>
+            <p className="text-xs text-white/60 mt-1">Parent PIN (4 digits)</p>
+            <input
+              value={parentPin}
+              onChange={(e) => setParentPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
+              placeholder="1234"
+              inputMode="numeric"
+              className="w-full mt-1 bg-white/10 rounded-lg px-3 py-2 text-sm outline-none"
+            />
+            <div className="flex gap-2 mt-2 flex-wrap">
+              <button
+                onClick={() => setSafeMode(!safeMode)}
+                className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
+              >
+                Safe Mode: {safeMode ? "ON" : "OFF"}
+              </button>
+              <select
+                value={timeLimit}
+                onChange={(e) => setTimeLimit(e.target.value)}
+                className="text-[11px] bg-white/10 px-2 py-1 rounded-full text-white"
+              >
+                <option value="30" className="text-black">30 min</option>
+                <option value="60" className="text-black">60 min</option>
+                <option value="120" className="text-black">120 min</option>
+              </select>
+              <button
+                onClick={saveParentSettings}
+                className="text-[11px] bg-white text-black px-3 py-1 rounded-full font-bold"
+              >
+                Save
+              </button>
+            </div>
+            {savedPin && (
+              <p className="text-[11px] text-green-300 mt-1">✓ Saved - Safe: {safeMode ? "ON" : "OFF"} | Time: {timeLimit} min</p>
+            )}
+          </div>
+        )}
 
         {isTutor && (
           <div className="flex gap-2 mt-2 flex-wrap">
@@ -275,7 +359,7 @@ export default function GalaxyPage() {
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-            placeholder={socraticOn ? "Soch kar jawab likho..." : "Ask anything..."}
+            placeholder={socraticOn ? "Soch kar jawab likho..." : homeworkOn ? "Homework sawal likho..." : "Ask anything..."}
             className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none"
           />
           <button
@@ -299,4 +383,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-}
+        }

@@ -22,6 +22,18 @@ import { isDeepResearch, deepResearchPrompt } from "@/lib/deepResearch";
 import { isImageCreate, createImage } from "@/lib/imageCreate";
 import { isBlackHole, blackHolePrompt } from "@/lib/blackHolePro";
 import { isCoding, isCreatorPro, codingPrompt, creatorProPrompt } from "@/lib/creatorPro";
+import { isThinkMode, thinkPrompt } from "@/lib/thinkModePro";
+import { isDeepSearchPro, deepSearchPrompt } from "@/lib/deepSearchPro";
+import { isNewsBrief, newsBriefPrompt } from "@/lib/newsBriefPro";
+import { isVoiceConversation, voiceConversationPrompt, speakText } from "@/lib/voiceConversationPro";
+import { isFileAnalysis, fileAnalysisPrompt } from "@/lib/fileAnalysisPro";
+import { isLinkSummary, linkSummaryPrompt, extractUrl } from "@/lib/linkSummaryPro";
+import { isDataAnalysis, dataAnalysisPrompt } from "@/lib/dataAnalysisPro";
+import { isMemorySave, saveMemoryPro, loadMemoryPro } from "@/lib/memoryPro";
+import { isReminder, saveReminderPro } from "@/lib/tasksRemindersPro";
+import { isCanvasEdit, canvasEditPrompt } from "@/lib/canvasEditPro";
+import { isTranslate, translatePrompt } from "@/lib/translatePro";
+import { isImageEdit, imageEditPrompt } from "@/lib/imageEditPro";
 
 const FEATURES = [
   { id: "flashcards", label: "Flashcards", icon: "🃏" },
@@ -49,25 +61,21 @@ export default function GalaxyPage() {
   const [messages, setMessages] = useState<string[]>([]);
   const [teach, setTeach] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [student] = useState("Student");
-  const [studentClass] = useState("Class 7");
+  const [student] = useState(isTutor ? "Student" : "Nasir Khan");
+  const [studentClass] = useState(isTutor ? "Class 7" : "Adult Pro");
   const [topic] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-
   const p: any = { student, studentClass, topic };
 
   useEffect(() => {
     try {
       const pendingText = localStorage.getItem(`aether_pending_${id}`);
       const pendingImage = localStorage.getItem(`aether_pending_image_${id}`);
-      if (pendingText) {
-        setMsg(pendingText);
-        localStorage.removeItem(`aether_pending_${id}`);
-      }
+      if (pendingText) { setMsg(pendingText); localStorage.removeItem(`aether_pending_${id}`); }
       if (pendingImage) setAttachedImage(pendingImage);
     } catch {}
   }, [id]);
@@ -105,45 +113,56 @@ export default function GalaxyPage() {
     setAttachedImage(null);
     setLoading(true);
     try {
+      if (!isTutor && !imageToSend && isMemorySave(rawMsg)) {
+        saveMemoryPro(rawMsg);
+        setMessages((prev) => [...prev, "Memory Pro: Saved."]);
+        setLoading(false);
+        return;
+      }
+      if (!isTutor && !imageToSend && isReminder(rawMsg)) {
+        saveReminderPro(rawMsg);
+        setMessages((prev) => [...prev, "Tasks Pro: Saved."]);
+        setLoading(false);
+        return;
+      }
       if (!isTutor && !imageToSend && isImageCreate(rawMsg)) {
         const result = await createImage(rawMsg);
         setMessages((prev) => [...prev, "Image: " + result]);
         setLoading(false);
         return;
       }
-
       let mode = "chat";
       let userMsg = rawMsg;
       let label = "Aether: ";
-
       if (!isTutor && !imageToSend) {
-        if (isBlackHole(rawMsg)) {
-          mode = "black-hole";
-          userMsg = blackHolePrompt(rawMsg);
-          label = "Black Hole:\n";
-        } else if (isCoding(rawMsg)) {
-          mode = "coding";
-          userMsg = codingPrompt(rawMsg);
-          label = "Coding Pro:\n";
-        } else if (isCreatorPro(rawMsg)) {
-          mode = "creator-pro";
-          userMsg = creatorProPrompt(rawMsg);
-          label = "Creator Pro:\n";
-        } else if (isDeepResearch(rawMsg)) {
-          mode = "deep-research";
-          userMsg = deepResearchPrompt(rawMsg);
-          label = "Deep Research:\n";
-        }
+        if (isBlackHole(rawMsg)) { mode = "black-hole"; userMsg = blackHolePrompt(rawMsg); label = "Black Hole:\n"; }
+        else if (isCoding(rawMsg)) { mode = "coding"; userMsg = codingPrompt(rawMsg); label = "Coding Pro:\n"; }
+        else if (isCreatorPro(rawMsg)) { mode = "creator-pro"; userMsg = creatorProPrompt(rawMsg); label = "Creator Pro:\n"; }
+        else if (isDeepResearch(rawMsg)) { mode = "deep-research"; userMsg = deepResearchPrompt(rawMsg); label = "Deep Research:\n"; }
+        else if (isImageEdit(rawMsg)) { mode = "pro-image-edit"; userMsg = imageEditPrompt(rawMsg); label = "Image Edit Pro:\n"; }
+        else if (isDeepSearchPro(rawMsg)) { mode = "pro-deep-search"; userMsg = deepSearchPrompt(rawMsg); label = "DeepSearch Pro:\n"; }
+        else if (isNewsBrief(rawMsg)) { mode = "pro-news"; userMsg = newsBriefPrompt(rawMsg); label = "News Brief:\n"; }
+        else if (isLinkSummary(rawMsg)) { mode = "pro-link"; userMsg = linkSummaryPrompt(extractUrl(rawMsg), rawMsg); label = "Link Summary:\n"; }
+        else if (isFileAnalysis(rawMsg)) { mode = "pro-file"; userMsg = fileAnalysisPrompt(rawMsg, rawMsg); label = "File Analysis:\n"; }
+        else if (isDataAnalysis(rawMsg)) { mode = "pro-data"; userMsg = dataAnalysisPrompt(rawMsg, rawMsg); label = "Data Analysis:\n"; }
+        else if (isThinkMode(rawMsg)) { mode = "pro-think"; userMsg = thinkPrompt(rawMsg); label = "Think Mode:\n"; }
+        else if (isCanvasEdit(rawMsg)) { mode = "pro-canvas"; userMsg = canvasEditPrompt(rawMsg, rawMsg); label = "Canvas Edit:\n"; }
+        else if (isTranslate(rawMsg)) { mode = "pro-translate"; userMsg = translatePrompt(rawMsg); label = "Translate Pro:\n"; }
+        else if (isVoiceConversation(rawMsg)) { mode = "pro-voice"; userMsg = voiceConversationPrompt(rawMsg); label = "Voice Conversation:\n"; }
       }
-
+      const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
+      const instruction = isPro
+        ? "You are Aether Pro for adults. User is Nasir Khan, founder and teacher. Never call user Student. Never mention Class 7. No kid tone. Follow the Pro prompt in message exactly. Do not add Sources unless Pro prompt asks for Sources."
+        : undefined;
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg, galaxyId: id, student, studentClass, mode, image: imageToSend || undefined }),
+        body: JSON.stringify({ message: userMsg, prompt: userMsg, galaxyId: id, student, studentClass, mode, proMode: isPro, instruction, memory: isTutor ? undefined : loadMemoryPro(), image: imageToSend || undefined }),
       });
       const data = await res.json();
       const reply = data.text || data.reply || data.answer || data.error || "No reply.";
       setMessages((prev) => [...prev, label + reply]);
+      if (!isTutor && isVoiceConversation(rawMsg)) speakText(reply);
       try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {}
     } catch {
       setMessages((prev) => [...prev, "AI API not connected yet."]);
@@ -161,10 +180,7 @@ export default function GalaxyPage() {
     router.push("/");
   };
 
-  const openFeature = (fid: string) => {
-    setActiveFeature(fid);
-    setShowMenu(false);
-  };
+  const openFeature = (fid: string) => { setActiveFeature(fid); setShowMenu(false); };
 
   return (
     <div className="min-h-screen bg-[#080b12] text-white p-4 pb-28">
@@ -175,27 +191,23 @@ export default function GalaxyPage() {
         </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
-
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
           {messages.map((m, i) => <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">{m}</div>)}
           {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Thinking...</div>}
         </div>
-
         {showCamera && (
           <div className="mt-4">
             <button onClick={() => setShowCamera(false)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Camera</button>
             <LiveCamera {...p} />
           </div>
         )}
-
         {attachedImage && (
           <div className="mt-4 relative w-28 h-28">
             <img src={attachedImage} alt="Attached" className="w-28 h-28 object-cover rounded-xl border border-white/20" />
             <button onClick={() => { setAttachedImage(null); try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {} }} className="absolute -top-2 -right-2 bg-red-600 w-6 h-6 rounded-full text-xs">X</button>
           </div>
         )}
-
         <div className="flex gap-2 mt-4 items-center">
           <input type="file" ref={fileRef} accept="image/*" onChange={handleFile} className="hidden" />
           <button onClick={() => fileRef.current?.click()} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Attach Photo">📎</button>
@@ -203,11 +215,7 @@ export default function GalaxyPage() {
           <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none min-w-0" />
           <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
         </div>
-
-        {isTutor && (
-          <button onClick={() => setTeach(true)} className="mt-3 text-[11px] bg-white/10 px-3 py-1 rounded-full">Teach Me</button>
-        )}
-
+        {isTutor && <button onClick={() => setTeach(true)} className="mt-3 text-[11px] bg-white/10 px-3 py-1 rounded-full">Teach Me</button>}
         {isTutor && activeFeature && (
           <div className="mt-4">
             <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
@@ -227,32 +235,23 @@ export default function GalaxyPage() {
             {activeFeature === "parent" && <ParentReport {...p} />}
           </div>
         )}
-
         {isTutor && teach && (
-          <TeachMode
-            steps={[
-              { id: "ask-box", title: "Ask Anything", text: "Type your question here", speak: "Type your question here" },
-              { id: "mic-btn", title: "Speak", text: "Tap mic to speak", speak: "Tap mic to speak" },
-            ]}
-            onDone={() => setTeach(false)}
-          />
+          <TeachMode steps={[
+            { id: "ask-box", title: "Ask Anything", text: "Type your question here", speak: "Type your question here" },
+            { id: "mic-btn", title: "Speak", text: "Tap mic to speak", speak: "Tap mic to speak" },
+          ]} onDone={() => setTeach(false)} />
         )}
       </div>
-
       {isTutor && (
-        <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">
-          {showMenu ? "X" : "+"}
-        </button>
+        <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">{showMenu ? "X" : "+"}</button>
       )}
-
       {isTutor && showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
           <div className="absolute bottom-24 right-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
             <p className="text-xs text-white/50 px-2 py-1">Tools</p>
             {FEATURES.map((f) => (
               <button key={f.id} onClick={() => openFeature(f.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm">
-                <span>{f.icon}</span>
-                <span>{f.label}</span>
+                <span>{f.icon}</span><span>{f.label}</span>
               </button>
             ))}
           </div>
@@ -260,4 +259,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-                                         }
+   }

@@ -2,12 +2,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import TeachMode from "@/components/TeachMode";
 
 export default function GalaxyPage() {
   const params = useParams();
   const id = params.id as string;
   const [msg, setMsg] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
+  const [teach, setTeach] = useState(false);
 
   const send = () => {
     if (!msg.trim()) return;
@@ -23,6 +25,13 @@ export default function GalaxyPage() {
         </Link>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">Ask anything.</p>
+
+        <button
+          onClick={() => setTeach(true)}
+          className="mt-3 text-[11px] bg-white/10 px-2 py-1 rounded-full"
+        >
+          🎓 Teach Me
+        </button>
 
         <div className="mt-4 space-y-2 min-h-[300px]">
           {messages.length === 0 && (
@@ -50,6 +59,16 @@ export default function GalaxyPage() {
             Send
           </button>
         </div>
+
+        {teach && (
+          <TeachMode
+            steps={[
+              { id: "ask-box", title: "Ask Anything", text: "Type your question here", speak: "Type your question here" },
+              { id: "mic-btn", title: "Speak", text: "Tap mic to speak", speak: "Tap mic to speak" },
+            ]}
+            onDone={() => setTeach(false)}
+          />
+        )}
       </div>
     </div>
   );

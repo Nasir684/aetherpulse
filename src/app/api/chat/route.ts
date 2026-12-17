@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const msg = clean(body.message || body.parentA || body.prompt || "");
+    const rawMsg = clean(body.rawMessage || msg);
     const memory = clean(body.memory || body.parentB || "");
     const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const instruction = String(body.instruction || "");
@@ -142,10 +143,10 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     const needsProof = !isGreeting && !isPersonal && !isWriting && msg.length > 8 && (!isAdultMode || needsSources);
     if (needsProof) {
       try {
-        const proof = await searchTavily(msg);
+        const proof = await searchTavily(rawMsg.slice(0, 200));
         if (proof) {
-          proofText = proof.answer || "";
-          proofSources = proof.sources || [];
+          proofText = (proof.answer || "").slice(0, 4000);
+          proofSources = (proof.sources || []).slice(0, 5);
         }
       } catch {}
     }
@@ -284,4 +285,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-          }
+        }

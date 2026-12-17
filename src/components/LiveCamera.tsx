@@ -1,83 +1,75 @@
-// src/components/LiveCamera.tsx - FIXED
+// src/components/LiveCamera.tsx
 "use client";
-import { useRef, useState } from "react";
+import { useState, useRef } from "react";
 
-export default function LiveCamera({ student, studentClass }: { student: string; studentClass: string }) {
+export default function LiveCamera(props: any) {
+  const [show, setShow] = useState(false);
+  const [active, setActive] = useState(false);
+  const [result, setResult] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [on, setOn] = useState(false);
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [loading, setLoading] = useState(false);
+  const streamRef = useRef<any>(null);
 
-  async function start() {
+  const start = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
-      }
-      setOn(true);
-    } catch { alert("Camera permission do - Chrome mein Allow dabao"); }
-  }
-
-  function stop() {
-    const v = videoRef.current;
-    if (v) {
-      const s = v.srcObject as MediaStream | null;
-      s?.getTracks().forEach(t => t.stop());
-      v.srcObject = null;
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setActive(true);
+    } catch {
+      setResult("Camera permission denied. Allow camera and try again.");
     }
-    setOn(false);
-  }
+  };
 
-  function capture(): string | null {
-    const v = videoRef.current;
-    if (!v || v.readyState < 2 || v.videoWidth === 0) {
-      alert("Camera abhi load ho raha hai, 1 sec ruk kar dobara dabao");
-      return null;
-    }
-    const c = document.createElement("canvas");
-    c.width = 480; c.height = 360;
-    c.getContext("2d")!.drawImage(v, 0, 0, 480, 360);
-    return c.toDataURL("image/jpeg", 0.7);
-  }
+  const stop = () => {
+    try { streamRef.current?.getTracks().forEach((t: any) => t.stop()); } catch {}
+    setActive(false);
+  };
 
-  async function ask() {
-    const frame = capture(); if (!frame) return;
-    setLoading(true); setAnswer("");
-    try {
-      const res = await fetch("/api/live-camera", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ frame, question: question || "Ye kya hai? Samjhao", studentClass, mode: "camera" }) });
-      const d = await res.json();
-      setAnswer(d.ok ? d.text : "❌ " + d.error);
-    } catch { setAnswer("❌ Network fail, dobara try karo"); }
-    setLoading(false);
-  }
+  const capture = () => {
+    if (!videoRef.current) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = videoRef.current.videoWidth;
+    canvas.height = videoRef.current.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(videoRef.current, 0, 0);
+    const image = canvas.toDataURL("image/jpeg", 0.8);
+    setResult("Photo captured. Ask your question about this image in chat.");
+    try { localStorage.setItem("aether_last_photo", image); } catch {}
+  };
 
-  async function saveToMemory() {
-    const frame = capture(); if (!frame) return;
-    const label = prompt("Is cheez ka naam kya hai? e.g. Meri Glasses");
-    if (!label) return;
-    await fetch("/api/visual-memory", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student, label, desc: answer.slice(0, 100), frame }) });
-    alert(`✅ Yaad kar liya: ${label}`);
+  if (!show) {
+    return (
+      <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+        <div className="flex justify-between items-center">
+          <p className="text-sm font-medium">Live Camera</p>
+          <button onClick={() => setShow(true)} className="bg-violet-600 px-3 py-1.5 rounded-full text-xs">Open</button>
+        </div>
+        <p className="text-xs text-white/50 mt-1">Point camera at book, capture, ask.</p>
+      </div>
+    );
   }
 
   return (
-    <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
-      <p className="text-sm font-medium">📷 Live Camera - Point & Ask</p>
-      <p className="text-[11px] text-white/50 mb-2">Camera on karo, kisi cheez par point karo, poocho - Aether dekh kar batayega</p>
-      {!on ? <button onClick={start} className="bg-violet-600 px-4 py-2 rounded-full text-xs font-medium">📷 Camera On Karo</button>
-      : <button onClick={stop} className="bg-red-600 px-4 py-2 rounded-full text-xs font-medium">Camera Band</button>}
-
-      {/* FIXED: Sirf 1 video tag, hidden wala delete kar diya */}
-      {on && <video ref={videoRef} playsInline muted autoPlay className="w-full rounded-lg mt-2 bg-black max-h-[220px]" />}
-
-      <div className="flex gap-2 mt-2">
-        <input value={question} onChange={e => setQuestion(e.target.value)} placeholder="Poocho... Ye kya hai?" className="flex-1 bg-black/30 rounded-full px-3 py-2 text-xs outline-none" />
-        <button onClick={ask} disabled={loading} className="bg-emerald-500 text-black px-4 py-2 rounded-full text-xs font-medium disabled:opacity-50">{loading ? "..." : "Dekh Kar Batao"}</button>
+    <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+      <div className="flex justify-between items-center">
+        <p className="text-sm font-medium">Live Camera</p>
+        <button onClick={() => { stop(); setShow(false); }} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
       </div>
-      {on && <button onClick={saveToMemory} className="mt-2 bg-amber-500 text-black px-3 py-1.5 rounded-full text-[11px]">👁️ Isay Yaad Rakho (Visual Memory)</button>}
-      {loading && <p className="text-xs text-amber-300 mt-2">⏳ Dekh raha hoon...</p>}
-      {answer && <div className="mt-3 bg-[#0f1a12] border border-emerald-500/30 rounded-xl p-3"><p className="text-xs whitespace-pre-wrap leading-relaxed">{answer}</p></div>}
+      <div className="mt-2 bg-black rounded-xl overflow-hidden min-h-[180px] flex items-center justify-center">
+        {active ? <video ref={videoRef} autoPlay playsInline className="w-full" /> : <p className="text-xs text-white/50 p-4">Camera is off.</p>}
+      </div>
+      <div className="flex gap-2 mt-2">
+        {!active ? (
+          <button onClick={start} className="flex-1 bg-violet-600 py-2.5 rounded-xl text-sm font-medium">Start Camera</button>
+        ) : (
+          <>
+            <button onClick={capture} className="flex-1 bg-violet-600 py-2.5 rounded-xl text-sm font-medium">Capture</button>
+            <button onClick={stop} className="flex-1 bg-white/10 py-2.5 rounded-xl text-sm font-medium">Stop</button>
+          </>
+        )}
+      </div>
+      {result && <p className="text-xs text-white/60 mt-2">{result}</p>}
     </div>
   );
 }

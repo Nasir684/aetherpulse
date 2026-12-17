@@ -21,7 +21,7 @@ export default function MCQExam(props: any) {
     const t = topic.trim() || "Science";
     setLoading(true);
     try {
-      const res = await fetch("/api/mcq", {
+      const res = await fetch("/api/quiz", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic: t, studentClass, student, count: 5 }),
@@ -30,6 +30,23 @@ export default function MCQExam(props: any) {
       let list: MCQ[] = [];
       if (Array.isArray(data?.mcqs)) {
         list = data.mcqs.map((c: any) => ({
+          q: c.q || c.question || "",
+          options: Array.isArray(c.options) ? c.options : [],
+          answer: typeof c.answer === "number" ? c.answer : 0,
+          explain: c.explain || c.explanation || "",
+        })).filter((c: MCQ) => c.q && c.options.length === 4);
+      }
+      // 👇 Agar /api/quiz alag naam se deta hai - quiz / questions
+      if (!list.length && Array.isArray(data?.quiz)) {
+        list = data.quiz.map((c: any) => ({
+          q: c.q || c.question || "",
+          options: Array.isArray(c.options) ? c.options : [],
+          answer: typeof c.answer === "number" ? c.answer : 0,
+          explain: c.explain || c.explanation || "",
+        })).filter((c: MCQ) => c.q && c.options.length === 4);
+      }
+      if (!list.length && Array.isArray(data?.questions)) {
+        list = data.questions.map((c: any) => ({
           q: c.q || c.question || "",
           options: Array.isArray(c.options) ? c.options : [],
           answer: typeof c.answer === "number" ? c.answer : 0,
@@ -127,4 +144,4 @@ export default function MCQExam(props: any) {
       {mcqs.length === 0 && <p className="text-xs text-white/50 mt-2">Topic likh kar Start dabao.</p>}
     </div>
   );
-}
+        }

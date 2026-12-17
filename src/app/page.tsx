@@ -19,13 +19,12 @@ export default function Home() {
   const [studentClass, setStudentClass] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 1" : "Class 1");
   const [myMemory, setMyMemory] = useState("");
   const [hasPausedQuiz, setHasPausedQuiz] = useState(false);
+  const [showReport, setShowReport] = useState(false);
   const router = useRouter();
 
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<string>("");
   const [jobResult, setJobResult] = useState<string>("");
-
-  // --- RESEND: Email to Parent ---
   const [parentEmail, setParentEmail] = useState("");
   const [emailStatus, setEmailStatus] = useState("");
 
@@ -39,7 +38,7 @@ export default function Home() {
       body: JSON.stringify({ email: parentEmail, student: studentName, report: jobResult }),
     });
     const d = await r.json().catch(() => null);
-    setEmailStatus(d?.ok ? "✅ Email sent to parent!" : "❌ Email fail - Resend key check karo");
+    setEmailStatus(d?.ok ? "✅ Sent!" : "❌ Fail");
   }
 
   async function startReport() {
@@ -62,11 +61,8 @@ export default function Home() {
     const d = await r.json().catch(() => null);
     if (!d?.job) return;
     setJobStatus(d.job.status);
-    if (d.job.status === "done") {
-      setJobResult(d.job.result || "");
-    } else if (d.job.status === "pending" || d.job.status === "working") {
-      setTimeout(() => checkAgain(id), 10000);
-    }
+    if (d.job.status === "done") setJobResult(d.job.result || "");
+    else if (d.job.status === "pending" || d.job.status === "working") setTimeout(() => checkAgain(id), 10000);
   }
 
   useEffect(() => { hydrate(); }, []);
@@ -109,7 +105,6 @@ export default function Home() {
   if (!hydrated) return <div className="min-h-screen bg-[#080b12] text-white p-6">Loading...</div>;
   const openMissions = missions.filter(m => m.status === "open").length;
   const activeMemories = memories.filter(m=>m.active).length;
-
   const { active: cleanActiveGalaxies, archived: archivedGalaxies } = cleanGalaxies(galaxies);
 
   const startQuickChat = () => {
@@ -131,81 +126,74 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#080b12] text-white select-text">
       <style>{`
-        @keyframes twinkle { 0%,100% { opacity:1; transform:scale(1); filter:brightness(1); } 50% { opacity:0.6; transform:scale(0.92); filter:brightness(1.6); } }
-        @keyframes shine { 0% { box-shadow:0 0 6px var(--glow); } 50% { box-shadow:0 0 14px var(--glow), 0 0 20px var(--glow); } 100% { box-shadow:0 0 6px var(--glow); } }
-        .galaxy-star { animation: twinkle 2.8s ease-in-out infinite, shine 2.8s ease-in-out infinite; }
+        @keyframes twinkle { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.6; transform:scale(0.92); } }
+        .galaxy-star { animation: twinkle 2.8s ease-in-out infinite; }
       `}</style>
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
-        <header className="pt-6 sm:pt-10 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        {/* Header - Sirf Logo */}
+        <header className="pt-6 sm:pt-10 pb-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/icon-512.png" alt="AetherPulse" className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover shrink-0" />
-            <div>
-              <h1 className="text-xl sm:text-2xl font-semibold leading-none">AetherPulse</h1>
-              <p className="text-white/50 text-xs sm:text-sm mt-1">Private thinking space</p>
-            </div>
+            <img src="/icon-512.png" alt="AetherPulse" className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover" />
+            <h1 className="text-xl sm:text-2xl font-semibold">AetherPulse</h1>
           </div>
-          {showInstall && <button onClick={handleInstall} className="w-full sm:w-auto bg-white text-black px-4 py-2.5 rounded-full text-sm font-medium shrink-0">↓ Install App</button>}
+          {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">↓ Install</button>}
         </header>
 
-        <div className="flex flex-wrap gap-2 mb-4 items-center bg-white/5 border border-white/10 rounded-2xl p-3">
-          <div className="flex-1 min-w-[160px]">
-            <p className="text-[11px] text-white/50">Student</p>
-            <p className="text-sm font-medium truncate">👋 Hi, {studentName} • {studentClass}</p>
-            <p className="text-[11px] text-white/50 truncate">💭 My Memory: {myMemory ? myMemory.split("|").length + " facts from Redis" : "Empty - Say 'Remember: I like...' in Tutor"}</p>
-          </div>
-          <input value={studentName} onChange={e => { setStudentName(e.target.value); localStorage.setItem("aether_student_name", e.target.value); }} placeholder="Student name" className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none w-[120px]" />
-          <input value={studentClass} onChange={e => { setStudentClass(e.target.value); localStorage.setItem("aether_student_class", e.target.value); }} placeholder="Class" className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none w-[90px]" />
-          <Link href="/galaxy/tutor" className="bg-violet-600 px-4 py-2 rounded-full text-xs font-medium">Open Tutor →</Link>
+        {/* Student - 1 Line */}
+        <div className="flex gap-2 items-center bg-white/5 border border-white/10 rounded-2xl p-3 mb-3">
+          <p className="text-sm font-medium flex-1 truncate">👋 {studentName} • {studentClass}</p>
+          <input value={studentName} onChange={e => { setStudentName(e.target.value); localStorage.setItem("aether_student_name", e.target.value); }} placeholder="Name" className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none w-[110px]" />
+          <input value={studentClass} onChange={e => { setStudentClass(e.target.value); localStorage.setItem("aether_student_class", e.target.value); }} placeholder="Class" className="bg-black/30 rounded-full px-3 py-2 text-xs outline-none w-[80px]" />
+          <Link href="/galaxy/tutor" className="bg-violet-600 px-4 py-2 rounded-full text-xs font-medium shrink-0">Tutor →</Link>
         </div>
 
-        <div className="mb-4 bg-white/5 border border-white/10 rounded-2xl p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium">📊 Weekly Report</p>
-              <p className="text-[11px] text-white/50">Astra style - Background mein banega, aap chat karte raho</p>
-            </div>
+        {/* Weekly Report - Collapsed, 1 Line */}
+        <div className="mb-3 bg-white/5 border border-white/10 rounded-2xl p-3">
+          <div className="flex items-center justify-between gap-2">
+            <button onClick={() => setShowReport(!showReport)} className="text-sm font-medium">📊 Weekly Report {showReport ? "▾" : "▸"}</button>
             <button onClick={startReport} disabled={jobStatus === "pending" || jobStatus === "working"} className="bg-emerald-500 text-black px-4 py-2 rounded-full text-xs font-medium disabled:opacity-50">
-              {jobStatus === "pending" || jobStatus === "working" ? "⏳ Ban raha hai..." : "Report Banao"}
+              {jobStatus === "pending" || jobStatus === "working" ? "⏳..." : "Banao"}
             </button>
           </div>
-          {jobStatus === "pending" && <p className="text-xs text-amber-300 mt-2">⏳ Report ban raha hai... 2-5 min lagega. Page band bhi kar do to bhi ban jayega.</p>}
-          {jobStatus === "working" && <p className="text-xs text-amber-300 mt-2">⚙️ Working... AI likh raha hai report.</p>}
-          {jobStatus === "failed" && <p className="text-xs text-red-300 mt-2">❌ Fail ho gaya. Dobara try karo.</p>}
-          {jobStatus === "done" && (
+          {showReport && jobStatus === "done" && (
             <div className="mt-3 bg-[#0f1a12] border border-emerald-500/30 rounded-xl p-3">
-              <p className="text-sm font-medium text-emerald-300">✅ Weekly Report Ready</p>
-              <p className="text-xs text-white/80 mt-2 whitespace-pre-wrap leading-relaxed">{jobResult}</p>
+              <p className="text-xs text-white/80 whitespace-pre-wrap leading-relaxed">{jobResult}</p>
               <div className="flex gap-2 mt-3">
                 <input value={parentEmail} onChange={e => setParentEmail(e.target.value)} placeholder="Parent email" className="flex-1 min-w-0 bg-black/30 rounded-full px-3 py-2 text-xs outline-none" />
-                <button onClick={sendReportByEmail} className="bg-white text-black px-4 py-2 rounded-full text-xs font-medium shrink-0">📧 Email to Parent</button>
+                <button onClick={sendReportByEmail} className="bg-white text-black px-4 py-2 rounded-full text-xs font-medium">📧 Send</button>
               </div>
               {emailStatus && <p className="text-xs text-white/70 mt-2">{emailStatus}</p>}
             </div>
           )}
+          {jobStatus === "pending" && <p className="text-xs text-amber-300 mt-2">⏳ Ban raha hai...</p>}
+          {jobStatus === "failed" && <p className="text-xs text-red-300 mt-2">❌ Fail - Dobara try karo</p>}
         </div>
 
         {hasPausedQuiz && (
-          <div className="mb-4 bg-amber-500/20 border border-amber-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
-            <span>🔄 You have a paused Quiz in Redis - Continue in Tutor</span>
-            <Link href="/galaxy/tutor" className="bg-amber-500 text-black px-3 py-1.5 rounded-full ml-2 shrink-0">Resume</Link>
+          <div className="mb-3 bg-amber-500/20 border border-amber-400/40 rounded-xl p-3 text-xs flex justify-between items-center">
+            <span>🔄 Paused Quiz</span>
+            <Link href="/galaxy/tutor" className="bg-amber-500 text-black px-3 py-1.5 rounded-full">Resume</Link>
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 mb-6">
-          <Link href="/pulse" className="flex-1 sm:flex-none text-center bg-violet-600 px-4 py-2.5 rounded-full text-sm">Daily Pulse</Link>
-          <Link href="/memory" className="flex-1 sm:flex-none text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Memory ({activeMemories})</Link>
-          <Link href="/missions" className="flex-1 sm:flex-none text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Missions ({openMissions})</Link>
+        {/* 3 Buttons - Sirf Icon + Naam */}
+        <div className="flex gap-2 mb-6">
+          <Link href="/pulse" className="flex-1 text-center bg-violet-600 px-4 py-2.5 rounded-full text-sm">Daily Pulse</Link>
+          <Link href="/memory" className="flex-1 text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Memory ({activeMemories})</Link>
+          <Link href="/missions" className="flex-1 text-center bg-white/10 px-4 py-2.5 rounded-full text-sm">Missions ({openMissions})</Link>
         </div>
 
+        {/* Ask - Sirf Input */}
         <div className="max-w-2xl mx-auto w-full mb-8">
           <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={(f) => setQuickText(prev => prev ? prev + ` [Attached: ${f.name}]` : `[Attached: ${f.name}]`)} />
         </div>
 
+        {/* Galaxies */}
         <div className="flex items-center justify-between mb-2">
-          <p className="text-xs text-white/50">Galaxies ({cleanActiveGalaxies.length} active)</p>
+          <p className="text-xs text-white/50">Galaxies ({cleanActiveGalaxies.length})</p>
           {archivedGalaxies.length > 0 && (
             <button onClick={() => setShowArchived(!showArchived)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">
-              {showArchived ? "Hide Archived" : `Show Archived (${archivedGalaxies.length})`}
+              {showArchived ? "Hide Archived" : `Archived (${archivedGalaxies.length})`}
             </button>
           )}
         </div>
@@ -223,29 +211,20 @@ export default function Home() {
                   href={`/galaxy/${g.id}`}
                   onMouseEnter={() => setActiveTooltip(g.id)}
                   onMouseLeave={() => setActiveTooltip(null)}
-                  onClick={(e) => {
-                    if (!isActive) { e.preventDefault(); showPopup(g.id); }
-                  }}
+                  onClick={(e) => { if (!isActive) { e.preventDefault(); showPopup(g.id); } }}
                   className="flex flex-col items-center min-w-0"
                 >
-                  <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 active:scale-95 aspect-square" style={{ width: size, height: size, // @ts-ignore
+                  <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 aspect-square" style={{ width: size, height: size, // @ts-ignore
                     "--glow": color, animationDelay: `${(i % 5) * 0.4}s`, background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${color} 35%, #080b12 78%)`, border: `1px solid ${color}99`, fontSize: size * 0.45 }}>{g.icon}</div>
-                  <div className="text-[8px] sm:text-[9px] text-white/50 mt-1.5 text-center truncate w-full px-0.5 select-text leading-none">{g.name.split(" ")[0]}</div>
+                  <div className="text-[8px] sm:text-[9px] text-white/50 mt-1.5 text-center truncate w-full px-0.5 leading-none">{g.name.split(" ")[0]}</div>
                 </Link>
                 {isActive && (
                   <div className="absolute left-1/2 -translate-x-1/2 -top-1 -translate-y-full z-30 w-[132px] bg-[#1a1d28] border border-white/15 rounded-lg overflow-hidden shadow-xl pointer-events-none">
-                    <img
-                      src={galaxyCover(g.name, g.name) || coverBySeed(g.name)}
-                      alt={g.name}
-                      className="w-full h-[60px] object-cover"
-                      onError={(e) => { (e.target as any).src = coverBySeed(g.name); }}
-                    />
+                    <img src={galaxyCover(g.name, g.name) || coverBySeed(g.name)} alt={g.name} className="w-full h-[60px] object-cover" onError={(e) => { (e.target as any).src = coverBySeed(g.name); }} />
                     <div className="p-2">
-                      <p className="text-[11px] font-medium leading-tight text-white">{g.name}</p>
-                      <p className="text-[9px] text-white/60 leading-tight mt-1">{g.summary || "Tap again to open"}</p>
-                      <p className="text-[8px] text-white/40 mt-1">{msgs.length} msgs {open > 0 ? `• ${open} open` : ""}</p>
+                      <p className="text-[11px] font-medium leading-tight">{g.name}</p>
+                      <p className="text-[9px] text-white/60 mt-1">{g.summary || "Tap again to open"}</p>
                     </div>
-                    <div className="absolute left-1/2 -translate-x-1/2 -bottom-1 w-2 h-2 bg-[#1a1d28] border-b border-r border-white/15 rotate-45"></div>
                   </div>
                 )}
               </div>
@@ -255,7 +234,6 @@ export default function Home() {
 
         {showArchived && archivedGalaxies.length > 0 && (
           <div className="mt-4 border-t border-white/10 pt-3">
-            <p className="text-xs text-white/50 mb-2">Archived - No activity in 7 days</p>
             <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2 opacity-50">
               {archivedGalaxies.map((g) => (
                 <Link key={g.id} href={`/galaxy/${g.id}`} className="flex flex-col items-center min-w-0">
@@ -267,15 +245,15 @@ export default function Home() {
           </div>
         )}
 
-        {cleanActiveGalaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet. Ask above to create one.</p>}
+        {cleanActiveGalaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet.</p>}
 
         <div className="max-w-md mx-auto mt-8 w-full">
           <div className="flex gap-2">
-            <input value={name} onChange={e=>setName(e.target.value)} placeholder="New galaxy name" autoComplete="off" autoCorrect="off" spellCheck={false} name="aether-galaxy-name" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-full px-4 py-3 outline-none text-sm placeholder:text-white/30 select-text" />
-            <button onClick={()=>{ if(name.trim()){ createGalaxy(name); setName(""); } }} className="bg-white text-black px-5 rounded-full text-sm font-medium shrink-0">Create</button>
+            <input value={name} onChange={e=>setName(e.target.value)} placeholder="New galaxy name" autoComplete="off" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-full px-4 py-3 outline-none text-sm placeholder:text-white/30" />
+            <button onClick={()=>{ if(name.trim()){ createGalaxy(name); setName(""); } }} className="bg-white text-black px-5 rounded-full text-sm font-medium">Create</button>
           </div>
         </div>
       </div>
     </div>
   );
-      }
+        }

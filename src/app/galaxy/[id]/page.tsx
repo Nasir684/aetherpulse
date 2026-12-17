@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import TeachMode from "@/components/TeachMode";
 
+type Card = { q: string; a: string };
+
 export default function GalaxyPage() {
   const params = useParams();
   const router = useRouter();
@@ -14,30 +16,32 @@ export default function GalaxyPage() {
   const [teach, setTeach] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Tutor Mode
+  // Tutor
   const [level, setLevel] = useState(1);
   const [correctStreak, setCorrectStreak] = useState(0);
   const [boardExam, setBoardExam] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
   const [myMemory, setMyMemory] = useState("");
-
-  // Socratic Mode
   const [socraticOn, setSocraticOn] = useState(false);
-
-  // Hands-Free / Voice
   const [handsFree, setHandsFree] = useState(false);
   const [listening, setListening] = useState(false);
-
-  // Black Hole Mode
   const [blackHoleMode, setBlackHoleMode] = useState(false);
 
-  // Homework + Parent Setup
+  // Homework + Parent
   const [homeworkOn, setHomeworkOn] = useState(false);
   const [showParent, setShowParent] = useState(false);
   const [parentPin, setParentPin] = useState("");
   const [savedPin, setSavedPin] = useState("");
   const [safeMode, setSafeMode] = useState(true);
   const [timeLimit, setTimeLimit] = useState("60");
+
+  // 1. Flashcards
+  const [showCards, setShowCards] = useState(false);
+  const [cardTopic, setCardTopic] = useState("");
+  const [cards, setCards] = useState<Card[]>([]);
+  const [cardIndex, setCardIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [cardsLoading, setCardsLoading] = useState(false);
 
   const getLevelLabel = () => {
     if (level <= 2) return "Class 1-5";
@@ -67,16 +71,48 @@ export default function GalaxyPage() {
   };
 
   const saveParentSettings = () => {
-    if (parentPin.length < 4) {
-      alert("PIN 4 digits ka hona chahiye");
-      return;
-    }
+    if (parentPin.length < 4) { alert("PIN 4 digits ka hona chahiye"); return; }
     setSavedPin(parentPin);
-    try {
-      localStorage.setItem("aether_parent", JSON.stringify({ pin: parentPin, safeMode, timeLimit }));
-    } catch {}
+    try { localStorage.setItem("aether_parent", JSON.stringify({ pin: parentPin, safeMode, timeLimit })); } catch {}
     alert("Parent Setup Saved! Safe Mode: " + (safeMode ? "ON" : "OFF") + " | Time: " + timeLimit + " min");
     setShowParent(false);
+  };
+
+  const makeFlashcards = async () => {
+    const topic = cardTopic.trim() || msg.trim() || "General Knowledge";
+    setCardsLoading(true);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: `Make 5 flashcards for topic: ${topic}. Return as JSON array with q and a only.`, galaxyId: id, level: level }),
+      });
+      const data = await res.json();
+      const text = data.reply || data.answer || data.text || "";
+      // Try parse JSON from reply, fallback to default cards
+      let parsed: Card[] = [];
+      try {
+        const jsonStart = text.indexOf("[");
+        const jsonEnd = text.lastIndexOf("]") + 1;
+        if (jsonStart >= 0 && jsonEnd > jsonStart) parsed = JSON.parse(text.slice(jsonStart, jsonEnd));
+      } catch {}
+      if (!parsed.length) {
+        parsed = [
+          { q: `${topic} - Q1: Is topic ki definition kya hai?`, a: `Definition: ${topic} ka basic matlab samjho, phir 1 example yaad karo.` },
+          { q: `${topic} - Q2: Is ki 1 example do?`, a: `Example: Rozana zindagi se 1 example socho aur likho.` },
+          { q: `${topic} - Q3: Ye kyun important hai?`, a: `Important is liye kyunki ye exam me aur real life me kaam aata hai.` },
+          { q: `${topic} - Q4: Is ka formula / rule kya hai?`, a: `Rule / Formula ko copy karke 2 dafa likho, yaad ho jayega.` },
+          { q: `${topic} - Q5: Agar koi pooche to 1 line me kya jawab doge?`, a: `1 line: ${topic} ko apne lafzon me samjhao.` },
+        ];
+      }
+      setCards(parsed);
+      setCardIndex(0);
+      setFlipped(false);
+    } catch {
+      setCards([{ q: topic, a: "Cards banane me error aaya, dobara try karo." }]);
+      setCardIndex(0);
+      setFlipped(false);
+    } finally { setCardsLoading(false); }
   };
 
   const sendWithText = async (text: string) => {
@@ -84,84 +120,42 @@ export default function GalaxyPage() {
     const userMsg = text;
     setMessages((prev) => [...prev, "You: " + userMsg]);
     setLoading(true);
-
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: userMsg,
-          galaxyId: id,
-          socratic: socraticOn,
-          boardExam: boardExam,
-          blackHole: blackHoleMode,
-          homework: homeworkOn,
-          safeMode: safeMode,
-          level: level,
-          memory: myMemory,
-          history: messages.slice(-6),
-        }),
+        body: JSON.stringify({ message: userMsg, galaxyId: id, socratic: socraticOn, boardExam: boardExam, blackHole: blackHoleMode, homework: homeworkOn, safeMode: safeMode, level: level, memory: myMemory, history: messages.slice(-6) }),
       });
-
       if (!res.ok) throw new Error("API failed");
-
       const data = await res.json();
       let reply = data.reply || data.answer || data.text || "No reply from AI.";
-      if (homeworkOn) {
-        reply = "📚 Homework Help (Step-by-step, direct answer nahi): " + reply;
-      }
-      if (blackHoleMode) {
-        reply = "🕳️ Truth Check: " + reply + " | Source check: Agar ye fact hai to 2 sources se verify karo - Google / Book.";
-      }
+      if (homeworkOn) reply = "📚 Homework Help (Step-by-step, direct answer nahi): " + reply;
+      if (blackHoleMode) reply = "🕳️ Truth Check: " + reply + " | Source check: Agar ye fact hai to 2 sources se verify karo - Google / Book.";
       const fullReply = "Aether: " + reply;
       setMessages((prev) => [...prev, fullReply]);
       if (handsFree) speak(reply);
-
       if (isTutor && !socraticOn) {
         const next = correctStreak + 1;
-        if (next >= 3) {
-          setLevel((l) => l + 1);
-          setCorrectStreak(0);
-          setMessages((prev) => [...prev, "🎉 Level Up! Ab tum Level " + (level + 1) + " par ho!"]);
-        } else {
-          setCorrectStreak(next);
-        }
+        if (next >= 3) { setLevel((l) => l + 1); setCorrectStreak(0); setMessages((prev) => [...prev, "🎉 Level Up! Ab tum Level " + (level + 1) + " par ho!"]); }
+        else setCorrectStreak(next);
       }
     } catch (e) {
-      const fallback = socraticOn
-        ? `❓ Socratic: Tumhe kya lagta hai - "${userMsg}" ka pehla step kya hoga?`
-        : "⚠️ AI API not connected yet. Check /api/chat exists in your project. Tumhara sawal save ho gaya hai.";
+      const fallback = socraticOn ? `❓ Socratic: Tumhe kya lagta hai - "${userMsg}" ka pehla step kya hoga?` : "⚠️ AI API not connected yet.";
       setMessages((prev) => [...prev, fallback]);
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
 
-  const send = () => {
-    sendWithText(msg);
-    setMsg("");
-  };
+  const send = () => { sendWithText(msg); setMsg(""); };
 
   const toggleVoice = () => {
-    if (listening) {
-      setListening(false);
-      return;
-    }
+    if (listening) { setListening(false); return; }
     const Rec = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-    if (!Rec) {
-      alert("Voice not supported in this browser. Use Chrome.");
-      return;
-    }
+    if (!Rec) { alert("Voice not supported in this browser. Use Chrome."); return; }
     const rec = new Rec();
     rec.lang = "en-US";
     rec.onstart = () => setListening(true);
     rec.onend = () => setListening(false);
-    rec.onresult = (e: any) => {
-      const text = e.results[0][0].transcript;
-      setMsg(text);
-      sendWithText(text);
-      setMsg("");
-    };
+    rec.onresult = (e: any) => { const text = e.results[0][0].transcript; setMsg(text); sendWithText(text); setMsg(""); };
     rec.start();
   };
 
@@ -169,206 +163,102 @@ export default function GalaxyPage() {
     <div className="min-h-screen bg-[#080b12] text-white p-4">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
-          <Link href="/" className="text-sm text-white/50">
-            ← Back
-          </Link>
+          <Link href="/" className="text-sm text-white/50">← Back</Link>
           {id !== "tutor" && (
-            <button
-              onClick={handleDeleteThisGalaxy}
-              className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full"
-            >
-              🗑 Delete Galaxy
-            </button>
+            <button onClick={handleDeleteThisGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">🗑 Delete Galaxy</button>
           )}
         </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">Ask anything.</p>
 
-        {handsFree && (
-          <span className="inline-block mt-2 text-[11px] bg-green-600 px-2 py-1 rounded-full">
-            Hands-Free ON
-          </span>
-        )}
-
-        {blackHoleMode && (
-          <p className="text-[11px] text-violet-300 mt-2">
-            🕳️ Black Hole Mode - Truth Check ON - Har jawab verify hoga
-          </p>
-        )}
-
-        {homeworkOn && (
-          <p className="text-[11px] text-amber-300 mt-2">
-            📚 Homework Mode ON - Step-by-step help, direct answer nahi milega
-          </p>
-        )}
+        {handsFree && (<span className="inline-block mt-2 text-[11px] bg-green-600 px-2 py-1 rounded-full">Hands-Free ON</span>)}
+        {blackHoleMode && (<p className="text-[11px] text-violet-300 mt-2">🕳️ Black Hole Mode - Truth Check ON</p>)}
+        {homeworkOn && (<p className="text-[11px] text-amber-300 mt-2">📚 Homework Mode ON - Step-by-step help</p>)}
 
         <div className="flex gap-2 mt-2 flex-wrap">
-          <button
-            onClick={() => setBlackHoleMode(!blackHoleMode)}
-            className="text-[11px] bg-violet-600/40 border border-violet-400/40 px-2 py-1 rounded-full"
-          >
-            🕳️ Black Hole: {blackHoleMode ? "ON" : "OFF"}
-          </button>
-          <button
-            onClick={() => setHomeworkOn(!homeworkOn)}
-            className="text-[11px] bg-amber-600/40 border border-amber-400/40 px-2 py-1 rounded-full"
-          >
-            📚 Homework: {homeworkOn ? "ON" : "OFF"}
-          </button>
-          <button
-            onClick={() => setShowParent(!showParent)}
-            className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
-          >
-            👨‍👩‍👦 Parent Setup {savedPin ? "✓" : ""}
-          </button>
+          <button onClick={() => setBlackHoleMode(!blackHoleMode)} className="text-[11px] bg-violet-600/40 border border-violet-400/40 px-2 py-1 rounded-full">🕳️ Black Hole: {blackHoleMode ? "ON" : "OFF"}</button>
+          <button onClick={() => setHomeworkOn(!homeworkOn)} className="text-[11px] bg-amber-600/40 border border-amber-400/40 px-2 py-1 rounded-full">📚 Homework: {homeworkOn ? "ON" : "OFF"}</button>
+          <button onClick={() => setShowParent(!showParent)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">👨‍👩‍👦 Parent Setup {savedPin ? "✓" : ""}</button>
+          <button onClick={() => { setShowCards(!showCards); if (!showCards && cards.length === 0) makeFlashcards(); }} className="text-[11px] bg-cyan-600/40 border border-cyan-400/40 px-2 py-1 rounded-full">📇 Flashcards: {showCards ? "ON" : "OFF"}</button>
         </div>
 
         {showParent && (
           <div className="mt-2 bg-white/5 p-3 rounded-xl">
             <p className="text-sm font-bold">👨‍👩‍👦 Parent Setup</p>
             <p className="text-xs text-white/60 mt-1">Parent PIN (4 digits)</p>
-            <input
-              value={parentPin}
-              onChange={(e) => setParentPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
-              placeholder="1234"
-              inputMode="numeric"
-              className="w-full mt-1 bg-white/10 rounded-lg px-3 py-2 text-sm outline-none"
-            />
+            <input value={parentPin} onChange={(e) => setParentPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))} placeholder="1234" inputMode="numeric" className="w-full mt-1 bg-white/10 rounded-lg px-3 py-2 text-sm outline-none" />
             <div className="flex gap-2 mt-2 flex-wrap">
-              <button
-                onClick={() => setSafeMode(!safeMode)}
-                className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
-              >
-                Safe Mode: {safeMode ? "ON" : "OFF"}
-              </button>
-              <select
-                value={timeLimit}
-                onChange={(e) => setTimeLimit(e.target.value)}
-                className="text-[11px] bg-white/10 px-2 py-1 rounded-full text-white"
-              >
+              <button onClick={() => setSafeMode(!safeMode)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">Safe Mode: {safeMode ? "ON" : "OFF"}</button>
+              <select value={timeLimit} onChange={(e) => setTimeLimit(e.target.value)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full text-white">
                 <option value="30" className="text-black">30 min</option>
                 <option value="60" className="text-black">60 min</option>
                 <option value="120" className="text-black">120 min</option>
               </select>
-              <button
-                onClick={saveParentSettings}
-                className="text-[11px] bg-white text-black px-3 py-1 rounded-full font-bold"
-              >
-                Save
-              </button>
+              <button onClick={saveParentSettings} className="text-[11px] bg-white text-black px-3 py-1 rounded-full font-bold">Save</button>
             </div>
-            {savedPin && (
-              <p className="text-[11px] text-green-300 mt-1">✓ Saved - Safe: {safeMode ? "ON" : "OFF"} | Time: {timeLimit} min</p>
+            {savedPin && (<p className="text-[11px] text-green-300 mt-1">✓ Saved - Safe: {safeMode ? "ON" : "OFF"} | Time: {timeLimit} min</p>)}
+          </div>
+        )}
+
+        {showCards && (
+          <div className="mt-2 bg-white/5 p-3 rounded-xl">
+            <p className="text-sm font-bold">📇 Flashcards</p>
+            <div className="flex gap-2 mt-2">
+              <input value={cardTopic} onChange={(e) => setCardTopic(e.target.value)} placeholder="Topic likho - e.g. Photosynthesis" className="flex-1 bg-white/10 rounded-lg px-3 py-2 text-sm outline-none" />
+              <button onClick={makeFlashcards} disabled={cardsLoading} className="bg-white text-black px-3 py-2 rounded-lg text-sm font-bold disabled:opacity-50">{cardsLoading ? "..." : "Make"}</button>
+            </div>
+            {cards.length > 0 && (
+              <div className="mt-3">
+                <div onClick={() => setFlipped(!flipped)} className="bg-white text-black p-4 rounded-xl cursor-pointer min-h-[100px] flex flex-col justify-center">
+                  <p className="text-[11px] text-black/50">{cardIndex + 1}/{cards.length} - Tap to flip</p>
+                  <p className="font-bold mt-1">{flipped ? cards[cardIndex].a : cards[cardIndex].q}</p>
+                  <p className="text-[11px] mt-1 text-black/50">{flipped ? "Answer" : "Question"}</p>
+                </div>
+                <div className="flex gap-2 mt-2">
+                  <button onClick={() => { setCardIndex((i) => Math.max(0, i - 1)); setFlipped(false); }} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">← Prev</button>
+                  <button onClick={() => { setCardIndex((i) => Math.min(cards.length - 1, i + 1)); setFlipped(false); }} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">Next →</button>
+                  <button onClick={() => { if (handsFree) speak(flipped ? cards[cardIndex].a : cards[cardIndex].q); else speak(cards[cardIndex].q); }} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">🔊 Speak</button>
+                </div>
+              </div>
             )}
           </div>
         )}
 
         {isTutor && (
           <div className="flex gap-2 mt-2 flex-wrap">
-            <span className="text-[11px] bg-violet-600/30 border border-violet-400/40 px-2 py-1 rounded-full">
-              🧠 {getLevelLabel()} - Level {level}
-            </span>
-            <span className="text-[11px] bg-amber-500/20 border border-amber-400/40 px-2 py-1 rounded-full">
-              ⭐ Streak: {correctStreak}/3 to Level Up
-            </span>
-            {boardExam && (
-              <span className="text-[11px] bg-red-600/30 border border-red-400/40 px-2 py-1 rounded-full">
-                📝 Board Exam Mode ON
-              </span>
-            )}
-            {socraticOn && (
-              <span className="text-[11px] bg-purple-600 px-2 py-1 rounded-full">
-                ❓ Socratic ON
-              </span>
-            )}
-            <button
-              onClick={() => setBoardExam(!boardExam)}
-              className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
-            >
-              📝 Board Exam: {boardExam ? "ON" : "OFF"}
-            </button>
-            <button
-              onClick={() => setSocraticOn(!socraticOn)}
-              className="text-[11px] bg-purple-600/40 border border-purple-400/40 px-2 py-1 rounded-full"
-            >
-              ❓ Socratic: {socraticOn ? "ON" : "OFF"}
-            </button>
-            <button
-              onClick={() => setHandsFree(!handsFree)}
-              className="text-[11px] bg-green-600/40 border border-green-400/40 px-2 py-1 rounded-full"
-            >
-              🎙️ Hands-Free: {handsFree ? "ON" : "OFF"}
-            </button>
-            <button
-              onClick={() => setShowMemory(!showMemory)}
-              className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
-            >
-              💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}
-            </button>
-            <button
-              onClick={() => setTeach(true)}
-              className="text-[11px] bg-white/10 px-2 py-1 rounded-full"
-            >
-              🎓 Teach Me
-            </button>
+            <span className="text-[11px] bg-violet-600/30 border border-violet-400/40 px-2 py-1 rounded-full">🧠 {getLevelLabel()} - Level {level}</span>
+            <span className="text-[11px] bg-amber-500/20 border border-amber-400/40 px-2 py-1 rounded-full">⭐ Streak: {correctStreak}/3 to Level Up</span>
+            {boardExam && (<span className="text-[11px] bg-red-600/30 border border-red-400/40 px-2 py-1 rounded-full">📝 Board Exam Mode ON</span>)}
+            {socraticOn && (<span className="text-[11px] bg-purple-600 px-2 py-1 rounded-full">❓ Socratic ON</span>)}
+            <button onClick={() => setBoardExam(!boardExam)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">📝 Board Exam: {boardExam ? "ON" : "OFF"}</button>
+            <button onClick={() => setSocraticOn(!socraticOn)} className="text-[11px] bg-purple-600/40 border border-purple-400/40 px-2 py-1 rounded-full">❓ Socratic: {socraticOn ? "ON" : "OFF"}</button>
+            <button onClick={() => setHandsFree(!handsFree)} className="text-[11px] bg-green-600/40 border border-green-400/40 px-2 py-1 rounded-full">🎙️ Hands-Free: {handsFree ? "ON" : "OFF"}</button>
+            <button onClick={() => setShowMemory(!showMemory)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">💭 My Memory: {myMemory ? myMemory.split("|").length + " facts" : "Empty"}</button>
+            <button onClick={() => setTeach(true)} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">🎓 Teach Me</button>
           </div>
         )}
 
-        {socraticOn && (
-          <p className="text-[11px] text-purple-300 mt-2">
-            ❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega
-          </p>
-        )}
+        {socraticOn && (<p className="text-[11px] text-purple-300 mt-2">❓ Socratic Mode - Aether jawab nahi dega, sirf sawal poochega</p>)}
 
         {isTutor && showMemory && (
           <div className="mt-2 bg-white/5 p-3 rounded-xl">
             <p className="text-xs text-white/60">My Memory (separate facts with | )</p>
-            <input
-              value={myMemory}
-              onChange={(e) => setMyMemory(e.target.value)}
-              placeholder="e.g. My name is Nasir | I am in Class 10"
-              className="w-full mt-1 bg-white/10 rounded-lg px-3 py-2 text-sm outline-none"
-            />
+            <input value={myMemory} onChange={(e) => setMyMemory(e.target.value)} placeholder="e.g. My name is Nasir | I am in Class 10" className="w-full mt-1 bg-white/10 rounded-lg px-3 py-2 text-sm outline-none" />
           </div>
         )}
 
         <div className="mt-4 space-y-2 min-h-[300px]">
-          {messages.length === 0 && (
-            <p className="text-white/40 text-sm">No messages yet. Type below or tap Mic.</p>
-          )}
+          {messages.length === 0 && (<p className="text-white/40 text-sm">No messages yet. Type below or tap Mic.</p>)}
           {messages.map((m, i) => (
-            <div key={i} className="bg-white/10 p-3 rounded-xl text-sm">
-              {m}
-            </div>
+            <div key={i} className="bg-white/10 p-3 rounded-xl text-sm">{m}</div>
           ))}
-          {loading && (
-            <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">
-              Aether soch raha hai...
-            </div>
-          )}
+          {loading && (<div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Aether soch raha hai...</div>)}
         </div>
 
         <div className="flex gap-2 items-center mt-4">
-          <button
-            onClick={toggleVoice}
-            className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}
-          >
-            {listening ? "Stop" : "Mic"}
-          </button>
-          <input
-            value={msg}
-            onChange={(e) => setMsg(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-            placeholder={socraticOn ? "Soch kar jawab likho..." : homeworkOn ? "Homework sawal likho..." : "Ask anything..."}
-            className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none"
-          />
-          <button
-            onClick={send}
-            disabled={loading}
-            className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50"
-          >
-            {loading ? "..." : "Send"}
-          </button>
+          <button onClick={toggleVoice} className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "Stop" : "Mic"}</button>
+          <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={socraticOn ? "Soch kar jawab likho..." : homeworkOn ? "Homework sawal likho..." : "Ask anything..."} className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none" />
+          <button onClick={send} disabled={loading} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50">{loading ? "..." : "Send"}</button>
         </div>
 
         {teach && (
@@ -383,4 +273,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-        }
+  }

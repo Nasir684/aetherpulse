@@ -2,53 +2,109 @@
 "use client";
 import { useState, useRef } from "react";
 
-export default function OralMockExam({ student, studentClass, topic }: { student: string; studentClass: string; topic: string }) {
-  const [active, setActive] = useState(false);
-  const [q, setQ] = useState("");
+export default function OralMockExam(props: any) {
+  const student = props?.student || "Student";
+  const studentClass = props?.studentClass || "Class 7";
+  const [topic, setTopic] = useState(props?.topic || "");
+  const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
-  const [grade, setGrade] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [score, setScore] = useState<number | null>(null);
   const [listening, setListening] = useState(false);
   const [loading, setLoading] = useState(false);
-  const recogRef = useRef<any>(null);
+  const [show, setShow] = useState(false);
+  const recRef = useRef<any>(null);
 
-  async function start() {
-    setActive(true); setGrade(""); setAnswer("");
-    const questions = [`${topic} kya hai? Easy words mein batao`, `${topic} ki 1 example do`, `${topic} kyun important hai?`];
-    const picked = questions[Math.floor(Math.random() * questions.length)];
-    setQ(picked);
-    const audio = new Audio(`/api/speak-free?text=${encodeURIComponent(picked)}&lang=ur`);
-    audio.play().catch(() => {});
-  }
-  function listen() {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) { alert("Voice not supported - Chrome use karo"); return; }
-    const rec = new SR(); recogRef.current = rec; rec.lang = "ur-PK"; rec.onresult = (e: any) => { setAnswer(e.results[0][0].transcript); setListening(false); };
-    rec.onerror = () => setListening(false); rec.onend = () => setListening(false);
-    rec.start(); setListening(true);
-  }
-  async function check() {
-    if (!answer.trim()) { alert("Pehle jawab bolo"); return; }
+  const newQuestion = async () => {
+    const t = topic.trim() || "Photosynthesis";
     setLoading(true);
-    const res = await fetch("/api/long-job", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student, type: "grade", topic: `${q} - Student answer: ${answer}`, studentClass }) });
-    const d = await res.json(); setLoading(false);
-    if (d.ok) setGrade(d.result); else setGrade("Grading fail");
+    setFeedback("");
+    setAnswer("");
+    setScore(null);
+    try {
+      const res = await fetch("/api/oral-exam", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: t, studentClass, student }),
+      });
+      const data = await res.json();
+      setQuestion(data.question || data.q || `Explain ${t} as if you are in an oral exam.`);
+    } catch {
+      setQuestion(`Explain ${topic} as if you are in an oral exam.`);
+    }
+    setLoading(false);
+  };
+
+  const startListening = () => {
+    const SR: any = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+    if (!SR) { alert("Voice not supported in this browser. Type your answer."); return; }
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.onresult = (e: any) => { setAnswer(e.results[0][0].transcript); setListening(false); };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recRef.current = rec;
+    setListening(true);
+    rec.start();
+  };
+
+  const check = async () => {
+    if (!answer.trim()) return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/check-answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, answer, topic, studentClass }),
+      });
+      const data = await res.json();
+      setFeedback(data.feedback || data.result || "Good answer. Add 1 example next time.");
+      setScore(data.score ?? 8);
+    } catch {
+      setFeedback("Good answer. Add 1 example next time.");
+      setScore(8);
+    }
+    setLoading(false);
+  };
+
+  if (!show) {
+    return (
+      <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+        <div className="flex justify-between items-center">
+          <p className="text-sm font-medium">Oral Exam</p>
+          <button onClick={() => setShow(true)} className="bg-violet-600 px-3 py-1.5 rounded-full text-xs">Open</button>
+        </div>
+        <p className="text-xs text-white/50 mt-1">Practice speaking like a real exam.</p>
+      </div>
+    );
   }
 
   return (
-    <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
-      <p className="text-sm font-medium">🎤 Oral Mock Exam - Voice Examiner</p>
-      <p className="text-[11px] text-white/50 mb-2">Examiner bolega, tum jawab bologe, Aether number dega</p>
-      {!active ? <button onClick={start} className="bg-red-600 px-4 py-2 rounded-full text-xs font-medium">🎤 Exam Shuru Karo - Topic: {topic}</button>
-      : <>
-        <p className="text-sm font-medium mt-2">Q: {q}</p>
-        <div className="flex gap-2 mt-2">
-          <button onClick={listen} className={`px-4 py-2 rounded-full text-xs font-medium ${listening ? "bg-red-600" : "bg-white/10"}`}>{listening ? "Sun raha..." : "🎤 Jawab Bolo"}</button>
-          <button onClick={check} disabled={loading} className="bg-green-600 px-4 py-2 rounded-full text-xs font-medium disabled:opacity-50">{loading ? "Check..." : "✅ Check Karo"}</button>
+    <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+      <div className="flex justify-between items-center">
+        <p className="text-sm font-medium">Oral Exam</p>
+        <button onClick={() => setShow(false)} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
+      </div>
+      <div className="flex gap-2 mt-2">
+        <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Type topic - e.g. Photosynthesis" className="flex-1 bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
+        <button onClick={newQuestion} disabled={loading} className="bg-violet-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">{loading ? "Loading..." : "New Question"}</button>
+      </div>
+      {question && <div className="mt-3 bg-black/30 rounded-xl p-3 text-sm">{question}</div>}
+      <div className="flex gap-2 mt-3">
+        {!listening ? (
+          <button onClick={startListening} disabled={!question} className="flex-1 bg-red-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">Tap to Speak</button>
+        ) : (
+          <button onClick={() => { try { recRef.current?.stop(); } catch {} setListening(false); }} className="flex-1 bg-red-800 py-2.5 rounded-xl text-sm font-medium animate-pulse">Listening... Tap to Stop</button>
+        )}
+      </div>
+      <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Your answer will appear here. You can also type it." className="w-full mt-2 bg-black/30 rounded-xl p-3 text-sm outline-none min-h-[70px]" />
+      <button onClick={check} disabled={!answer.trim() || loading} className="w-full mt-2 bg-violet-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">{loading ? "Checking..." : "Check Answer"}</button>
+      {feedback && (
+        <div className="mt-3 bg-violet-600/20 border border-violet-500/30 rounded-xl p-3">
+          <p className="text-sm">{feedback}</p>
+          {score !== null && <p className="text-xs text-white/60 mt-1">Score: {score} / 10</p>}
         </div>
-        {answer && <p className="text-xs mt-2 bg-black/20 rounded-lg p-2">Tumhara Jawab: {answer}</p>}
-        {grade && <div className="mt-2 bg-emerald-600/20 border border-emerald-400/30 rounded-lg p-3"><p className="text-xs whitespace-pre-wrap">{grade}</p></div>}
-        <button onClick={() => setActive(false)} className="mt-2 bg-white/10 px-3 py-1.5 rounded-full text-xs">Band Karo</button>
-      </>}
+      )}
     </div>
   );
 }

@@ -157,7 +157,7 @@ export default function GalaxyPage() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg, prompt: userMsg, galaxyId: id, student, studentClass, mode, proMode: isPro, instruction, memory: isTutor ? undefined : loadMemoryPro(), image: imageToSend || undefined }),
+        body: JSON.stringify({ message: userMsg, prompt: userMsg, rawMessage: rawMsg, galaxyId: id, student, studentClass, mode, proMode: isPro, instruction, memory: isTutor ? undefined : loadMemoryPro(), image: imageToSend || undefined }),
       });
       const data = await res.json();
       const reply = data.text || data.reply || data.answer || data.error || "No reply.";
@@ -259,4 +259,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-   }
+      }

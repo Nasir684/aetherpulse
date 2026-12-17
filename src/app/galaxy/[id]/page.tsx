@@ -11,6 +11,7 @@ export default function GalaxyPage() {
   const [msg, setMsg] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
   const [teach, setTeach] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   // Tutor Mode
   const [level, setLevel] = useState(1);
@@ -42,30 +43,52 @@ export default function GalaxyPage() {
     } catch {}
   };
 
-  const getSocraticQuestion = (q: string) => {
-    return `❓ Socratic: Tumhe kya lagta hai - "${q}" ka pehla step kya hoga? Socho, phir jawab do, main jawab nahi dunga, sirf sawal poochunga.`;
-  };
+  const sendWithText = async (text: string) => {
+    if (!text.trim() || loading) return;
+    const userMsg = text;
+    setMessages((prev) => [...prev, "You: " + userMsg]);
+    setLoading(true);
 
-  const sendWithText = (text: string) => {
-    if (!text.trim()) return;
-    setMessages((prev) => [...prev, "You: " + text]);
-    if (socraticOn) {
-      const reply = getSocraticQuestion(text);
-      setMessages((prev) => [...prev, reply]);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: userMsg,
+          galaxyId: id,
+          socratic: socraticOn,
+          boardExam: boardExam,
+          level: level,
+          memory: myMemory,
+          history: messages.slice(-6),
+        }),
+      });
+
+      if (!res.ok) throw new Error("API failed");
+
+      const data = await res.json();
+      const reply = data.reply || data.answer || data.text || "No reply from AI.";
+      const fullReply = "Aether: " + reply;
+      setMessages((prev) => [...prev, fullReply]);
       if (handsFree) speak(reply);
-      return;
-    }
-    if (isTutor) {
-      const next = correctStreak + 1;
-      if (next >= 3) {
-        setLevel((l) => l + 1);
-        setCorrectStreak(0);
-        const reply = "🎉 Level Up! Ab tum Level " + (level + 1) + " par ho!";
-        setMessages((prev) => [...prev, reply]);
-        if (handsFree) speak(reply);
-      } else {
-        setCorrectStreak(next);
+
+      if (isTutor && !socraticOn) {
+        const next = correctStreak + 1;
+        if (next >= 3) {
+          setLevel((l) => l + 1);
+          setCorrectStreak(0);
+          setMessages((prev) => [...prev, "🎉 Level Up! Ab tum Level " + (level + 1) + " par ho!"]);
+        } else {
+          setCorrectStreak(next);
+        }
       }
+    } catch (e) {
+      const fallback = socraticOn
+        ? `❓ Socratic: Tumhe kya lagta hai - "${userMsg}" ka pehla step kya hoga?`
+        : "⚠️ AI API not connected yet. Check /api/chat exists in your project. Tumhara sawal save ho gaya hai.";
+      setMessages((prev) => [...prev, fallback]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -190,6 +213,11 @@ export default function GalaxyPage() {
               {m}
             </div>
           ))}
+          {loading && (
+            <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">
+              Aether soch raha hai...
+            </div>
+          )}
         </div>
 
         <div className="flex gap-2 items-center mt-4">
@@ -208,9 +236,10 @@ export default function GalaxyPage() {
           />
           <button
             onClick={send}
-            className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold"
+            disabled={loading}
+            className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50"
           >
-            Send
+            {loading ? "..." : "Send"}
           </button>
         </div>
 
@@ -226,4 +255,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-      }
+              }

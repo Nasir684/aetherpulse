@@ -60,8 +60,9 @@ export async function POST(req: NextRequest) {
     const instruction = String(body.instruction || "");
     const isWriting = Boolean(body.isWriting);
     const mode = String(body.mode || "chat");
-    const isAdultMode = ["deep-research", "black-hole", "coding", "creator-pro"].includes(mode);
-    const needsSources = mode === "deep-research" || mode === "black-hole";
+    const isProMode = Boolean(body.proMode) || mode.startsWith("pro-");
+    const isAdultMode = isProMode || ["deep-research", "black-hole", "coding", "creator-pro"].includes(mode);
+    const needsSources = ["deep-research", "black-hole", "pro-deep-search", "pro-news", "pro-link"].includes(mode);
     const studentName = String(body.studentName || body.student || "Student").trim();
     const studentClass = String(body.studentClass || body.class || "Class 1").trim();
     const level = String(body.level || "1");
@@ -72,7 +73,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "MISSING_INPUT" }, { status: 400 });
     }
 
-    // Rate limit: 20 per minute per student
     try {
       const rateKey = keys.rate(studentName);
       const count = await redis.incr(rateKey);
@@ -82,7 +82,6 @@ export async function POST(req: NextRequest) {
       }
     } catch {}
 
-    // Image mode: skip cache and search, go straight to vision
     if (hasImage) {
       let base64 = rawImage;
       let mimeType = "image/jpeg";
@@ -91,8 +90,14 @@ export async function POST(req: NextRequest) {
         mimeType = match[1];
         base64 = match[2];
       }
-
-      const imagePrompt = `You are AetherPulse, a friendly tutor for ${studentName}, ${studentClass}.
+      const imagePrompt = isAdultMode
+        ? `You are Aether Pro for adults. User is Nasir Khan, founder and teacher. Never call user Student. Never mention Class 7.
+Look at this photo carefully.
+User question: ${msg || "What is in this photo? Explain it."}
+- First, describe what you see in 1-2 lines.
+- Then answer the user question directly and professionally.
+- Use plain text only. No markdown. Use simple dashes for lists.`
+        : `You are AetherPulse, a friendly tutor for ${studentName}, ${studentClass}.
 Look at this photo carefully.
 User question: ${msg || "What is in this photo? Explain it and solve it if it is a question."}
 - First, describe what you see in the photo in 1-2 lines.
@@ -118,7 +123,6 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       return NextResponse.json({ ok: true, source: provider, cached: false, text });
     }
 
-    // Cache check: skip personal, writing, and adult modes
     const isPersonal = /remember|my name|i like|who made|what is aetherpulse/i.test(msg);
     const cacheKey = keys.answer(msg, studentClass, level);
     if (!isPersonal && !isWriting && !isAdultMode) {
@@ -132,7 +136,6 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       } catch {}
     }
 
-    // Web search: normal factual questions, Deep Research, and Black Hole only
     let proofText = "";
     let proofSources: any[] = [];
     const isGreeting = /^(hi|hello|hey|ok|thank|thanks)\b/i.test(msg.trim());
@@ -147,7 +150,6 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       } catch {}
     }
 
-    // Weather
     let weatherText = "";
     const isWeather = /weather|rain|temperature|forecast/i.test(msg);
     if (isWeather && !isAdultMode) {
@@ -163,7 +165,6 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       } catch {}
     }
 
-    // Cricket
     let cricketText = "";
     const isCricket = /cricket|live score|match score/i.test(msg);
     if (isCricket && !isAdultMode) {
@@ -177,9 +178,11 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       .join("\n");
     const maxTokens = isWriting || isAdultMode ? 4000 : 1500;
 
-    const adultPrompt = `${msg}
+    const adultPrompt = `${instruction ? `IMPORTANT RULE - FOLLOW THIS FIRST:\n${instruction}\n\n` : ""}${msg}
 
 ${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\nSources: ${proofSources.map((s) => s.title + " - " + s.url).join("\n")}\nIf you use these facts, end with Sources and list only these links.\n` : ""}
+${!needsSources ? "Do not add Sources. Do not add links.\n" : ""}
+${memory ? `User memory and context:\n${memory}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}`;
 
     const normalPrompt = `You are AetherPulse, a private personal agent built by Nasir Khan.
@@ -217,7 +220,6 @@ Assistant:`;
 
     const prompt = isAdultMode ? adultPrompt : normalPrompt;
 
-    // Providers in order: Gemini 1, Gemini 2, Groq, OpenRouter
     let text = "";
     let provider = "";
 
@@ -267,7 +269,11 @@ Assistant:`;
       return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
     }
 
-    // Save to cache: skip personal, writing, adult, weather, and cricket
+    if (isAdultMode && !needsSources) {
+      text = text.replace(/\n\s*Sources?:[\s\S]*$/i, "").trim();
+      proofSources = [];
+    }
+
     if (!isPersonal && !isWriting && !isAdultMode && !isWeather && !isCricket && text.length > 20) {
       try {
         await redis.set(cacheKey, text, { ex: 86400 });
@@ -278,4 +284,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-        }
+          }

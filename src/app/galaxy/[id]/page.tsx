@@ -51,11 +51,11 @@ export default function GalaxyPage() {
   const [showMenu, setShowMenu] = useState(false);
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const p: any = { student, studentClass, topic };
 
-  // Load pending text + image from Home
   useEffect(() => {
     try {
       const pendingText = localStorage.getItem(`aether_pending_${id}`);
@@ -64,17 +64,30 @@ export default function GalaxyPage() {
         setMsg(pendingText);
         localStorage.removeItem(`aether_pending_${id}`);
       }
-      if (pendingImage) {
-        setAttachedImage(pendingImage);
-      }
+      if (pendingImage) setAttachedImage(pendingImage);
     } catch {}
   }, [id]);
+
+  const compressImage = (dataUrl: string, cb: (out: string) => void) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const max = 1024;
+      let w = img.width, h = img.height;
+      if (w > max) { h = (h * max) / w; w = max; }
+      if (h > max) { w = (w * max) / h; h = max; }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d")?.drawImage(img, 0, 0, w, h);
+      cb(canvas.toDataURL("image/jpeg", 0.7));
+    };
+    img.src = dataUrl;
+  };
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
     const reader = new FileReader();
-    reader.onload = () => setAttachedImage(reader.result as string);
+    reader.onload = () => compressImage(reader.result as string, (out) => setAttachedImage(out));
     reader.readAsDataURL(f);
     e.target.value = "";
   };
@@ -94,7 +107,7 @@ export default function GalaxyPage() {
         body: JSON.stringify({ message: userMsg, galaxyId: id, student, studentClass, image: imageToSend || undefined }),
       });
       const data = await res.json();
-      const reply = data.text || data.reply || data.answer || "No reply.";
+      const reply = data.text || data.reply || data.answer || data.error || "No reply.";
       setMessages((prev) => [...prev, "Aether: " + reply]);
       try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {}
     } catch {
@@ -134,7 +147,13 @@ export default function GalaxyPage() {
           {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Thinking...</div>}
         </div>
 
-        {/* Attached Photo Preview */}
+        {showCamera && (
+          <div className="mt-4">
+            <button onClick={() => setShowCamera(false)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Camera</button>
+            <LiveCamera {...p} />
+          </div>
+        )}
+
         {attachedImage && (
           <div className="mt-4 relative w-28 h-28">
             <img src={attachedImage} alt="Attached" className="w-28 h-28 object-cover rounded-xl border border-white/20" />
@@ -145,6 +164,7 @@ export default function GalaxyPage() {
         <div className="flex gap-2 mt-4 items-center">
           <input type="file" ref={fileRef} accept="image/*" onChange={handleFile} className="hidden" />
           <button onClick={() => fileRef.current?.click()} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Attach Photo">📎</button>
+          <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Camera">📷</button>
           <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none min-w-0" />
           <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
         </div>
@@ -153,7 +173,6 @@ export default function GalaxyPage() {
           <button onClick={() => setTeach(true)} className="mt-3 text-[11px] bg-white/10 px-3 py-1 rounded-full">Teach Me</button>
         )}
 
-        {/* Active Feature - Tutor Only, Same Page */}
         {isTutor && activeFeature && (
           <div className="mt-4">
             <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
@@ -185,7 +204,6 @@ export default function GalaxyPage() {
         )}
       </div>
 
-      {/* Single Floating Button - Tutor Only */}
       {isTutor && (
         <button
           onClick={() => setShowMenu(!showMenu)}
@@ -195,7 +213,6 @@ export default function GalaxyPage() {
         </button>
       )}
 
-      {/* Vertical Popup Menu - Tutor Only, Same Page */}
       {isTutor && showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
           <div
@@ -218,4 +235,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-  }
+                                                       }

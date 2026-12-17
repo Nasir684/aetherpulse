@@ -22,6 +22,10 @@ export default function GalaxyPage() {
   // Socratic Mode
   const [socraticOn, setSocraticOn] = useState(false);
 
+  // Hands-Free / Voice
+  const [handsFree, setHandsFree] = useState(false);
+  const [listening, setListening] = useState(false);
+
   const getLevelLabel = () => {
     if (level <= 2) return "Class 1-5";
     if (level <= 4) return "Class 6-8";
@@ -29,17 +33,26 @@ export default function GalaxyPage() {
     return "Class 11-12";
   };
 
+  const speak = (text: string) => {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      window.speechSynthesis.speak(u);
+    } catch {}
+  };
+
   const getSocraticQuestion = (q: string) => {
     return `❓ Socratic: Tumhe kya lagta hai - "${q}" ka pehla step kya hoga? Socho, phir jawab do, main jawab nahi dunga, sirf sawal poochunga.`;
   };
 
-  const send = () => {
-    if (!msg.trim()) return;
-    const userMsg = msg;
-    setMessages((prev) => [...prev, "You: " + userMsg]);
-    setMsg("");
+  const sendWithText = (text: string) => {
+    if (!text.trim()) return;
+    setMessages((prev) => [...prev, "You: " + text]);
     if (socraticOn) {
-      setMessages((prev) => [...prev, getSocraticQuestion(userMsg)]);
+      const reply = getSocraticQuestion(text);
+      setMessages((prev) => [...prev, reply]);
+      if (handsFree) speak(reply);
       return;
     }
     if (isTutor) {
@@ -47,11 +60,41 @@ export default function GalaxyPage() {
       if (next >= 3) {
         setLevel((l) => l + 1);
         setCorrectStreak(0);
-        setMessages((prev) => [...prev, "🎉 Level Up! Ab tum Level " + (level + 1) + " par ho!"]);
+        const reply = "🎉 Level Up! Ab tum Level " + (level + 1) + " par ho!";
+        setMessages((prev) => [...prev, reply]);
+        if (handsFree) speak(reply);
       } else {
         setCorrectStreak(next);
       }
     }
+  };
+
+  const send = () => {
+    sendWithText(msg);
+    setMsg("");
+  };
+
+  const toggleVoice = () => {
+    if (listening) {
+      setListening(false);
+      return;
+    }
+    const Rec = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+    if (!Rec) {
+      alert("Voice not supported in this browser. Use Chrome.");
+      return;
+    }
+    const rec = new Rec();
+    rec.lang = "en-US";
+    rec.onstart = () => setListening(true);
+    rec.onend = () => setListening(false);
+    rec.onresult = (e: any) => {
+      const text = e.results[0][0].transcript;
+      setMsg(text);
+      sendWithText(text);
+      setMsg("");
+    };
+    rec.start();
   };
 
   return (
@@ -62,6 +105,12 @@ export default function GalaxyPage() {
         </Link>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">Ask anything.</p>
+
+        {handsFree && (
+          <span className="inline-block mt-2 text-[11px] bg-green-600 px-2 py-1 rounded-full">
+            Hands-Free ON
+          </span>
+        )}
 
         {isTutor && (
           <div className="flex gap-2 mt-2 flex-wrap">
@@ -92,6 +141,12 @@ export default function GalaxyPage() {
               className="text-[11px] bg-purple-600/40 border border-purple-400/40 px-2 py-1 rounded-full"
             >
               ❓ Socratic: {socraticOn ? "ON" : "OFF"}
+            </button>
+            <button
+              onClick={() => setHandsFree(!handsFree)}
+              className="text-[11px] bg-green-600/40 border border-green-400/40 px-2 py-1 rounded-full"
+            >
+              🎙️ Hands-Free: {handsFree ? "ON" : "OFF"}
             </button>
             <button
               onClick={() => setShowMemory(!showMemory)}
@@ -128,7 +183,7 @@ export default function GalaxyPage() {
 
         <div className="mt-4 space-y-2 min-h-[300px]">
           {messages.length === 0 && (
-            <p className="text-white/40 text-sm">No messages yet. Type below.</p>
+            <p className="text-white/40 text-sm">No messages yet. Type below or tap Mic.</p>
           )}
           {messages.map((m, i) => (
             <div key={i} className="bg-white/10 p-3 rounded-xl text-sm">
@@ -138,6 +193,12 @@ export default function GalaxyPage() {
         </div>
 
         <div className="flex gap-2 items-center mt-4">
+          <button
+            onClick={toggleVoice}
+            className={`w-11 h-11 rounded-full shrink-0 text-lg ${listening ? "bg-red-600" : "bg-white/10"}`}
+          >
+            {listening ? "Stop" : "Mic"}
+          </button>
           <input
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
@@ -165,4 +226,4 @@ export default function GalaxyPage() {
       </div>
     </div>
   );
-}
+      }

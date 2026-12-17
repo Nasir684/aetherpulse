@@ -47,8 +47,7 @@ export default function Home() {
 
   const startQuickChat = () => {
     if (!quickText.trim() && !pendingImage) return;
-    // Clean name: remove [Attached: ...] from galaxy name
-    const cleanText = quickText.replace(/\[Attached:.*?\]/g, "").trim();
+    const cleanText = quickText.replace(/\[Attached:.*?\]/g, "").replace(/\[Photo attached\]/g, "").trim();
     const title = cleanText ? cleanText.slice(0, 30) : "Photo Question";
     const id = createGalaxy(title);
     try {
@@ -63,9 +62,23 @@ export default function Home() {
   const handleFile = (f: File) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const base64 = reader.result as string;
-      setPendingImage(base64);
-      setQuickText((prev) => prev ? prev + " [Photo attached]" : "[Photo attached]");
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const max = 1024;
+        let w = img.width, h = img.height;
+        if (w > max) { h = (h * max) / w; w = max; }
+        if (h > max) { w = (w * max) / h; h = max; }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d")?.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL("image/jpeg", 0.7);
+        setPendingImage(compressed);
+        setQuickText((prev) => {
+          if (prev.includes("[Photo attached]")) return prev;
+          return prev ? prev + " [Photo attached]" : "[Photo attached]";
+        });
+      };
+      img.src = reader.result as string;
     };
     reader.readAsDataURL(f);
   };
@@ -186,4 +199,4 @@ export default function Home() {
       )}
     </div>
   );
-      }
+}

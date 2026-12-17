@@ -36,13 +36,13 @@ export default function ParentReport(props: any) {
   const makeReport = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/parent-report", {
+      const res = await fetch("/api/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ student, studentClass, pin: savedPin || pin }),
       });
       const data = await res.json();
-      const text = data.report || data.text || data.reply || "";
+      const text = data.report || data.text || data.reply || data.summary || "";
       if (text) {
         setReport(text);
       } else {

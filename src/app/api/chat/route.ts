@@ -1,4 +1,4 @@
-// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + OpenRouter + Tavily + Weather + Cricket + Redis Cache + Rate Limit
+// src/app/api/chat/route.ts - Gemini 1 + Gemini 2 + Groq + OpenRouter + Tavily + Weather + Cricket + Redis Cache + Rate Limit + Image Vision
 import { NextRequest, NextResponse } from "next/server";
 import { redis, keys } from "@/lib/redis";
 import { searchTavily } from "@/lib/tavily";
@@ -27,6 +27,23 @@ async function callGemini(apiKey: string, prompt: string, maxTokens: number) {
   } catch { return ""; }
 }
 
+async function callGeminiVision(apiKey: string, prompt: string, imageBase64: string, mimeType: string, maxTokens: number) {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: imageBase64 } }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: maxTokens },
+      }),
+      signal: AbortSignal.timeout(50000),
+    });
+    if (!res.ok) return "";
+    const data = await res.json();
+    return (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+  } catch { return ""; }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -38,8 +55,10 @@ export async function POST(req: NextRequest) {
     const studentName = String(body.studentName || body.student || "Student").trim();
     const studentClass = String(body.studentClass || body.class || "Class 1").trim();
     const level = String(body.level || "1");
+    const rawImage: string = String(body.image || body.photo || "");
+    const hasImage = rawImage.length > 100;
 
-    if (!msg) return NextResponse.json({ ok: false, error: "MISSING_INPUT" }, { status: 400 });
+    if (!msg && !hasImage) return NextResponse.json({ ok: false, error: "MISSING_INPUT" }, { status: 400 });
 
     // --- 1. Redis Rate Limit - 20 / min per student ---
     try {
@@ -47,9 +66,40 @@ export async function POST(req: NextRequest) {
       const count = await redis.incr(rateKey);
       if (count === 1) await redis.expire(rateKey, 60);
       if (count > 20) {
-        return NextResponse.json({ ok: false, error: "RATE_LIMIT: Slow down, thora aaram se. 1 minute baad phir try karo." }, { status: 429 });
+        return NextResponse.json({ ok: false, error: "RATE_LIMIT: Slow down. Try again in 1 minute." }, { status: 429 });
       }
     } catch {}
+
+    // --- 1.5 Image Mode - Skip cache, skip Tavily, go straight to Vision ---
+    if (hasImage) {
+      let base64 = rawImage;
+      let mimeType = "image/jpeg";
+      const match = rawImage.match(/^data:(image\/[a-z]+);base64,(.*)$/);
+      if (match) { mimeType = match[1]; base64 = match[2]; }
+
+      const imagePrompt = `You are AetherPulse, a friendly tutor for ${studentName}, ${studentClass}.
+Look at this photo carefully.
+User question: ${msg || "What is in this photo? Explain it and solve it if it is a question."}
+- First, describe what you see in the photo in 1-2 lines.
+- Then, if it is homework, a question, or a page from a book, solve / explain it step by step in simple words.
+- If handwriting is unclear, say which part is unclear and guess the most likely meaning.
+- Use PLAIN TEXT ONLY. No markdown, no **, no *, no #, no _. Use simple dashes - for lists.`;
+
+      let text = "";
+      let provider = "";
+      const key1 = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
+      if (key1) {
+        text = await callGeminiVision(key1, imagePrompt, base64, mimeType, 2000);
+        if (text) provider = "gemini-1-vision";
+      }
+      const key2 = (process.env.GEMINI_API_KEY_2 || "").trim();
+      if (!text && key2) {
+        text = await callGeminiVision(key2, imagePrompt, base64, mimeType, 2000);
+        if (text) provider = "gemini-2-vision";
+      }
+      if (!text) return NextResponse.json({ ok: false, error: "IMAGE_READ_FAILED: I could not read this photo. Try a clearer, brighter photo." }, { status: 502 });
+      return NextResponse.json({ ok: true, source: provider, cached: false, text });
+    }
 
     // --- 2. Redis Cache Check - Skip for personal / writing / ignore old offline answers ---
     const isPersonal = /remember|my name|mera naam|i like|mujhe pasand|who is nishaal|who made|aetherpulse kya hai/i.test(msg);
@@ -213,4 +263,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-                                }
+}

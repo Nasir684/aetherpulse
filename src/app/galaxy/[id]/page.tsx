@@ -90,7 +90,7 @@ export default function GalaxyPage() {
         <VoiceQuiz student={student} studentClass={studentClass} topic={topic} />
         <ChapterBrain student={student} studentClass={studentClass} />
         <LiveCamera student={student} studentClass={studentClass} />
-        <ScreenShare student={student} studentClass={studentClass} />
+        <ScreenShare studentClass={studentClass} />
         <VisualMemory student={student} studentClass={studentClass} />
         <HighlightCam student={student} studentClass={studentClass} />
         <Podcast student={student} studentClass={studentClass} topic={topic} />

@@ -13,39 +13,65 @@ function clean(s: string) {
   return s.trim().replace(/\s+/g, " ").slice(0, 12000);
 }
 
-async function callGemini(apiKey: string, prompt: string, maxTokens: number) {
+async function callGeminiOnce(apiKey: string, prompt: string, maxTokens: number) {
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens },
-      }),
-      signal: AbortSignal.timeout(50000),
-    });
-    if (!res.ok) return "";
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens },
+        }),
+        signal: AbortSignal.timeout(50000),
+      }
+    );
+    if (!res.ok) return { text: "", finish: "" };
     const data = await res.json();
-    return (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    const cand = data?.candidates?.[0];
+    const parts = cand?.content?.parts || [];
+    const text = parts.map((p: any) => p?.text || "").join("").trim();
+    return { text, finish: String(cand?.finishReason || "") };
   } catch {
-    return "";
+    return { text: "", finish: "" };
   }
+}
+
+async function callGemini(apiKey: string, prompt: string, maxTokens: number) {
+  let { text, finish } = await callGeminiOnce(apiKey, prompt, maxTokens);
+  // If cut at token limit, continue from last words, max 2 times
+  for (let i = 0; i < 2 && text && finish === "MAX_TOKENS"; i++) {
+    const cont = await callGeminiOnce(
+      apiKey,
+      `${prompt}\n\nYou already wrote this much, it was cut in middle:\n${text.slice(-1500)}\n\nContinue exactly from where it stopped. Do not repeat. Finish properly with a complete last sentence.`,
+      maxTokens
+    );
+    if (!cont.text) break;
+    text = text + " " + cont.text;
+    finish = cont.finish;
+  }
+  return text.trim();
 }
 
 async function callGeminiVision(apiKey: string, prompt: string, imageBase64: string, mimeType: string, maxTokens: number) {
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: imageBase64 } }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: maxTokens },
-      }),
-      signal: AbortSignal.timeout(50000),
-    });
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: imageBase64 } }] }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: maxTokens },
+        }),
+        signal: AbortSignal.timeout(50000),
+      }
+    );
     if (!res.ok) return "";
     const data = await res.json();
-    return (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    return parts.map((p: any) => p?.text || "").join("").trim();
   } catch {
     return "";
   }
@@ -60,7 +86,7 @@ export async function POST(req: NextRequest) {
     const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const instruction = String(body.instruction || "");
     const isWriting = Boolean(body.isWriting);
-    const mode = String(body.mode || "chat");
+    const mode = String(body.mode || "chat").toLowerCase();
     const isProMode = Boolean(body.proMode) || mode.startsWith("pro-");
     const isAdultMode = isProMode || ["deep-research", "black-hole", "coding", "creator-pro"].includes(mode);
     const needsSources = ["deep-research", "black-hole", "pro-deep-search", "pro-news", "pro-link"].includes(mode);
@@ -69,6 +95,14 @@ export async function POST(req: NextRequest) {
     const level = String(body.level || "1");
     const rawImage: string = String(body.image || body.photo || "");
     const hasImage = rawImage.length > 100;
+
+    // Answer style: accept from mode, answerMode, style, or instruction text
+    const styleRaw = String(body.answerMode || body.style || body.answerStyle || mode || "").toLowerCase();
+    let answerMode = "normal";
+    if (styleRaw.includes("short")) answerMode = "short";
+    else if (styleRaw.includes("exam")) answerMode = "exam";
+    else if (styleRaw.includes("detail")) answerMode = "detailed";
+    else if (styleRaw.includes("story")) answerMode = "story";
 
     if (!msg && !hasImage) {
       return NextResponse.json({ ok: false, error: "MISSING_INPUT" }, { status: 400 });
@@ -110,12 +144,12 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       let provider = "";
       const key1 = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
       if (key1) {
-        text = await callGeminiVision(key1, imagePrompt, base64, mimeType, 2000);
+        text = await callGeminiVision(key1, imagePrompt, base64, mimeType, 2500);
         if (text) provider = "gemini-1-vision";
       }
       const key2 = (process.env.GEMINI_API_KEY_2 || "").trim();
       if (!text && key2) {
-        text = await callGeminiVision(key2, imagePrompt, base64, mimeType, 2000);
+        text = await callGeminiVision(key2, imagePrompt, base64, mimeType, 2500);
         if (text) provider = "gemini-2-vision";
       }
       if (!text) {
@@ -125,22 +159,28 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     }
 
     const isPersonal = /remember|my name|i like|who made|what is aetherpulse/i.test(msg);
-    const cacheKey = keys.answer(msg, studentClass, level);
-    if (!isPersonal && !isWriting && !isAdultMode) {
+    // Cache key now includes mode + instruction, so Short never poisons Detailed
+    const cacheKey = keys.answer(msg + "|" + answerMode + "|" + instruction.slice(0, 80), studentClass, level);
+    if (!isPersonal && !isWriting && !isAdultMode && answerMode === "normal" && !instruction) {
       try {
         const cachedRaw = await redis.get(cacheKey);
         const cached = typeof cachedRaw === "string" ? cachedRaw : (cachedRaw as any);
         const isBadCache = cached && typeof cached === "string" && /operating offline|no real-time|do not have.*access/i.test(cached);
-        if (cached && typeof cached === "string" && cached.length > 20 && !isBadCache) {
+        const looksCut = cached && typeof cached === "string" && !/[.!?:"')\]]\s*$/.test(cached.trim());
+        if (cached && typeof cached === "string" && cached.length > 20 && !isBadCache && !looksCut) {
           return NextResponse.json({ ok: true, source: "redis-cache", cached: true, text: cached });
         }
       } catch {}
     }
 
+    // Web search only for current / factual lookup, NOT math, definitions, homework
+    const isGreeting = /^(hi|hello|hey|ok|thank|thanks)\b/i.test(msg.trim());
+    const isMath = /[0-9]\s*[+\-*/x=]/.test(msg) || /\b(solve|calculate|sum|multiply|divide|fraction|equation)\b/i.test(msg);
+    const isCurrent = /\b(latest|today|news|current|price|rate|who is|when did|when is|score|weather|election|president|prime minister)\b/i.test(msg);
+    const needsProof = !isGreeting && !isPersonal && !isWriting && !isMath && msg.length > 8 && (needsSources || isCurrent);
+
     let proofText = "";
     let proofSources: any[] = [];
-    const isGreeting = /^(hi|hello|hey|ok|thank|thanks)\b/i.test(msg.trim());
-    const needsProof = !isGreeting && !isPersonal && !isWriting && msg.length > 8 && (!isAdultMode || needsSources);
     if (needsProof) {
       try {
         const proof = await searchTavily(rawMsg.slice(0, 200));
@@ -177,7 +217,32 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     const historyText = history
       .map((h: any) => `${h.role === "user" ? "User" : "Assistant"}: ${String(h.text || "").slice(0, 800)}`)
       .join("\n");
-    const maxTokens = isWriting || isAdultMode ? 4000 : 1500;
+
+    const tokenMap: Record<string, number> = { short: 400, exam: 1200, detailed: 3500, story: 1500, normal: 2000 };
+    const maxTokens = isWriting || isAdultMode ? 4000 : tokenMap[answerMode] || 2000;
+
+    const stylePrompt =
+      answerMode === "short"
+        ? `ANSWER STYLE - SHORT (strict):
+- Maximum 3 to 4 lines total. Definition + 1 example only.
+- No headings, no long explanation, no Sources.`
+        : answerMode === "exam"
+        ? `ANSWER STYLE - EXAM (strict):
+- Board exam format: Definition, Key Points (numbered), Diagram description if needed, Example, Conclusion.
+- Write like a topper's answer copy. Medium length, complete. No Sources.`
+        : answerMode === "detailed"
+        ? `ANSWER STYLE - DETAILED (strict):
+- Full explanation with headings: What is it, How it works, Types/Parts, Real life example, Important points.
+- Use a cricket or daily life example from Pakistan.
+- Long and complete, but finish properly. No Sources.`
+        : answerMode === "story"
+        ? `ANSWER STYLE - STORY (strict):
+- Tell a short story with a named character, a problem, and discovery of the concept.
+- No textbook definition paragraph after story.
+- End with exactly one line: So remember: (one line summary)
+- No Sources.`
+        : `ANSWER STYLE - NORMAL:
+- Clear, friendly, medium length. Short paragraphs.`;
 
     const adultPrompt = `${instruction ? `IMPORTANT RULE - FOLLOW THIS FIRST:\n${instruction}\n\n` : ""}${msg}
 
@@ -202,7 +267,8 @@ Current student:
 - Teach this student by their name. Do not use another student's name.
 
 ${instruction ? `IMPORTANT USER RULE - FOLLOW THIS FIRST:\n${instruction}\n` : ""}
-${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\nSources: ${proofSources.map((s) => s.title + " - " + s.url).join("\n")}\nIf you use these facts, end with Sources and list only these links.\n` : ""}
+${stylePrompt}
+${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\n` : ""}
 ${weatherText ? `REAL LIVE WEATHER - USE THIS, DO NOT GUESS:\n${weatherText}\n` : ""}
 ${cricketText ? `REAL LIVE CRICKET SCORE - USE THIS, DO NOT GUESS:\n${cricketText}\n` : ""}
 ${isWriting ? `WRITING MODE IS ON:
@@ -213,6 +279,7 @@ ${isWriting ? `WRITING MODE IS ON:
 - Homework: teach step by step, ask the student to try, and encourage them.
 - Use clear headings and paragraphs. Use plain text and simple dashes for lists.` : `NORMAL MODE:
 - Use plain text only. No markdown. Use simple dashes for lists. Short paragraphs.
+- Do not add Sources or links.
 - If you do not know, say so. Do not invent facts. If web facts are given above, use them.`}
 ${memory ? `User memory and context:\n${memory}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
@@ -241,7 +308,13 @@ Assistant:`;
         const g = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-          body: JSON.stringify({ model: "openai/gpt-oss-20b", messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, temperature: 0.8 }),
+          body: JSON.stringify({
+            model: "openai/gpt-oss-20b",
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: maxTokens + 2000,
+            reasoning_effort: "low",
+            temperature: 0.8,
+          }),
         });
         if (g.ok) {
           const gd = await g.json();
@@ -270,12 +343,14 @@ Assistant:`;
       return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
     }
 
-    if (isAdultMode && !needsSources) {
+    // Strip Sources unless this mode actually needs them
+    if (!needsSources) {
       text = text.replace(/\n\s*Sources?:[\s\S]*$/i, "").trim();
       proofSources = [];
     }
 
-    if (!isPersonal && !isWriting && !isAdultMode && !isWeather && !isCricket && text.length > 20) {
+    const looksCut = !/[.!?:"')\]]\s*$/.test(text.trim());
+    if (!isPersonal && !isWriting && !isAdultMode && !isWeather && !isCricket && answerMode === "normal" && !instruction && text.length > 20 && !looksCut) {
       try {
         await redis.set(cacheKey, text, { ex: 86400 });
       } catch {}
@@ -285,4 +360,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-        }
+  }

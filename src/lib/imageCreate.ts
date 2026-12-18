@@ -1,12 +1,26 @@
 export function isImageCreate(text: string) {
   const t = text.toLowerCase();
-  const keys = ["create image", "generate image", "make image", "make a photo", "draw ", "create poster", "make poster", "create thumbnail", "make thumbnail", "create logo", "make logo", "edit photo", "edit image", "change background", "remove background"];
+  const keys = [
+    "image create",
+    "create image",
+    "generate image",
+    "make image",
+    "make a photo",
+    "draw ",
+    "create poster",
+    "make poster",
+    "create thumbnail",
+    "make thumbnail",
+    "create logo",
+    "make logo",
+  ];
   return keys.some((k) => t.includes(k));
 }
 
 export function imagePrompt(text: string) {
   return text
-    .replace(/create image|generate image|make image|make a photo|create poster|make poster|create thumbnail|make thumbnail|create logo|make logo/gi, "")
+    .replace(/image create:|create image|generate image|make image|make a photo|create poster|make poster|create thumbnail|make thumbnail|create logo|make logo/gi, "")
+    .replace(/^[:\s]+/, "")
     .trim() || text;
 }
 

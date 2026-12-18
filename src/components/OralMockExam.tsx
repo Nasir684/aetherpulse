@@ -13,6 +13,7 @@ export default function OralMockExam(props: any) {
   const [listening, setListening] = useState(false);
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
   const recRef = useRef<any>(null);
 
   const newQuestion = async () => {
@@ -21,26 +22,41 @@ export default function OralMockExam(props: any) {
     setFeedback("");
     setAnswer("");
     setScore(null);
+    setError("");
+    setQuestion("");
     try {
       const res = await fetch("/api/oral-exam", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic: t, studentClass, student }),
       });
-      const data = await res.json();
-      setQuestion(data.question || data.q || `Explain ${t} as if you are in an oral exam.`);
+      const data = await res.json().catch(() => null);
+      const q = data?.question || data?.q || "";
+      if (!res.ok || !q) {
+        setError(data?.error || "Could not create question. Please try again.");
+        return;
+      }
+      setQuestion(q);
     } catch {
-      setQuestion(`Explain ${topic} as if you are in an oral exam.`);
+      setError("Could not create question. Please check internet and try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const startListening = () => {
     const SR: any = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-    if (!SR) { alert("Voice not supported in this browser. Type your answer."); return; }
+    if (!SR) {
+      alert("Voice not supported in this browser. Type your answer.");
+      return;
+    }
     const rec = new SR();
     rec.lang = "en-US";
-    rec.onresult = (e: any) => { setAnswer(e.results[0][0].transcript); setListening(false); };
+    rec.onresult = (e: any) => {
+      const spoken = e.results[0][0].transcript;
+      setAnswer((prev) => (prev ? prev + " " + spoken : spoken));
+      setListening(false);
+    };
     rec.onerror = () => setListening(false);
     rec.onend = () => setListening(false);
     recRef.current = rec;
@@ -51,20 +67,27 @@ export default function OralMockExam(props: any) {
   const check = async () => {
     if (!answer.trim()) return;
     setLoading(true);
+    setError("");
+    setFeedback("");
+    setScore(null);
     try {
       const res = await fetch("/api/check-answer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, answer, topic, studentClass }),
       });
-      const data = await res.json();
-      setFeedback(data.feedback || data.result || "Good answer. Add 1 example next time.");
-      setScore(data.score ?? 8);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.score === undefined || !data?.feedback) {
+        setError(data?.error || "Could not check answer. Please try again.");
+        return;
+      }
+      setFeedback(data.feedback);
+      setScore(Number(data.score));
     } catch {
-      setFeedback("Good answer. Add 1 example next time.");
-      setScore(8);
+      setError("Could not check answer. Please check internet and try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   if (!show) {
@@ -85,20 +108,56 @@ export default function OralMockExam(props: any) {
         <p className="text-sm font-medium">Oral Exam</p>
         <button onClick={() => setShow(false)} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
       </div>
+
       <div className="flex gap-2 mt-2">
-        <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Type topic - e.g. Photosynthesis" className="flex-1 bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
-        <button onClick={newQuestion} disabled={loading} className="bg-violet-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">{loading ? "Loading..." : "New Question"}</button>
+        <input
+          value={topic}
+          onChange={(e) => setTopic(e.target.value)}
+          placeholder="Type topic - e.g. Photosynthesis"
+          className="flex-1 bg-black/30 rounded-lg px-3 py-2 text-xs outline-none"
+        />
+        <button onClick={newQuestion} disabled={loading} className="bg-violet-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">
+          {loading ? "Loading..." : "New Question"}
+        </button>
       </div>
+
+      {error && (
+        <div className="mt-3 bg-red-600/20 border border-red-500/30 rounded-xl p-3 text-center">
+          <p className="text-xs text-red-200">{error}</p>
+        </div>
+      )}
+
       {question && <div className="mt-3 bg-black/30 rounded-xl p-3 text-sm">{question}</div>}
+
       <div className="flex gap-2 mt-3">
         {!listening ? (
-          <button onClick={startListening} disabled={!question} className="flex-1 bg-red-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">Tap to Speak</button>
+          <button onClick={startListening} disabled={!question} className="flex-1 bg-red-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">
+            Tap to Speak
+          </button>
         ) : (
-          <button onClick={() => { try { recRef.current?.stop(); } catch {} setListening(false); }} className="flex-1 bg-red-800 py-2.5 rounded-xl text-sm font-medium animate-pulse">Listening... Tap to Stop</button>
+          <button
+            onClick={() => {
+              try { recRef.current?.stop(); } catch {}
+              setListening(false);
+            }}
+            className="flex-1 bg-red-800 py-2.5 rounded-xl text-sm font-medium animate-pulse"
+          >
+            Listening... Tap to Stop
+          </button>
         )}
       </div>
-      <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Your answer will appear here. You can also type it." className="w-full mt-2 bg-black/30 rounded-xl p-3 text-sm outline-none min-h-[70px]" />
-      <button onClick={check} disabled={!answer.trim() || loading} className="w-full mt-2 bg-violet-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">{loading ? "Checking..." : "Check Answer"}</button>
+
+      <textarea
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        placeholder="Your answer will appear here. You can also type it."
+        className="w-full mt-2 bg-black/30 rounded-xl p-3 text-sm outline-none min-h-[70px]"
+      />
+
+      <button onClick={check} disabled={!answer.trim() || loading} className="w-full mt-2 bg-violet-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">
+        {loading ? "Checking..." : "Check Answer"}
+      </button>
+
       {feedback && (
         <div className="mt-3 bg-violet-600/20 border border-violet-500/30 rounded-xl p-3">
           <p className="text-sm">{feedback}</p>

@@ -1,6 +1,6 @@
 // src/components/LiveCamera.tsx
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 
 export default function LiveCamera(props: any) {
   const [show, setShow] = useState(false);
@@ -9,24 +9,39 @@ export default function LiveCamera(props: any) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<any>(null);
 
+  useEffect(() => {
+    if (active && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [active, show]);
+
   const start = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      });
       streamRef.current = stream;
-      if (videoRef.current) videoRef.current.srcObject = stream;
+      setResult("");
       setActive(true);
     } catch {
-      setResult("Camera permission denied. Allow camera and try again.");
+      setResult("Camera permission denied. Allow camera in browser settings and try again.");
     }
   };
 
   const stop = () => {
     try { streamRef.current?.getTracks().forEach((t: any) => t.stop()); } catch {}
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
     setActive(false);
   };
 
   const capture = () => {
-    if (!videoRef.current) return;
+    if (!videoRef.current || !videoRef.current.videoWidth) {
+      setResult("Camera not ready yet. Wait 2 seconds and capture again.");
+      return;
+    }
     const canvas = document.createElement("canvas");
     canvas.width = videoRef.current.videoWidth;
     canvas.height = videoRef.current.videoHeight;
@@ -36,6 +51,7 @@ export default function LiveCamera(props: any) {
     const image = canvas.toDataURL("image/jpeg", 0.8);
     setResult("Photo captured. Ask your question about this image in chat.");
     try { localStorage.setItem("aether_last_photo", image); } catch {}
+    if (props.onCapture) props.onCapture(image);
   };
 
   if (!show) {
@@ -56,8 +72,9 @@ export default function LiveCamera(props: any) {
         <p className="text-sm font-medium">Live Camera</p>
         <button onClick={() => { stop(); setShow(false); }} className="bg-white/10 px-2 py-1 rounded-full text-xs">Close</button>
       </div>
-      <div className="mt-2 bg-black rounded-xl overflow-hidden min-h-[180px] flex items-center justify-center">
-        {active ? <video ref={videoRef} autoPlay playsInline className="w-full" /> : <p className="text-xs text-white/50 p-4">Camera is off.</p>}
+      <div className="mt-2 bg-black rounded-xl overflow-hidden min-h-[180px] flex items-center justify-center relative">
+        <video ref={videoRef} autoPlay playsInline muted className={active ? "w-full" : "hidden"} />
+        {!active && <p className="text-xs text-white/50 p-4">Camera is off.</p>}
       </div>
       <div className="flex gap-2 mt-2">
         {!active ? (

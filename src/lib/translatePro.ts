@@ -1,6 +1,11 @@
 export function isTranslate(text: string) {
   const t = text.toLowerCase();
-  return t.startsWith("translate") || t.includes("translate to ");
+  return (
+    t.startsWith("translate") ||
+    t.startsWith("translation") ||
+    t.includes("translate to ") ||
+    t.includes("translate:")
+  );
 }
 
 export function translatePrompt(request: string) {

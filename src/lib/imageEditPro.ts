@@ -1,11 +1,14 @@
 export function isImageEdit(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "image edit",
     "edit this image",
+    "edit image",
     "change background",
     "remove background",
     "make this image",
     "edit photo",
+    "photo edit",
   ];
   return keys.some((k) => t.includes(k));
 }

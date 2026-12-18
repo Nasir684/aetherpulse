@@ -3,6 +3,8 @@
 export function isCoding(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "coding:",
+    "coding mode",
     "write code",
     "make code",
     "coding",
@@ -24,6 +26,9 @@ export function isCoding(text: string) {
 export function isCreatorPro(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "creator mode",
+    "creator:",
+    "creator pro",
     "make ppt",
     "create ppt",
     "make presentation",

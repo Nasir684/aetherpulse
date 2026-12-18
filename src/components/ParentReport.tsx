@@ -10,10 +10,12 @@ export default function ParentReport(props: any) {
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const generate = async () => {
     setLoading(true);
     setError("");
+    setCopied(false);
     try {
       const activity = getActivity(7);
       const res = await fetch("/api/parent-report", {
@@ -33,6 +35,23 @@ export default function ParentReport(props: any) {
       setReport("");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const sendWhatsApp = () => {
+    if (!report) return;
+    const text = `Parent Report - ${student} (${studentClass})\n\n${report}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+  };
+
+  const copyReport = async () => {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(`Parent Report - ${student} (${studentClass})\n\n${report}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert("Copy failed. Long press report text to copy.");
     }
   };
 
@@ -66,7 +85,18 @@ export default function ParentReport(props: any) {
         <div className="mt-3 bg-black/30 rounded-xl p-3 whitespace-pre-wrap text-sm leading-relaxed">{report}</div>
       )}
 
-      <button onClick={generate} disabled={loading} className="w-full mt-3 bg-violet-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">
+      {report && !loading && (
+        <div className="flex gap-2 mt-3">
+          <button onClick={sendWhatsApp} className="flex-1 bg-green-600 py-2.5 rounded-xl text-sm font-medium">
+            Send on WhatsApp
+          </button>
+          <button onClick={copyReport} className="flex-1 bg-white/10 py-2.5 rounded-xl text-sm font-medium">
+            {copied ? "Copied" : "Copy Report"}
+          </button>
+        </div>
+      )}
+
+      <button onClick={generate} disabled={loading} className="w-full mt-2 bg-violet-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40">
         {loading ? "Generating..." : "Refresh Report"}
       </button>
     </div>

@@ -1,9 +1,10 @@
 export function isNewsBrief(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "news brief",
+    "news:",
     "today news",
     "latest news",
-    "news brief",
     "breaking news",
     "news update",
     "what happened today",

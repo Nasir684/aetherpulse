@@ -2,6 +2,7 @@ export function isDeepSearchPro(text: string) {
   const t = text.toLowerCase();
   const keys = [
     "deep search",
+    "deepsearch",
     "search deeply",
     "search web",
     "find sources",

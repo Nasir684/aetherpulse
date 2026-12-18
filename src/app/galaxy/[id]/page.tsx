@@ -1,6 +1,6 @@
 // src/app/galaxy/[id]/page.tsx
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Flashcards from "@/components/Flashcards";
@@ -18,6 +18,22 @@ import OralMockExam from "@/components/OralMockExam";
 import ProactiveAgent from "@/components/ProactiveAgent";
 import ToolsWidget from "@/components/ToolsWidget";
 import TeachMode from "@/components/TeachMode";
+import Artifacts from "@/components/Artifacts";
+import GalaxySettings, { loadGalaxyInstruction } from "@/components/GalaxySettings";
+import MemoryScreen, { loadMemoryText } from "@/components/MemoryScreen";
+import { MicButton, ReadAloudButton } from "@/components/VoiceTools";
+import { FollowUpChips, PromptLibrary, MessageActions } from "@/components/ChatExtras";
+import ChatHistory, { saveChat } from "@/components/ChatHistory";
+import Recap, { trackActivity } from "@/components/Recap";
+import DailyMission from "@/components/DailyMission";
+import Routines from "@/components/Routines";
+import StudyMission from "@/components/StudyMission";
+import CheckerButton from "@/components/CheckerButton";
+import ProTools from "@/components/ProTools";
+import { LEARNING_PROMPT } from "@/lib/learningMode";
+import { STYLES, THINKING_PROMPT } from "@/lib/styles";
+import { downloadText } from "@/lib/exportFile";
+import { autoSaveWeakTopic } from "@/lib/automation";
 import { isDeepResearch, deepResearchPrompt } from "@/lib/deepResearch";
 import { isImageCreate, createImage } from "@/lib/imageCreate";
 import { isBlackHole, blackHolePrompt } from "@/lib/blackHolePro";
@@ -68,7 +84,12 @@ export default function GalaxyPage() {
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [showCamera, setShowCamera] = useState(false);
-  const p: any = { student, studentClass, topic };
+  const [learning, setLearning] = useState(false);
+  const [panel, setPanel] = useState<string | null>(null);
+  const [style, setStyle] = useState("Simple");
+  const [thinking, setThinking] = useState(false);
+  const [incognito, setIncognito] = useState(false);
+  const p: any = { student, studentClass, topic, learning };
 
   useEffect(() => {
     try {
@@ -78,6 +99,10 @@ export default function GalaxyPage() {
       if (pendingImage) setAttachedImage(pendingImage);
     } catch {}
   }, [id]);
+
+  useEffect(() => {
+    if (!incognito) saveChat(id, messages);
+  }, [messages, id, incognito]);
 
   const compressImage = (dataUrl: string, cb: (out: string) => void) => {
     const img = new Image();
@@ -120,6 +145,7 @@ export default function GalaxyPage() {
     setMsg("");
     setAttachedImage(null);
     setLoading(true);
+    if (!incognito) trackActivity();
     try {
       if (!isTutor && !imageToSend && isMemorySave(rawMsg)) {
         saveMemoryPro(rawMsg);
@@ -159,9 +185,12 @@ export default function GalaxyPage() {
         else if (isDeepResearch(rawMsg)) { mode = "deep-research"; userMsg = deepResearchPrompt(rawMsg); label = "Deep Research:\n"; }
       }
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
+      const extra = incognito
+        ? [STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n")
+        : [loadGalaxyInstruction(id), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
       const instruction = isPro
         ? "You are Aether Pro for adults. User is Nasir Khan, founder and teacher. Never call user Student. Never mention Class 7. No kid tone. Follow the Pro prompt in message exactly. Do not add Sources unless Pro prompt asks for Sources."
-        : undefined;
+        : extra || undefined;
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -170,6 +199,7 @@ export default function GalaxyPage() {
       const data = await res.json();
       const reply = data.text || data.reply || data.answer || data.error || "No reply.";
       setMessages((prev) => [...prev, label + reply]);
+      if (isTutor && !incognito) autoSaveWeakTopic(rawMsg + " " + reply);
       if (!isTutor && isVoiceConversation(rawMsg)) speakText(reply);
       try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {}
     } catch {
@@ -189,6 +219,7 @@ export default function GalaxyPage() {
   };
 
   const openFeature = (fid: string) => { setActiveFeature(fid); setShowMenu(false); };
+  const lastAnswer = [...messages].reverse().find((m) => m.startsWith("Aether:")) || "";
 
   return (
     <div className="min-h-screen bg-[#080b12] text-white p-4 pb-28">
@@ -199,11 +230,32 @@ export default function GalaxyPage() {
         </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
+
+        {isTutor && <div className="mt-4"><DailyMission onPick={(t: string) => setMsg(t)} /></div>}
+        {!isTutor && (
+          <div className="mt-4 space-y-3">
+            <ProTools galaxyId={id} />
+            <Routines onPick={(t: string) => setMsg(t)} />
+          </div>
+        )}
+
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
-          {messages.map((m, i) => <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">{m}</div>)}
+          {messages.map((m, i) => (
+            <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">
+              {m}
+              {m.startsWith("Aether:") && (
+                <div className="flex gap-2 mt-2 items-center flex-wrap">
+                  <ReadAloudButton text={m} />
+                  <MessageActions text={m} />
+                  <CheckerButton text={m} />
+                </div>
+              )}
+            </div>
+          ))}
           {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Thinking...</div>}
         </div>
+
         {showCamera && (
           <div className="mt-4">
             <button onClick={() => setShowCamera(false)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Camera</button>
@@ -216,14 +268,53 @@ export default function GalaxyPage() {
             <button onClick={() => { setAttachedImage(null); try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {} }} className="absolute -top-2 -right-2 bg-red-600 w-6 h-6 rounded-full text-xs">X</button>
           </div>
         )}
+
         <div className="flex gap-2 mt-4 items-center">
           <label htmlFor="galaxy-file" className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 flex items-center justify-center cursor-pointer" title="Attach Photo">📎</label>
           <input id="galaxy-file" type="file" accept="image/*" onChange={handleFile} className="sr-only" />
           <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Camera">📷</button>
+          <MicButton onText={(t: string) => setMsg(t)} />
           <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none min-w-0" />
           <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
         </div>
-        {isTutor && <button onClick={() => setTeach(true)} className="mt-3 text-[11px] bg-white/10 px-3 py-1 rounded-full">Teach Me</button>}
+
+        {isTutor && messages.length === 0 && <PromptLibrary onPick={(t: string) => setMsg(t)} />}
+        {isTutor && messages.length > 0 && !loading && <FollowUpChips onPick={(t: string) => setMsg(t)} />}
+
+        {isTutor && (
+          <div className="flex gap-2 mt-3 flex-wrap">
+            <button onClick={() => setLearning(!learning)} className={learning ? "text-[11px] bg-emerald-600 px-3 py-1.5 rounded-full font-medium" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Learning {learning ? "ON" : "OFF"}</button>
+            <button onClick={() => setPanel(panel === "artifacts" ? null : "artifacts")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Artifacts</button>
+            <button onClick={() => setPanel(panel === "memory" ? null : "memory")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Memory</button>
+            <button onClick={() => setPanel(panel === "settings" ? null : "settings")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Settings</button>
+            <button onClick={() => setPanel(panel === "routines" ? null : "routines")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Routines</button>
+            <button onClick={() => setPanel(panel === "mission" ? null : "mission")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Mission</button>
+            <button onClick={() => setPanel(panel === "history" ? null : "history")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">History</button>
+            <button onClick={() => setPanel(panel === "recap" ? null : "recap")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Progress</button>
+            <button onClick={() => setTeach(true)} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Teach Me</button>
+          </div>
+        )}
+        {isTutor && learning && <p className="text-[11px] text-emerald-300 mt-2">Learning Mode ON: the AI will give hints, not direct answers.</p>}
+
+        {isTutor && (
+          <div className="flex gap-2 mt-3 flex-wrap items-center">
+            {Object.keys(STYLES).map((s) => (
+              <button key={s} onClick={() => setStyle(s)} className={style === s ? "text-[11px] bg-violet-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>{s}</button>
+            ))}
+            <button onClick={() => setThinking(!thinking)} className={thinking ? "text-[11px] bg-amber-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Thinking {thinking ? "ON" : "OFF"}</button>
+            <button onClick={() => setIncognito(!incognito)} className={incognito ? "text-[11px] bg-zinc-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Incognito {incognito ? "ON" : "OFF"}</button>
+            <button onClick={() => downloadText("aether-chat.txt", messages.join("\n\n"))} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Export</button>
+          </div>
+        )}
+
+        {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
+        {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
+        {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}
+        {isTutor && panel === "routines" && <div className="mt-3"><Routines onPick={(t: string) => setMsg(t)} /></div>}
+        {isTutor && panel === "mission" && <div className="mt-3"><StudyMission galaxyId={id} student={student} studentClass={studentClass} /></div>}
+        {isTutor && panel === "history" && <div className="mt-3"><ChatHistory onLoad={(m: string[]) => setMessages(m)} /></div>}
+        {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
+
         {isTutor && activeFeature && (
           <div className="mt-4">
             <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
@@ -267,4 +358,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-  }
+}

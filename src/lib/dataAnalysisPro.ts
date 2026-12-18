@@ -1,9 +1,10 @@
 export function isDataAnalysis(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "data analysis",
+    "data:",
     "analyze this data",
     "analyse this data",
-    "data analysis",
     "csv analysis",
     "analyze these numbers",
     "find pattern in data",

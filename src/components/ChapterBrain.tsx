@@ -9,22 +9,31 @@ export default function ChapterBrain(props: any) {
   const [summary, setSummary] = useState("");
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
 
   const generate = async () => {
     const t = topic.trim() || "Photosynthesis";
     setLoading(true);
+    setError("");
+    setSummary("");
     try {
       const res = await fetch("/api/chapter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic: t, studentClass, student }),
       });
-      const data = await res.json();
-      setSummary(data.summary || data.text || `Read the chapter on ${t}. Focus on definition, 3 key points, and 1 example.`);
+      const data = await res.json().catch(() => null);
+      const text = data?.summary || data?.text || "";
+      if (!res.ok || !text) {
+        setError(data?.error || "Could not create summary. Please try again.");
+        return;
+      }
+      setSummary(text);
     } catch {
-      setSummary(`Read the chapter on ${topic}. Focus on definition, 3 key points, and 1 example.`);
+      setError("Could not create summary. Please check internet and try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   if (!show) {
@@ -47,12 +56,22 @@ export default function ChapterBrain(props: any) {
       </div>
       <div className="flex gap-2 mt-2">
         <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Type chapter - e.g. Photosynthesis" className="flex-1 bg-black/30 rounded-lg px-3 py-2 text-xs outline-none" />
-        <button onClick={generate} disabled={loading} className="bg-violet-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">{loading ? "Loading..." : "Summarize"}</button>
+        <button onClick={generate} disabled={loading} className="bg-violet-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">
+          {loading ? "Loading..." : "Summarize"}
+        </button>
       </div>
+
+      {error && (
+        <div className="mt-3 bg-red-600/20 border border-red-500/30 rounded-xl p-3 text-center">
+          <p className="text-xs text-red-200">{error}</p>
+          <button onClick={generate} disabled={loading} className="mt-2 bg-white/10 px-3 py-1.5 rounded-full text-xs disabled:opacity-50">Try Again</button>
+        </div>
+      )}
+
       {summary ? (
         <div className="mt-3 bg-black/30 rounded-xl p-3 whitespace-pre-wrap text-sm leading-relaxed">{summary}</div>
-      ) : (
-        <p className="text-xs text-white/50 mt-2">Type a chapter and press Summarize.</p>
+      ) : !error && (
+        <p className="text-xs text-white/50 mt-2">{loading ? "Creating summary..." : "Type a chapter and press Summarize."}</p>
       )}
     </div>
   );

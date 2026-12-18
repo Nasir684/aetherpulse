@@ -1,6 +1,7 @@
 // src/components/OralMockExam.tsx
 "use client";
 import { useState, useRef } from "react";
+import { logActivity } from "@/lib/activity";
 
 export default function OralMockExam(props: any) {
   const student = props?.student || "Student";
@@ -83,6 +84,13 @@ export default function OralMockExam(props: any) {
       }
       setFeedback(data.feedback);
       setScore(Number(data.score));
+      logActivity({
+        type: "Oral Exam",
+        topic: topic.trim() || "Photosynthesis",
+        score: Number(data.score),
+        total: 10,
+        detail: data.feedback,
+      });
     } catch {
       setError("Could not check answer. Please check internet and try again.");
     } finally {

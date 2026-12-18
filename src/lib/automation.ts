@@ -1,4 +1,6 @@
-// src/lib/automation.ts - Aether Smart Automation - Student chats, Aether does rest
+// src/lib/automation.ts
+
+// ===== Existing automation (kept, do not remove) =====
 
 // 1. AUTO-MEMORY - Save without tap
 export function autoMemory(text: string) {
@@ -10,12 +12,12 @@ export function autoMemory(text: string) {
 }
 
 // 2. AUTO-WEAK - 2 wrong = weak
-export function autoWeakTopic(quizResults: { topic: string, correct: boolean }[]) {
+export function autoWeakTopic(quizResults: { topic: string; correct: boolean }[]) {
   const wrongByTopic: Record<string, number> = {};
   for (const r of quizResults) {
     if (!r.correct) wrongByTopic[r.topic] = (wrongByTopic[r.topic] || 0) + 1;
   }
-  return Object.keys(wrongByTopic).filter(t => wrongByTopic[t] >= 2);
+  return Object.keys(wrongByTopic).filter((t) => wrongByTopic[t] >= 2);
 }
 
 // 3. AUTO-QUIZ - 5 questions = quiz ready
@@ -35,9 +37,85 @@ export function autoMission(aiText: string) {
 // 5. AUTO-CLEAN TUTOR - Show only what matters
 export function tutorLayout(hasQuiz: boolean, hasWeak: boolean, hasMission: boolean) {
   return {
-    showQuiz: hasQuiz, // Only if quiz ready
-    showWeak: hasWeak, // Only if weak exists
-    showMission: hasMission, // Only if mission exists
-    showControls: false, // Hidden by default, tap More to see
+    showQuiz: hasQuiz,
+    showWeak: hasWeak,
+    showMission: hasMission,
+    showControls: false,
   };
+}
+
+// ===== New automation: revision, routines, weak topic =====
+
+const today = () => new Date().toISOString().slice(0, 10);
+const addDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+export function scheduleRevision(topic: string) {
+  if (!topic.trim()) return;
+  try {
+    const list = JSON.parse(localStorage.getItem("aether_revisions") || "[]");
+    const clean = topic.trim().slice(0, 80);
+    if (list.some((r: any) => r.topic === clean && !r.done)) return;
+    [1, 3, 7].forEach((n) => list.push({ topic: clean, due: addDays(n), done: false }));
+    localStorage.setItem("aether_revisions", JSON.stringify(list.slice(-60)));
+  } catch {}
+}
+
+export function dueRevisions(): any[] {
+  try {
+    const list = JSON.parse(localStorage.getItem("aether_revisions") || "[]");
+    return list.filter((r: any) => !r.done && r.due <= today());
+  } catch {
+    return [];
+  }
+}
+
+export function completeRevision(topic: string) {
+  try {
+    const list = JSON.parse(localStorage.getItem("aether_revisions") || "[]");
+    const item = list.find((r: any) => r.topic === topic && !r.done && r.due <= today());
+    if (item) item.done = true;
+    localStorage.setItem("aether_revisions", JSON.stringify(list));
+  } catch {}
+}
+
+export function autoSaveWeakTopic(text: string) {
+  const t = text.toLowerCase();
+  const topics = ["fraction", "algebra", "geometry", "photosynthesis", "grammar", "percentage", "ratio", "equation", "cell", "force"];
+  const found = topics.find((x) => t.includes(x));
+  if (!found) return;
+  try {
+    const list = JSON.parse(localStorage.getItem("aether_memory_items") || "[]");
+    const note = "Recently studied: " + found;
+    if (!list.includes(note)) {
+      list.unshift(note);
+      localStorage.setItem("aether_memory_items", JSON.stringify(list.slice(0, 30)));
+    }
+    scheduleRevision(found);
+  } catch {}
+}
+
+export type Routine = { id: number; name: string; prompt: string; every: "daily" | "weekly"; lastRun: string };
+
+export function loadRoutines(): Routine[] {
+  try {
+    return JSON.parse(localStorage.getItem("aether_routines") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function saveRoutines(list: Routine[]) {
+  try {
+    localStorage.setItem("aether_routines", JSON.stringify(list));
+  } catch {}
+}
+
+export function isDue(r: Routine): boolean {
+  if (!r.lastRun) return true;
+  const diff = (Date.now() - new Date(r.lastRun).getTime()) / 86400000;
+  return r.every === "daily" ? diff >= 1 : diff >= 7;
 }

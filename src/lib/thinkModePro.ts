@@ -1,6 +1,8 @@
 export function isThinkMode(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "think mode",
+    "think:",
     "think deeply",
     "think hard",
     "reason step by step",

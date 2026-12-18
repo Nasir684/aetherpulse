@@ -1,6 +1,7 @@
 // src/components/LiveCamera.tsx
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { LEARNING_CAMERA_PROMPT, NORMAL_CAMERA_PROMPT } from "@/lib/learningMode";
 
 export default function LiveCamera(props: any) {
   const [show, setShow] = useState(false);
@@ -70,7 +71,7 @@ export default function LiveCamera(props: any) {
     setBusy(true);
     setResult("Looking at camera...");
     try {
-      const question = "You are looking through a student's live camera. Explain what you see right now. If it is a book page or question, read it, explain it simply step by step, and solve it. If it is an object or scene, describe and teach about it. Keep it short and clear for Class 7.";
+      const question = props.learning ? LEARNING_CAMERA_PROMPT : NORMAL_CAMERA_PROMPT;
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

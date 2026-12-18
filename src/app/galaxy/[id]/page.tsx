@@ -68,7 +68,6 @@ export default function GalaxyPage() {
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [showCamera, setShowCamera] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const p: any = { student, studentClass, topic };
 
   useEffect(() => {
@@ -102,6 +101,15 @@ export default function GalaxyPage() {
     reader.onload = () => compressImage(reader.result as string, (out) => setAttachedImage(out));
     reader.readAsDataURL(f);
     e.target.value = "";
+  };
+
+  const handleCapture = (image: string) => {
+    compressImage(image, (out) => {
+      setAttachedImage(out);
+      setShowCamera(false);
+      setActiveFeature(null);
+      setMessages((prev) => [...prev, "Photo captured and attached. Now write your question and press Send, or just press Send."]);
+    });
   };
 
   const send = async () => {
@@ -199,7 +207,7 @@ export default function GalaxyPage() {
         {showCamera && (
           <div className="mt-4">
             <button onClick={() => setShowCamera(false)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Camera</button>
-            <LiveCamera {...p} />
+            <LiveCamera {...p} onCapture={handleCapture} />
           </div>
         )}
         {attachedImage && (
@@ -209,8 +217,8 @@ export default function GalaxyPage() {
           </div>
         )}
         <div className="flex gap-2 mt-4 items-center">
-          <input type="file" ref={fileRef} accept="image/*" onChange={handleFile} className="hidden" />
-          <button onClick={() => fileRef.current?.click()} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Attach Photo">📎</button>
+          <label htmlFor="galaxy-file" className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 flex items-center justify-center cursor-pointer" title="Attach Photo">📎</label>
+          <input id="galaxy-file" type="file" accept="image/*" onChange={handleFile} className="sr-only" />
           <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Camera">📷</button>
           <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none min-w-0" />
           <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
@@ -223,7 +231,7 @@ export default function GalaxyPage() {
             {activeFeature === "mcq" && <MCQExam {...p} />}
             {activeFeature === "voice" && <VoiceQuiz {...p} />}
             {activeFeature === "chapter" && <ChapterBrain {...p} />}
-            {activeFeature === "camera" && <LiveCamera {...p} />}
+            {activeFeature === "camera" && <LiveCamera {...p} onCapture={handleCapture} />}
             {activeFeature === "screen" && <ScreenShare {...p} />}
             {activeFeature === "visual" && <VisualMemory {...p} />}
             {activeFeature === "highlight" && <HighlightCam {...p} />}
@@ -259,4 +267,4 @@ export default function GalaxyPage() {
       )}
     </div>
   );
-          }
+  }

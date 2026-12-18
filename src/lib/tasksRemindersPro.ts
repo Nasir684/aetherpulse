@@ -1,6 +1,11 @@
 export function isReminder(text: string) {
   const t = text.toLowerCase();
-  return t.includes("remind me") || t.startsWith("task:");
+  return (
+    t.startsWith("reminder:") ||
+    t.startsWith("reminder ") ||
+    t.includes("remind me") ||
+    t.startsWith("task:")
+  );
 }
 
 export function saveReminderPro(text: string) {

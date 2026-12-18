@@ -1,7 +1,18 @@
 // Background detection. No button needed.
 export function isBlackHole(text: string) {
   const t = text.toLowerCase();
-  const keys = ["fact check", "check this claim", "is this true", "true or false", "viral news", "check this news", "black hole", "truth check", "verify this"];
+  const keys = [
+    "black hole",
+    "blackhole",
+    "fact check",
+    "check this claim",
+    "is this true",
+    "true or false",
+    "viral news",
+    "check this news",
+    "truth check",
+    "verify this",
+  ];
   return keys.some((k) => t.includes(k));
 }
 

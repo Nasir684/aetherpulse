@@ -2,6 +2,7 @@ export function isVoiceConversation(text: string) {
   const t = text.toLowerCase();
   const keys = [
     "voice conversation",
+    "voice:",
     "talk to me",
     "speak with me",
     "voice mode",

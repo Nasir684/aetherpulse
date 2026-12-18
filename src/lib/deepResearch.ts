@@ -1,7 +1,14 @@
 export function isDeepResearch(text: string) {
   const t = text.toLowerCase();
-  const keys = ["deep research", "research", "compare", "comparison", "vs ", "pros and cons", "pros cons", "advantages", "disadvantages", "detailed", "full report", "make a report", "analysis", "analyze", "analyse", "which is better", "difference between"];
-  return keys.some((k) => t.includes(k)) || text.length > 180;
+  const keys = [
+    "deep research",
+    "deepresearch",
+    "full report",
+    "make a report",
+    "detailed report",
+    "research report",
+  ];
+  return keys.some((k) => t.includes(k));
 }
 
 export function deepResearchPrompt(topic: string) {

@@ -1,5 +1,32 @@
 // src/lib/ai.ts
-// Central AI caller - tries Groq first, then Gemini 1, then Gemini 2, then fallback
+// Central AI caller - Gemini first (same working method as chat route), Groq last
+
+async function tryGemini(apiKey: string | undefined, prompt: string, maxTokens: number) {
+  try {
+    if (!apiKey) return "";
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey.trim()}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: maxTokens, temperature: 0.7 },
+        }),
+        signal: AbortSignal.timeout(50000),
+      }
+    );
+    if (!res.ok) {
+      console.log("Gemini failed", res.status);
+      return "";
+    }
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    return parts.map((p: any) => p?.text || "").join("").trim();
+  } catch {
+    return "";
+  }
+}
 
 async function tryGroq(prompt: string, maxTokens: number) {
   try {
@@ -14,67 +41,47 @@ async function tryGroq(prompt: string, maxTokens: number) {
       body: JSON.stringify({
         model: "openai/gpt-oss-20b",
         messages: [{ role: "user", content: prompt }],
-        max_tokens: maxTokens,
+        max_tokens: maxTokens + 2000,
+        reasoning_effort: "low",
         temperature: 0.7,
       }),
+      signal: AbortSignal.timeout(50000),
     });
     if (!res.ok) {
       console.log("Groq failed", res.status);
       return "";
     }
     const data = await res.json();
-    return data?.choices?.[0]?.message?.content || "";
+    return (data?.choices?.[0]?.message?.content || "").trim();
   } catch {
     return "";
   }
 }
 
-async function tryGemini(apiKey: string | undefined, prompt: string, maxTokens: number) {
-  try {
-    if (!apiKey) return "";
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: maxTokens, temperature: 0.7 },
-        }),
-      }
+export async function callAI(
+  prompt: string,
+  maxTokens = 2000
+): Promise<{ text: string; provider: string }> {
+  const tokens = Math.max(maxTokens, 2000);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const gem1 = await tryGemini(
+      process.env.AI_API_KEY || process.env.GEMINI_API_KEY,
+      prompt,
+      tokens
     );
-    if (!res.ok) {
-      console.log("Gemini failed", res.status);
-      return "";
-    }
-    const data = await res.json();
-    return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  } catch {
-    return "";
+    if (gem1) return { text: gem1, provider: "gemini-1" };
+
+    const gem2 = await tryGemini(process.env.GEMINI_API_KEY_2, prompt, tokens);
+    if (gem2) return { text: gem2, provider: "gemini-2" };
+
+    const groqText = await tryGroq(prompt, tokens);
+    if (groqText) return { text: groqText, provider: "groq" };
   }
+
+  return { text: "", provider: "none" };
 }
 
-export async function callAI(prompt: string, maxTokens = 1000): Promise<{ text: string; provider: string }> {
-  // 1. Groq - Fast, 100/day
-  const groqText = await tryGroq(prompt, maxTokens);
-  if (groqText) return { text: groqText, provider: "groq" };
-
-  // 2. Gemini Key 1 - Old Project - 500/day
-  const gem1 = await tryGemini(process.env.GEMINI_API_KEY, prompt, maxTokens);
-  if (gem1) return { text: gem1, provider: "gemini-1" };
-
-  // 3. Gemini Key 2 - New Project - 500/day
-  const gem2 = await tryGemini(process.env.GEMINI_API_KEY_2, prompt, maxTokens);
-  if (gem2) return { text: gem2, provider: "gemini-2" };
-
-  // 4. Fallback
-  return {
-    text: "AI abhi available nahi hai. API key check karo ya thodi der baad try karo.",
-    provider: "fallback",
-  };
-}
-
-// Keep old names working if other files use them
 export const callGemini = callAI;
 export const callGroq = callAI;
 export const getAIResponse = callAI;

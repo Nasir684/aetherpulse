@@ -1,0 +1,46 @@
+// src/components/Routines.tsx
+"use client";
+import { useState, useEffect } from "react";
+import { loadRoutines, saveRoutines, isDue, Routine } from "@/lib/automation";
+
+const PRESETS = [
+  { name: "Daily Revision Quiz", prompt: "Give me a 5 question revision quiz on what I studied yesterday, one question at a time.", every: "daily" as const },
+  { name: "Weekly Test", prompt: "Give me a 10 MCQ weekly test on this week's topics.", every: "weekly" as const },
+  { name: "Parent Report", prompt: "Make this week's parent report: what was studied, where the student is weak, and the next plan.", every: "weekly" as const },
+  { name: "Daily News Brief", prompt: "Give me a short brief of today's important news, with sources.", every: "daily" as const },
+  { name: "Daily Content Ideas", prompt: "Give me 5 social media content ideas for today, with hooks.", every: "daily" as const },
+];
+
+export default function Routines(props: any) {
+  const [list, setList] = useState<Routine[]>([]);
+  useEffect(() => { setList(loadRoutines()); }, []);
+  const update = (l: Routine[]) => { setList(l); saveRoutines(l); };
+  const add = (p: any) => update([{ id: Date.now(), ...p, lastRun: "" }, ...list]);
+  const run = (r: Routine) => {
+    update(list.map((x) => (x.id === r.id ? { ...x, lastRun: new Date().toISOString() } : x)));
+    props.onPick(r.prompt);
+  };
+  return (
+    <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+      <p className="text-sm font-medium">Routines</p>
+      <p className="text-xs text-white/50 mt-1">When a routine is due, it will show a red dot here.</p>
+      <div className="flex gap-2 mt-3 flex-wrap">
+        {PRESETS.map((p) => (
+          <button key={p.name} onClick={() => add(p)} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">+ {p.name}</button>
+        ))}
+      </div>
+      <div className="mt-3 space-y-2">
+        {list.length === 0 && <p className="text-xs text-white/40">No routines yet. Add one from above.</p>}
+        {list.map((r) => (
+          <div key={r.id} className="flex justify-between items-center bg-white/5 rounded-xl px-3 py-2.5">
+            <p className="text-sm">{isDue(r) ? "🔴 " : "✅ "}{r.name} <span className="text-[11px] text-white/40">({r.every})</span></p>
+            <div className="flex gap-2 shrink-0 ml-2">
+              <button onClick={() => run(r)} className="text-xs bg-violet-600 px-3 py-1.5 rounded-full">Run</button>
+              <button onClick={() => update(list.filter((x) => x.id !== r.id))} className="text-xs bg-red-600/20 text-red-300 px-2 py-1.5 rounded-full">✕</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

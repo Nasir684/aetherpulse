@@ -1,10 +1,11 @@
 export function isCanvasEdit(text: string) {
   const t = text.toLowerCase();
   const keys = [
+    "canvas edit",
+    "canvas:",
     "edit this draft",
     "rewrite this",
     "improve this writing",
-    "canvas edit",
     "make this professional",
   ];
   return keys.some((k) => t.includes(k));

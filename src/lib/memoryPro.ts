@@ -1,10 +1,20 @@
 export function isMemorySave(text: string) {
   const t = text.toLowerCase();
-  return t.startsWith("remember ") || t.includes("remember that ");
+  return (
+    t.startsWith("memory:") ||
+    t.startsWith("remember ") ||
+    t.includes("remember that ") ||
+    t.includes("remember this")
+  );
 }
 
 export function memoryText(text: string) {
-  return text.replace(/remember that/i, "").replace(/remember/i, "").trim();
+  return text
+    .replace(/memory:/i, "")
+    .replace(/remember that/i, "")
+    .replace(/remember this/i, "")
+    .replace(/remember/i, "")
+    .trim();
 }
 
 export function saveMemoryPro(text: string) {

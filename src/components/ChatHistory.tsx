@@ -1,4 +1,3 @@
-// src/components/ChatHistory.tsx
 "use client";
 import { useState, useEffect } from "react";
 
@@ -10,6 +9,16 @@ export function saveChat(id: string, messages: string[]) {
     rest.unshift({ id, messages, date: new Date().toISOString() });
     localStorage.setItem("aether_chats", JSON.stringify(rest.slice(0, 30)));
   } catch {}
+}
+
+export function loadChat(id: string): string[] {
+  try {
+    const all = JSON.parse(localStorage.getItem("aether_chats") || "[]");
+    const found = all.find((c: any) => c.id === id);
+    return Array.isArray(found?.messages) ? found.messages : [];
+  } catch {
+    return [];
+  }
 }
 
 export default function ChatHistory(props: any) {

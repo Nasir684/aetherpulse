@@ -40,7 +40,6 @@ async function callGeminiOnce(apiKey: string, prompt: string, maxTokens: number)
 
 async function callGemini(apiKey: string, prompt: string, maxTokens: number) {
   let { text, finish } = await callGeminiOnce(apiKey, prompt, maxTokens);
-  // If cut at token limit, continue from last words, max 2 times
   for (let i = 0; i < 2 && text && finish === "MAX_TOKENS"; i++) {
     const cont = await callGeminiOnce(
       apiKey,
@@ -77,6 +76,32 @@ async function callGeminiVision(apiKey: string, prompt: string, imageBase64: str
   }
 }
 
+const CITY_ALIASES: [RegExp, string][] = [
+  [/\b(dikhan|d\.?i\.?\s*khan|dera ismail khan)\b/i, "Dera Ismail Khan"],
+  [/\bwana\b/i, "Wana"],
+  [/\btank\b/i, "Tank"],
+  [/\bbannu\b/i, "Bannu"],
+  [/\bkohat\b/i, "Kohat"],
+  [/\bpeshawar\b/i, "Peshawar"],
+  [/\blahore\b/i, "Lahore"],
+  [/\bkarachi\b/i, "Karachi"],
+  [/\bislamabad\b/i, "Islamabad"],
+  [/\bquetta\b/i, "Quetta"],
+  [/\bmultan\b/i, "Multan"],
+  [/\bfaisalabad\b/i, "Faisalabad"],
+  [/\brawalpindi\b/i, "Rawalpindi"],
+  [/\bmardan\b/i, "Mardan"],
+  [/\bswat|mingora\b/i, "Mingora"],
+  [/\babbottabad\b/i, "Abbottabad"],
+];
+
+function detectCity(msg: string): string {
+  for (const [re, city] of CITY_ALIASES) if (re.test(msg)) return city;
+  const m = msg.match(/\b(?:in|at|of)\s+([a-zA-Z][a-zA-Z ]{1,30})$/i);
+  if (m) return m[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+  return "Wana";
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -96,7 +121,6 @@ export async function POST(req: NextRequest) {
     const rawImage: string = String(body.image || body.photo || "");
     const hasImage = rawImage.length > 100;
 
-    // Answer style: accept from mode, answerMode, style, or instruction text
     const styleRaw = String(body.answerMode || body.style || body.answerStyle || mode || "").toLowerCase();
     let answerMode = "normal";
     if (styleRaw.includes("short")) answerMode = "short";
@@ -159,9 +183,11 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     }
 
     const isPersonal = /remember|my name|i like|who made|what is aetherpulse/i.test(msg);
-    // Cache key now includes mode + instruction, so Short never poisons Detailed
+    const isWeather = /weather|rain|temperature|forecast/i.test(msg);
+    const isCricket = /cricket|live score|match score/i.test(msg);
+    const isLive = isWeather || isCricket || /\b(today|latest|news|current|price|rate|score)\b/i.test(msg);
     const cacheKey = keys.answer(msg + "|" + answerMode + "|" + instruction.slice(0, 80), studentClass, level);
-    if (!isPersonal && !isWriting && !isAdultMode && answerMode === "normal" && !instruction) {
+    if (!isPersonal && !isWriting && !isAdultMode && !isLive && answerMode === "normal" && !instruction) {
       try {
         const cachedRaw = await redis.get(cacheKey);
         const cached = typeof cachedRaw === "string" ? cachedRaw : (cachedRaw as any);
@@ -173,11 +199,11 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       } catch {}
     }
 
-    // Web search only for current / factual lookup, NOT math, definitions, homework
     const isGreeting = /^(hi|hello|hey|ok|thank|thanks)\b/i.test(msg.trim());
     const isMath = /[0-9]\s*[+\-*/x=]/.test(msg) || /\b(solve|calculate|sum|multiply|divide|fraction|equation)\b/i.test(msg);
     const isCurrent = /\b(latest|today|news|current|price|rate|who is|when did|when is|score|weather|election|president|prime minister)\b/i.test(msg);
-    const needsProof = !isGreeting && !isPersonal && !isWriting && !isMath && msg.length > 8 && (needsSources || isCurrent);
+    const isGeneration = /^(make|turn|summarize|explain this topic|give me a revision|give me today's)/i.test(msg.trim());
+    const needsProof = !isGreeting && !isPersonal && !isWriting && !isMath && !isGeneration && !isWeather && !isCricket && msg.length > 8 && (needsSources || isCurrent);
 
     let proofText = "";
     let proofSources: any[] = [];
@@ -192,23 +218,14 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     }
 
     let weatherText = "";
-    const isWeather = /weather|rain|temperature|forecast/i.test(msg);
-    if (isWeather && !isAdultMode) {
-      let city = "Wana";
-      if (/peshawar/i.test(msg)) city = "Peshawar";
-      else if (/lahore/i.test(msg)) city = "Lahore";
-      else if (/karachi/i.test(msg)) city = "Karachi";
-      else if (/islamabad/i.test(msg)) city = "Islamabad";
-      else if (/quetta/i.test(msg)) city = "Quetta";
-      else if (/dera ismail khan/i.test(msg)) city = "Dera Ismail Khan";
+    if (isWeather && !isGeneration) {
       try {
-        weatherText = await getWeather(city);
+        weatherText = await getWeather(detectCity(msg));
       } catch {}
     }
 
     let cricketText = "";
-    const isCricket = /cricket|live score|match score/i.test(msg);
-    if (isCricket && !isAdultMode) {
+    if (isCricket && !isGeneration) {
       try {
         cricketText = await getLiveCricket();
       } catch {}
@@ -247,6 +264,8 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     const adultPrompt = `${instruction ? `IMPORTANT RULE - FOLLOW THIS FIRST:\n${instruction}\n\n` : ""}${msg}
 
 ${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\nSources: ${proofSources.map((s) => s.title + " - " + s.url).join("\n")}\nIf you use these facts, end with Sources and list only these links.\n` : ""}
+${weatherText ? `REAL LIVE WEATHER - USE THIS, DO NOT GUESS:\n${weatherText}\n` : ""}
+${cricketText ? `REAL LIVE CRICKET SCORE - USE THIS, DO NOT GUESS:\n${cricketText}\n` : ""}
 ${!needsSources ? "Do not add Sources. Do not add links.\n" : ""}
 ${memory ? `User memory and context:\n${memory}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}`;
@@ -343,14 +362,13 @@ Assistant:`;
       return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
     }
 
-    // Strip Sources unless this mode actually needs them
     if (!needsSources) {
       text = text.replace(/\n\s*Sources?:[\s\S]*$/i, "").trim();
       proofSources = [];
     }
 
     const looksCut = !/[.!?:"')\]]\s*$/.test(text.trim());
-    if (!isPersonal && !isWriting && !isAdultMode && !isWeather && !isCricket && answerMode === "normal" && !instruction && text.length > 20 && !looksCut) {
+    if (!isPersonal && !isWriting && !isAdultMode && !isLive && answerMode === "normal" && !instruction && text.length > 20 && !looksCut) {
       try {
         await redis.set(cacheKey, text, { ex: 86400 });
       } catch {}
@@ -360,4 +378,4 @@ Assistant:`;
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: `SERVER_ERROR: ${e?.message || "Unknown"}` }, { status: 500 });
   }
-  }
+}

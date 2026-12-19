@@ -114,6 +114,7 @@ export async function POST(req: NextRequest) {
     const memory = clean(body.memory || body.parentB || "");
     const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const instruction = String(body.instruction || "");
+    const isLearning = instruction.includes("LEARNING MODE ON");
     const isWriting = Boolean(body.isWriting);
     const mode = String(body.mode || "chat").toLowerCase();
     const isProMode = Boolean(body.proMode) || mode.startsWith("pro-");
@@ -191,7 +192,7 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     const isCricket = /cricket|live score|match score/i.test(msg);
     const isLive = isWeather || isCricket || /\b(today|latest|news|current|price|rate|score)\b/i.test(msg);
     const cacheKey = keys.answer(msg + "|" + answerMode + "|" + instruction.slice(0, 80), studentClass, level);
-    if (!isPersonal && !isWriting && !isAdultMode && !isLive && answerMode === "normal" && !instruction) {
+    if (!isPersonal && !isWriting && !isAdultMode && !isLive && !isLearning && answerMode === "normal" && !instruction) {
       try {
         const cachedRaw = await redis.get(cacheKey);
         const cached = typeof cachedRaw === "string" ? cachedRaw : (cachedRaw as any);
@@ -207,7 +208,7 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     const isMath = /[0-9]\s*[+\-*/x=]/.test(msg) || /\b(solve|calculate|sum|multiply|divide|fraction|equation)\b/i.test(msg);
     const isCurrent = /\b(latest|today|news|current|price|rate|who is|when did|when is|score|weather|election|president|prime minister)\b/i.test(msg);
     const isGeneration = /^(make|turn|summarize|explain this topic|give me a revision|give me today's)/i.test(msg.trim());
-    const needsProof = !isGreeting && !isPersonal && !isWriting && !isMath && !isGeneration && !isWeather && !isCricket && msg.length > 8 && (needsSources || isCurrent);
+    const needsProof = !isGreeting && !isPersonal && !isWriting && !isMath && !isGeneration && !isWeather && !isCricket && !isLearning && msg.length > 8 && (needsSources || isCurrent);
 
     let proofText = "";
     let proofSources: any[] = [];
@@ -242,10 +243,11 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       .join("\n");
 
     const tokenMap: Record<string, number> = { short: 400, exam: 1200, detailed: 3500, story: 1500, normal: 2000 };
-    const maxTokens = isWriting || isAdultMode ? 4000 : tokenMap[answerMode] || 2000;
+    const maxTokens = isLearning ? 300 : isWriting || isAdultMode ? 4000 : tokenMap[answerMode] || 2000;
 
-    const stylePrompt =
-      answerMode === "short"
+    const stylePrompt = isLearning
+      ? `LEARNING MODE OVERRIDES ALL ANSWER STYLES. No definition, no explanation, no example that reveals the answer. One hint or one guiding question only, under 6 lines, end with a question.`
+      : answerMode === "short"
         ? `ANSWER STYLE - SHORT (strict):
 - Maximum 3 to 4 lines total. Definition + 1 example only.
 - No headings, no long explanation, no Sources.`
@@ -296,7 +298,7 @@ ${stylePrompt}
 ${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\n` : ""}
 ${weatherText ? `REAL LIVE WEATHER - USE THIS, DO NOT GUESS:\n${weatherText}\n` : ""}
 ${cricketText ? `REAL LIVE CRICKET SCORE - USE THIS, DO NOT GUESS:\n${cricketText}\n` : ""}
-${isWriting ? `WRITING MODE IS ON:
+${isLearning ? `LEARNING MODE IS ON: Do not teach the answer. Hint and question only. Plain text only.` : isWriting ? `WRITING MODE IS ON:
 - Write fully and completely. Do not shorten. Do not give a summary when the user asked for full writing.
 - Essay: 600-1000 words with Introduction, 4-5 body paragraphs, and Conclusion.
 - Story: full story with beginning, middle, and end.
@@ -309,7 +311,7 @@ ${isWriting ? `WRITING MODE IS ON:
 ${memory ? `User memory and context:\n${memory}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 User: ${msg}
-Assistant:`;
+${isLearning ? "Reminder: Learning Mode. No definition or answer. One hint or guiding question only, end with a question.\n" : ""}Assistant:`;
 
     const prompt = isAdultMode ? adultPrompt : normalPrompt;
 
@@ -374,7 +376,7 @@ Assistant:`;
     }
 
     const looksCut = !/[.!?:"')\]]\s*$/.test(text.trim());
-    if (!isPersonal && !isWriting && !isAdultMode && !isLive && answerMode === "normal" && !instruction && text.length > 20 && !looksCut) {
+    if (!isPersonal && !isWriting && !isAdultMode && !isLive && !isLearning && answerMode === "normal" && !instruction && text.length > 20 && !looksCut) {
       try {
         await redis.set(cacheKey, text, { ex: 86400 });
       } catch {}

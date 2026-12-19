@@ -76,8 +76,8 @@ export default function GalaxyPage() {
   const [messages, setMessages] = useState<string[]>([]);
   const [teach, setTeach] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [student] = useState(isTutor ? "Student" : "Nasir Khan");
-  const [studentClass] = useState(isTutor ? "Class 7" : "Adult Pro");
+  const [student] = useState(() => isTutor ? (typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Student" : "Student") : "Nasir Khan");
+  const [studentClass] = useState(() => isTutor ? (typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 7" : "Class 7") : "Adult Pro");
   const [topic] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
@@ -198,7 +198,7 @@ export default function GalaxyPage() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg, prompt: userMsg, rawMessage: rawMsg, galaxyId: id, student, studentClass, mode, proMode: isPro, instruction, memory: isTutor ? undefined : loadMemoryPro(), image: imageToSend || undefined }),
+        body: JSON.stringify({ message: userMsg, prompt: userMsg, rawMessage: rawMsg, galaxyId: id, student, studentClass, mode, proMode: isPro, instruction, memory: isTutor ? undefined : loadMemoryPro(), image: imageToSend || undefined, history: messages.slice(-8).map((m: string) => ({ role: m.startsWith("You:") ? "user" : "assistant", text: m.replace(/^(You|Aether):\s*/, "") })) }),
       });
       const data = await res.json();
       const reply = data.text || data.reply || data.answer || data.error || "No reply.";
@@ -273,13 +273,13 @@ export default function GalaxyPage() {
           </div>
         )}
 
-        <div className="flex gap-2 mt-4 items-center">
-          <label htmlFor="galaxy-file" className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 flex items-center justify-center cursor-pointer" title="Attach Photo">📎</label>
+        <div className="flex gap-2 mt-4 items-end">
+          <label htmlFor="galaxy-file" className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 flex items-center justify-center cursor-pointer mb-1" title="Attach Photo">📎</label>
           <input id="galaxy-file" type="file" accept="image/*" onChange={handleFile} className="sr-only" />
-          <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Camera">📷</button>
-          <MicButton onText={(t: string) => setMsg(t)} />
-          <input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder="Ask anything..." className="flex-1 bg-white/10 rounded-full px-4 py-3 text-sm outline-none min-w-0" />
-          <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
+          <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 mb-1" title="Camera">📷</button>
+          <div className="mb-1"><MicButton onText={(t: string) => setMsg(t)} /></div>
+          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask anything... Write your full question here." rows={4} className="flex-1 bg-white/10 rounded-2xl px-4 py-3 text-sm outline-none min-w-0 resize-y min-h-[104px] max-h-[220px] leading-relaxed" />
+          <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0 mb-1">{loading ? "..." : "Send"}</button>
         </div>
 
         {isTutor && messages.length === 0 && <PromptLibrary onPick={(t: string) => setMsg(t)} />}

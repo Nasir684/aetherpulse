@@ -1,4 +1,3 @@
-// src/app/galaxy/[id]/page.tsx
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -23,7 +22,7 @@ import GalaxySettings, { loadGalaxyInstruction } from "@/components/GalaxySettin
 import MemoryScreen, { loadMemoryText } from "@/components/MemoryScreen";
 import { MicButton, ReadAloudButton } from "@/components/VoiceTools";
 import { FollowUpChips, PromptLibrary, MessageActions } from "@/components/ChatExtras";
-import ChatHistory, { saveChat } from "@/components/ChatHistory";
+import ChatHistory, { saveChat, loadChat } from "@/components/ChatHistory";
 import Recap, { trackActivity } from "@/components/Recap";
 import DailyMission from "@/components/DailyMission";
 import Routines from "@/components/Routines";
@@ -98,6 +97,11 @@ export default function GalaxyPage() {
       if (pendingText) { setMsg(pendingText); localStorage.removeItem(`aether_pending_${id}`); }
       if (pendingImage) setAttachedImage(pendingImage);
     } catch {}
+  }, [id]);
+
+  useEffect(() => {
+    const saved = loadChat(id);
+    if (saved.length) setMessages(saved);
   }, [id]);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
-// src/components/MCQExam.tsx
 "use client";
 import { useState } from "react";
+import { logActivity } from "@/lib/activity";
 
 type Q = { q: string; options: string[]; answer: number; explain?: string };
 
@@ -59,6 +59,18 @@ export default function MCQExam(props: any) {
 
   const score = questions.filter((q, i) => answers[i] === q.answer).length;
   const allAnswered = questions.length > 0 && answers.every((a) => a !== -1);
+
+  const submitExam = () => {
+    if (!allAnswered || submitted) return;
+    setSubmitted(true);
+    logActivity({
+      type: "MCQ Exam",
+      topic: topic.trim() || "Photosynthesis",
+      score,
+      total: questions.length,
+      detail: `Answered ${questions.length} MCQ questions.`,
+    });
+  };
 
   if (!show) {
     return (
@@ -138,7 +150,7 @@ export default function MCQExam(props: any) {
                 <p className="text-[11px] text-white/50 text-center">Answer all questions to submit.</p>
               )}
               <button
-                onClick={() => setSubmitted(true)}
+                onClick={submitExam}
                 disabled={!allAnswered}
                 className="w-full bg-violet-600 py-2.5 rounded-xl text-sm font-medium disabled:opacity-40"
               >

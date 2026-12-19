@@ -1,6 +1,6 @@
 // src/components/TeachMode.tsx
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 type Step = { id: string; title: string; text: string; speak?: string };
 
@@ -9,18 +9,28 @@ export default function TeachMode({ steps, onDone }: { steps: Step[]; onDone: ()
   const [speaking, setSpeaking] = useState(false);
   const current = steps[index];
 
+  useEffect(() => {
+    if (!current) onDone();
+  }, [current, onDone]);
+
+  useEffect(() => {
+    return () => window.speechSynthesis?.cancel();
+  }, []);
+
   const speak = () => {
     if (!current) return;
     if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); return; }
+    window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(current.speak || current.text);
     u.lang = "en-US";
     u.rate = 0.95;
     u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
     setSpeaking(true);
     window.speechSynthesis.speak(u);
   };
 
-  if (!current) { onDone(); return null; }
+  if (!current) return null;
 
   return (
     <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-4">
@@ -33,7 +43,7 @@ export default function TeachMode({ steps, onDone }: { steps: Step[]; onDone: ()
         <p className="text-sm text-white/70 mt-1 leading-relaxed">{current.text}</p>
         <button onClick={speak} className="w-full mt-3 bg-violet-600 py-2.5 rounded-xl text-sm font-medium">{speaking ? "Stop Voice" : "Listen"}</button>
         <div className="flex gap-2 mt-2">
-          <button onClick={() => setIndex(Math.max(0, index - 1))} disabled={index === 0} className="flex-1 bg-white/10 py-2.5 rounded-xl text-sm disabled:opacity-40">Back</button>
+          <button onClick={() => { window.speechSynthesis.cancel(); setSpeaking(false); setIndex(Math.max(0, index - 1)); }} disabled={index === 0} className="flex-1 bg-white/10 py-2.5 rounded-xl text-sm disabled:opacity-40">Back</button>
           {index < steps.length - 1 ? (
             <button onClick={() => { window.speechSynthesis.cancel(); setSpeaking(false); setIndex(index + 1); }} className="flex-1 bg-white text-black py-2.5 rounded-xl text-sm font-medium">Next</button>
           ) : (
@@ -43,4 +53,4 @@ export default function TeachMode({ steps, onDone }: { steps: Step[]; onDone: ()
       </div>
     </div>
   );
-              }
+}

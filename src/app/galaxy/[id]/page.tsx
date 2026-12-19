@@ -22,7 +22,7 @@ import GalaxySettings, { loadGalaxyInstruction } from "@/components/GalaxySettin
 import MemoryScreen, { loadMemoryText } from "@/components/MemoryScreen";
 import { MicButton, ReadAloudButton } from "@/components/VoiceTools";
 import { FollowUpChips, PromptLibrary, MessageActions } from "@/components/ChatExtras";
-import ChatHistory, { saveChat, loadChat } from "@/components/ChatHistory";
+import ChatHistory, { saveChat, loadChat, clearChat } from "@/components/ChatHistory";
 import Recap, { trackActivity } from "@/components/Recap";
 import DailyMission from "@/components/DailyMission";
 import Routines from "@/components/Routines";
@@ -308,6 +308,7 @@ export default function GalaxyPage() {
             <button onClick={() => setThinking(!thinking)} className={thinking ? "text-[11px] bg-amber-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Thinking {thinking ? "ON" : "OFF"}</button>
             <button onClick={() => setIncognito(!incognito)} className={incognito ? "text-[11px] bg-zinc-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Incognito {incognito ? "ON" : "OFF"}</button>
             <button onClick={() => downloadText("aether-chat.txt", messages.join("\n\n"))} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Export</button>
+            <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); } }} className="text-[11px] bg-red-600/20 text-red-300 px-3 py-1.5 rounded-full">New Chat</button>
           </div>
         )}
 

@@ -38,10 +38,13 @@ export default function StudyMission(props: any) {
     ];
 
     const done: Section[] = [];
-    for (const [label, title, prompt] of steps) {
+    for (const [label, title, basePrompt] of steps) {
       setStep(label);
+      const context = done.length
+        ? "\n\nBase this ONLY on the following already taught material. Do not introduce new subtopics:\n" + done[0].body.slice(0, 4000)
+        : "";
       try {
-        const part = await ask(prompt);
+        const part = await ask(basePrompt + context);
         done.push({ title, body: part });
       } catch {
         done.push({ title, body: "Failed to load this part. Check internet and run mission again." });

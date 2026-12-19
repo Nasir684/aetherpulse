@@ -21,6 +21,13 @@ export function loadChat(id: string): string[] {
   }
 }
 
+export function clearChat(id: string) {
+  try {
+    const all = JSON.parse(localStorage.getItem("aether_chats") || "[]");
+    localStorage.setItem("aether_chats", JSON.stringify(all.filter((c: any) => c.id !== id)));
+  } catch {}
+}
+
 export default function ChatHistory(props: any) {
   const [chats, setChats] = useState<any[]>([]);
   const [q, setQ] = useState("");

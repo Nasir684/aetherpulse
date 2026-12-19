@@ -1,6 +1,7 @@
 // src/components/VoiceQuiz.tsx
 "use client";
 import { useState, useRef } from "react";
+import { logActivity } from "@/lib/activity";
 
 export default function VoiceQuiz(props: any) {
   const student = props?.student || "Student";
@@ -10,8 +11,10 @@ export default function VoiceQuiz(props: any) {
   const [listening, setListening] = useState(false);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [score, setScore] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
   const recognitionRef = useRef<any>(null);
 
   const getQuestion = async () => {
@@ -19,18 +22,27 @@ export default function VoiceQuiz(props: any) {
     setLoading(true);
     setFeedback("");
     setAnswer("");
+    setScore(null);
+    setError("");
+    setQuestion("");
     try {
       const res = await fetch("/api/voice-quiz", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic: t, studentClass, student }),
       });
-      const data = await res.json();
-      setQuestion(data.question || data.q || `Explain ${t} in your own words.`);
+      const data = await res.json().catch(() => null);
+      const q = data?.question || data?.q || "";
+      if (!res.ok || !q) {
+        setError(data?.error || "Could not create question. Please try again.");
+        return;
+      }
+      setQuestion(q);
     } catch {
-      setQuestion(`Explain ${topic || "Photosynthesis"} in your own words.`);
+      setError("Could not create question. Please check internet and try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const startListening = () => {
@@ -41,7 +53,7 @@ export default function VoiceQuiz(props: any) {
     rec.interimResults = false;
     rec.onresult = (e: any) => {
       const text = e.results[0][0].transcript;
-      setAnswer(text);
+      setAnswer((prev) => (prev ? prev + " " + text : text));
       setListening(false);
     };
     rec.onerror = () => setListening(false);
@@ -59,18 +71,34 @@ export default function VoiceQuiz(props: any) {
   const checkAnswer = async () => {
     if (!answer.trim()) return;
     setLoading(true);
+    setError("");
+    setFeedback("");
+    setScore(null);
     try {
       const res = await fetch("/api/check-answer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, answer, topic, studentClass }),
+        body: JSON.stringify({ question, answer, topic: topic.trim() || "Photosynthesis", studentClass }),
       });
-      const data = await res.json();
-      setFeedback(data.feedback || data.result || "Good try. Say it once more with 1 example.");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.score === undefined || !data?.feedback) {
+        setError(data?.error || "Could not check answer. Please try again.");
+        return;
+      }
+      setFeedback(data.feedback);
+      setScore(Number(data.score));
+      logActivity({
+        type: "Voice Quiz",
+        topic: topic.trim() || "Photosynthesis",
+        score: Number(data.score),
+        total: 10,
+        detail: data.feedback,
+      });
     } catch {
-      setFeedback("Good try. Say it once more with 1 example.");
+      setError("Could not check answer. Please check internet and try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   if (!show) {
@@ -97,6 +125,12 @@ export default function VoiceQuiz(props: any) {
         <button onClick={getQuestion} disabled={loading} className="bg-violet-600 px-3 py-2 rounded-lg text-xs disabled:opacity-50">{loading ? "Loading..." : "New Question"}</button>
       </div>
 
+      {error && (
+        <div className="mt-3 bg-red-600/20 border border-red-500/30 rounded-xl p-3 text-center">
+          <p className="text-xs text-red-200">{error}</p>
+        </div>
+      )}
+
       {question && (
         <div className="mt-3 bg-black/30 rounded-xl p-3">
           <p className="text-sm">{question}</p>
@@ -118,6 +152,7 @@ export default function VoiceQuiz(props: any) {
       {feedback && (
         <div className="mt-3 bg-violet-600/20 border border-violet-500/30 rounded-xl p-3">
           <p className="text-sm">{feedback}</p>
+          {score !== null && <p className="text-xs text-white/60 mt-1">Score: {score} / 10</p>}
         </div>
       )}
     </div>

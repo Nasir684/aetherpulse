@@ -95,11 +95,15 @@ const CITY_ALIASES: [RegExp, string][] = [
   [/\babbottabad\b/i, "Abbottabad"],
 ];
 
-function detectCity(msg: string): string {
-  for (const [re, city] of CITY_ALIASES) if (re.test(msg)) return city;
+function detectCities(msg: string): string[] {
+  const found: string[] = [];
+  for (const [re, city] of CITY_ALIASES) {
+    if (re.test(msg) && !found.includes(city)) found.push(city);
+  }
+  if (found.length) return found.slice(0, 3);
   const m = msg.match(/\b(?:in|at|of)\s+([a-zA-Z][a-zA-Z ]{1,30})$/i);
-  if (m) return m[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
-  return "Wana";
+  if (m) return [m[1].trim().replace(/\b\w/g, (c) => c.toUpperCase())];
+  return ["Wana"];
 }
 
 export async function POST(req: NextRequest) {
@@ -220,7 +224,9 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     let weatherText = "";
     if (isWeather && !isGeneration) {
       try {
-        weatherText = await getWeather(detectCity(msg));
+        const cities = detectCities(msg);
+        const results = await Promise.all(cities.map((c) => getWeather(c).catch(() => "")));
+        weatherText = results.filter(Boolean).join("\n");
       } catch {}
     }
 

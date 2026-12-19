@@ -161,6 +161,8 @@ User question: ${msg || "What is in this photo? Explain it."}
 - First, describe what you see in 1-2 lines.
 - Then answer the user question directly and professionally.
 - Use plain text only. No markdown. Use simple dashes for lists.`
+        : isLearning
+        ? `LEARNING MODE. You are looking through a student's live camera or photo. Read the question or page you see, but DO NOT solve it. First say in one line what the question is asking. Then give ONE small hint and ask ONE guiding question. Stop there. Under 5 lines. Plain text only.`
         : `You are AetherPulse, a friendly tutor for ${studentName}, ${studentClass}.
 Look at this photo carefully.
 User question: ${msg || "What is in this photo? Explain it and solve it if it is a question."}
@@ -173,12 +175,12 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       let provider = "";
       const key1 = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
       if (key1) {
-        text = await callGeminiVision(key1, imagePrompt, base64, mimeType, 2500);
+        text = await callGeminiVision(key1, imagePrompt, base64, mimeType, isLearning ? 300 : 2500);
         if (text) provider = "gemini-1-vision";
       }
       const key2 = (process.env.GEMINI_API_KEY_2 || "").trim();
       if (!text && key2) {
-        text = await callGeminiVision(key2, imagePrompt, base64, mimeType, 2500);
+        text = await callGeminiVision(key2, imagePrompt, base64, mimeType, isLearning ? 300 : 2500);
         if (text) provider = "gemini-2-vision";
       }
       if (!text) {
@@ -223,7 +225,7 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     }
 
     let weatherText = "";
-    if (isWeather && !isGeneration) {
+    if (isWeather && !isGeneration && !isLearning) {
       try {
         const cities = detectCities(msg);
         const results = await Promise.all(cities.map((c) => getWeather(c).catch(() => "")));
@@ -232,7 +234,7 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     }
 
     let cricketText = "";
-    if (isCricket && !isGeneration) {
+    if (isCricket && !isGeneration && !isLearning) {
       try {
         cricketText = await getLiveCricket();
       } catch {}
@@ -298,7 +300,7 @@ ${stylePrompt}
 ${proofText ? `REAL WEB FACTS - USE THESE, DO NOT GUESS:\n${proofText}\n` : ""}
 ${weatherText ? `REAL LIVE WEATHER - USE THIS, DO NOT GUESS:\n${weatherText}\n` : ""}
 ${cricketText ? `REAL LIVE CRICKET SCORE - USE THIS, DO NOT GUESS:\n${cricketText}\n` : ""}
-${isLearning ? `LEARNING MODE IS ON: Do not teach the answer. Hint and question only. Plain text only.` : isWriting ? `WRITING MODE IS ON:
+${isWriting ? `WRITING MODE IS ON:
 - Write fully and completely. Do not shorten. Do not give a summary when the user asked for full writing.
 - Essay: 600-1000 words with Introduction, 4-5 body paragraphs, and Conclusion.
 - Story: full story with beginning, middle, and end.
@@ -311,9 +313,21 @@ ${isLearning ? `LEARNING MODE IS ON: Do not teach the answer. Hint and question 
 ${memory ? `User memory and context:\n${memory}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 User: ${msg}
-${isLearning ? "Reminder: Learning Mode. No definition or answer. One hint or guiding question only, end with a question.\n" : ""}Assistant:`;
+Assistant:`;
 
-    const prompt = isAdultMode ? adultPrompt : normalPrompt;
+    const learningPrompt = `You are a Socratic tutor for ${studentName}, ${studentClass}.
+${historyText ? `Recent conversation:\n${historyText}\n` : ""}
+Student says: ${msg}
+
+Rules:
+- If this is a new question, do NOT define or explain it. Give one tiny hint and ONE guiding question. Maximum 3 lines.
+- If the student attempted an answer and it is partly right, praise the right part in a few words, then ask ONE next guiding question.
+- If the student attempted and is wrong, praise any right part, point to the exact step where they drifted, then ask ONE guiding question.
+- If the student has now reached the correct answer, praise them, give the short final definition in one line, then ask one small check question.
+- Only after two failed attempts in the conversation, explain step by step in simple words, then ask a check question.
+- Never use cricket examples. Plain text only. End with a question.`;
+
+    const prompt = isLearning ? learningPrompt : isAdultMode ? adultPrompt : normalPrompt;
 
     let text = "";
     let provider = "";

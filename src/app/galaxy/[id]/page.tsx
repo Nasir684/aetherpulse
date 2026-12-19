@@ -83,7 +83,7 @@ export default function GalaxyPage() {
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [showCamera, setShowCamera] = useState(false);
-  const [learning, setLearning] = useState(false);
+  const [learning, setLearning] = useState(() => typeof window !== "undefined" && localStorage.getItem("aether_learning") === "1");
   const [panel, setPanel] = useState<string | null>(null);
   const [style, setStyle] = useState("Simple");
   const [thinking, setThinking] = useState(false);
@@ -273,13 +273,15 @@ export default function GalaxyPage() {
           </div>
         )}
 
-        <div className="flex gap-2 mt-4 items-end">
-          <label htmlFor="galaxy-file" className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 flex items-center justify-center cursor-pointer mb-1" title="Attach Photo">📎</label>
-          <input id="galaxy-file" type="file" accept="image/*" onChange={handleFile} className="sr-only" />
-          <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 mb-1" title="Camera">📷</button>
-          <div className="mb-1"><MicButton onText={(t: string) => setMsg(t)} /></div>
-          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask anything... Write your full question here." rows={4} className="flex-1 bg-white/10 rounded-2xl px-4 py-3 text-sm outline-none min-w-0 resize-y min-h-[104px] max-h-[220px] leading-relaxed" />
-          <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="bg-white text-black px-4 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0 mb-1">{loading ? "..." : "Send"}</button>
+        <div className="mt-4">
+          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask anything... Write your full question here." rows={4} className="w-full bg-white/10 rounded-2xl px-4 py-3 text-sm outline-none resize-y min-h-[104px] max-h-[220px] leading-relaxed" />
+          <div className="flex gap-2 mt-2 items-center">
+            <label htmlFor="galaxy-file" className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 flex items-center justify-center cursor-pointer" title="Attach Photo">📎</label>
+            <input id="galaxy-file" type="file" accept="image/*" onChange={handleFile} className="sr-only" />
+            <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Camera">📷</button>
+            <MicButton onText={(t: string) => setMsg(t)} />
+            <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="ml-auto bg-white text-black px-6 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
+          </div>
         </div>
 
         {isTutor && messages.length === 0 && <PromptLibrary onPick={(t: string) => setMsg(t)} />}
@@ -287,7 +289,7 @@ export default function GalaxyPage() {
 
         {isTutor && (
           <div className="flex gap-2 mt-3 flex-wrap">
-            <button onClick={() => setLearning(!learning)} className={learning ? "text-[11px] bg-emerald-600 px-3 py-1.5 rounded-full font-medium" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Learning {learning ? "ON" : "OFF"}</button>
+            <button onClick={() => { const v = !learning; setLearning(v); try { localStorage.setItem("aether_learning", v ? "1" : "0"); } catch {} }} className={learning ? "text-[11px] bg-emerald-600 px-3 py-1.5 rounded-full font-medium" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Learning {learning ? "ON" : "OFF"}</button>
             <button onClick={() => setPanel(panel === "artifacts" ? null : "artifacts")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Artifacts</button>
             <button onClick={() => setPanel(panel === "memory" ? null : "memory")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Memory</button>
             <button onClick={() => setPanel(panel === "settings" ? null : "settings")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Settings</button>

@@ -46,11 +46,15 @@ export function tutorLayout(hasQuiz: boolean, hasWeak: boolean, hasMission: bool
 
 // ===== New automation: revision, routines, weak topic =====
 
-const today = () => new Date().toISOString().slice(0, 10);
+const localDate = (d: Date) => {
+  const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return x.toISOString().slice(0, 10);
+};
+const today = () => localDate(new Date());
 const addDays = (n: number) => {
   const d = new Date();
   d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return localDate(d);
 };
 
 export function scheduleRevision(topic: string) {

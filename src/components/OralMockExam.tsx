@@ -48,15 +48,21 @@ export default function OralMockExam(props: any) {
   const startListening = () => {
     const SR: any = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
     if (!SR) {
-      alert("Voice not supported in this browser. Type your answer.");
+      alert("Voice not supported in this browser. Type your answer in English or Roman Urdu.");
       return;
     }
     const rec = new SR();
-    rec.lang = "en-US";
+    rec.lang = "en-PK";
+    rec.continuous = true;
+    rec.interimResults = true;
     rec.onresult = (e: any) => {
-      const spoken = e.results[0][0].transcript;
-      setAnswer((prev) => (prev ? prev + " " + spoken : spoken));
-      setListening(false);
+      let finalText = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript + " ";
+      }
+      if (finalText.trim()) {
+        setAnswer((prev) => (prev ? prev + " " + finalText.trim() : finalText.trim()));
+      }
     };
     rec.onerror = () => setListening(false);
     rec.onend = () => setListening(false);
@@ -158,7 +164,7 @@ export default function OralMockExam(props: any) {
       <textarea
         value={answer}
         onChange={(e) => setAnswer(e.target.value)}
-        placeholder="Your answer will appear here. You can also type it."
+        placeholder="Your answer will appear here. You can also type in English or Roman Urdu."
         className="w-full mt-2 bg-black/30 rounded-xl p-3 text-sm outline-none min-h-[70px]"
       />
 

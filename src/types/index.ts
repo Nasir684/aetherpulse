@@ -7,6 +7,7 @@ export type Galaxy = {
   color: string;
   summary: string; // 2-line context: what you're working on here
   createdAt: number;
+  lastActive?: number;
   archived?: boolean;
 };
 

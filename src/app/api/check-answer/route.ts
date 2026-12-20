@@ -18,20 +18,20 @@ export async function POST(req: Request) {
       });
     }
 
-    const prompt = `You are a strict but kind oral examiner for ${studentClass || "Class 7"} student.
+    const prompt = `You are a strict but kind examiner for ${studentClass || "Class 7"} student.
 Topic: ${topic || ""}
 Question: ${question || ""}
-Student answer: "${a}"
+Student answer (may be typed or spoken, may be English or Roman Urdu): "${a}"
 
-Mark honestly out of 10:
+Mark ONLY content out of 10. Never comment on voice, volume, speaking louder, confidence, spelling, or grammar.
 - 0-1: wrong, empty, or does not answer question
 - 2-4: only 1 correct point, mostly incomplete
 - 5-7: main idea correct but missing key points or example
 - 8-9: correct, clear, with example
-- 10: perfect, complete, confident explanation
+- 10: perfect, complete explanation
 
 Reply JSON ONLY:
-{"score": 0, "feedback": "2-3 lines: what was correct, what was missing, 1 tip. Simple English."}`;
+{"score": 0, "feedback": "2-3 lines: what was correct, what was missing, 1 tip. Simple English, or Roman Urdu if student used Roman Urdu."}`;
 
     const { text } = await callAI(prompt, 800);
     const m = (text || "").replace(/```json|```/g, "").match(/\{[\s\S]*\}/);

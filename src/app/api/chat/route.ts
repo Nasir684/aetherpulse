@@ -1,4 +1,3 @@
-// src/app/api/chat/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { redis, keys } from "@/lib/redis";
 import { searchTavily } from "@/lib/tavily";
@@ -114,7 +113,7 @@ export async function POST(req: NextRequest) {
     const memory = clean(body.memory || body.parentB || "");
     const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const instruction = String(body.instruction || "");
-    const isLearning = instruction.includes("LEARNING MODE ON");
+    const isLearning = instruction.includes("LEARNING MODE") || msg.includes("LEARNING MODE");
     const isWriting = Boolean(body.isWriting);
     const mode = String(body.mode || "chat").toLowerCase();
     const isProMode = Boolean(body.proMode) || mode.startsWith("pro-");
@@ -162,12 +161,18 @@ User question: ${msg || "What is in this photo? Explain it."}
 - Then answer the user question directly and professionally.
 - Use plain text only. No markdown. Use simple dashes for lists.`
         : isLearning
-        ? `LEARNING MODE. You are looking through a student's live camera or photo. Read the question or page you see, but DO NOT solve it. First say in one line what the question is asking. Then give ONE small hint and ask ONE guiding question. Stop there. Under 5 lines. Plain text only.`
+        ? `${msg}
+Student: ${studentName}, ${studentClass}.
+${memory ? `STUDENT MEMORY:\n${memory}\n` : ""}
+${instruction && !msg.includes("LEARNING MODE") ? `Rules:\n${instruction}\n` : ""}
+Plain text only. Under 5 lines.`
         : `You are AetherPulse, a friendly tutor for ${studentName}, ${studentClass}.
+${memory ? `STUDENT MEMORY:\n${memory}\n` : ""}
 Look at this photo carefully.
 User question: ${msg || "What is in this photo? Explain it and solve it if it is a question."}
 - First, describe what you see in the photo in 1-2 lines.
-- Then, if it is homework, a question, or a page from a book, solve and explain it step by step in simple words.
+- Then, if it is a book page or question, explain it simply step by step.
+- If it is an object or scene, name it, teach one interesting fact, and ask one curious question. Do not reject non-homework objects.
 - If handwriting is unclear, say which part is unclear and guess the most likely meaning.
 - Use plain text only. No markdown. Use simple dashes for lists.`;
 
@@ -175,12 +180,12 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
       let provider = "";
       const key1 = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
       if (key1) {
-        text = await callGeminiVision(key1, imagePrompt, base64, mimeType, isLearning ? 300 : 2500);
+        text = await callGeminiVision(key1, imagePrompt, base64, mimeType, isLearning ? 300 : 1200);
         if (text) provider = "gemini-1-vision";
       }
       const key2 = (process.env.GEMINI_API_KEY_2 || "").trim();
       if (!text && key2) {
-        text = await callGeminiVision(key2, imagePrompt, base64, mimeType, isLearning ? 300 : 2500);
+        text = await callGeminiVision(key2, imagePrompt, base64, mimeType, isLearning ? 300 : 1200);
         if (text) provider = "gemini-2-vision";
       }
       if (!text) {
@@ -194,7 +199,7 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     const isCricket = /cricket|live score|match score/i.test(msg);
     const isLive = isWeather || isCricket || /\b(today|latest|news|current|price|rate|score)\b/i.test(msg);
     const cacheKey = keys.answer(msg + "|" + answerMode + "|" + instruction.slice(0, 80), studentClass, level);
-    if (!isPersonal && !isWriting && !isAdultMode && !isLive && !isLearning && answerMode === "normal" && !instruction) {
+    if (!isPersonal && !isWriting && !isAdultMode && !isLive && !isLearning && answerMode === "normal" && !instruction && !memory) {
       try {
         const cachedRaw = await redis.get(cacheKey);
         const cached = typeof cachedRaw === "string" ? cachedRaw : (cachedRaw as any);
@@ -248,7 +253,7 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     const maxTokens = isLearning ? 300 : isWriting || isAdultMode ? 4000 : tokenMap[answerMode] || 2000;
 
     const stylePrompt = isLearning
-      ? `LEARNING MODE OVERRIDES ALL ANSWER STYLES. No definition, no explanation, no example that reveals the answer. One hint or one guiding question only, under 6 lines, end with a question.`
+      ? `LEARNING MODE OVERRIDES ALL ANSWER STYLES.`
       : answerMode === "short"
         ? `ANSWER STYLE - SHORT (strict):
 - Maximum 3 to 4 lines total. Definition + 1 example only.
@@ -310,22 +315,18 @@ ${isWriting ? `WRITING MODE IS ON:
 - Use plain text only. No markdown. Use simple dashes for lists. Short paragraphs.
 - Do not add Sources or links.
 - If you do not know, say so. Do not invent facts. If web facts are given above, use them.`}
-${memory ? `User memory and context:\n${memory}\n` : ""}
+${memory ? `STUDENT MEMORY - use this, do not invent beyond it:\n${memory}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 User: ${msg}
 Assistant:`;
 
-    const learningPrompt = `You are a Socratic tutor for ${studentName}, ${studentClass}.
+    const learningPrompt = `You are Aether, a Socratic tutor for ${studentName}, ${studentClass}.
+${memory ? `STUDENT MEMORY - use this, do not invent beyond it:\n${memory}\n` : `STUDENT MEMORY: none in memory field. Check instruction below for memory, do not invent past lessons.\n`}
+${instruction ? `FOLLOW THESE RULES FIRST:\n${instruction}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 Student says: ${msg}
 
-Rules:
-- If this is a new question, do NOT define or explain it. Give one tiny hint and ONE guiding question. Maximum 3 lines.
-- If the student attempted an answer and it is partly right, praise the right part in a few words, then ask ONE next guiding question.
-- If the student attempted and is wrong, praise any right part, point to the exact step where they drifted, then ask ONE guiding question.
-- If the student has now reached the correct answer, praise them, give the short final definition in one line, then ask one small check question.
-- Only after two failed attempts in the conversation, explain step by step in simple words, then ask a check question.
-- Never use cricket examples. Plain text only. End with a question.`;
+Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1. If safety, direct meta/memory question, feelings, or Stage 2 conclusion, do not end with a guiding question.`;
 
     const prompt = isLearning ? learningPrompt : isAdultMode ? adultPrompt : normalPrompt;
 
@@ -390,7 +391,7 @@ Rules:
     }
 
     const looksCut = !/[.!?:"')\]]\s*$/.test(text.trim());
-    if (!isPersonal && !isWriting && !isAdultMode && !isLive && !isLearning && answerMode === "normal" && !instruction && text.length > 20 && !looksCut) {
+    if (!isPersonal && !isWriting && !isAdultMode && !isLive && !isLearning && answerMode === "normal" && !instruction && !memory && text.length > 20 && !looksCut) {
       try {
         await redis.set(cacheKey, text, { ex: 86400 });
       } catch {}

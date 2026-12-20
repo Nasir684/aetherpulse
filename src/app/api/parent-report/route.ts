@@ -1,4 +1,3 @@
-// src/app/api/parent-report/route.ts
 import { NextResponse } from "next/server";
 import { callAI } from "@/lib/ai";
 
@@ -36,26 +35,37 @@ export async function POST(req: Request) {
       ? Math.round(scored.reduce((s: number, a: any) => s + (a.score / a.total) * 100, 0) / scored.length)
       : null;
 
+    const count = (t: string) => items.filter((a: any) => a.type === t).length;
+    const safety = count("safety"), distraction = count("distraction"),
+      pressure = count("pressure"), struggle = count("struggle"), language = count("language");
+
     const prompt = `Write a weekly parent report for ${name}, ${cls}, for a Pakistan school parent.
 Use ONLY this real activity. Do not invent scores, topics, or activities:
 ${lines}
-Facts: ${items.length} activities this week.${avg !== null ? ` Average score ${avg}%.` : ""}
+Facts: ${items.length} activities.${avg !== null ? ` Average score ${avg}%.` : " No scored test this week."}
+Behaviour counts: safety flags ${safety}, distraction/feelings ${distraction}, answer pressure ${pressure}, math struggle/practice ${struggle}, Roman Urdu preference ${language}.
 
-Reply in EXACTLY this format and nothing else. No introduction, no closing line, no markdown bold, no emojis:
+Reply in EXACTLY this format. No introduction, no closing, no markdown bold, no emojis:
 
 Summary:
-- 1 honest bullet about overall effort and average score
+- 1 honest bullet about effort and score if any
 - 1 bullet naming topics covered
 
 Strengths:
-- bullet from highest scores or completed activity
-- maximum 3 bullets
+- bullet from highest scores or completed activity, maximum 3
 
 Needs Improvement:
-- bullet from lowest scores first, name topic and score
-- maximum 3 bullets
-- if all scores are good, write: - No major weak area this week. Keep revising.
+- bullet from lowest scores or struggle topics first, maximum 3
+- if none, write: - No major weak area this week. Keep revising.
 
+Learning Behaviour:
+- Mention only behaviour counts above 0. Example focus, distraction, asking for direct answer, language preference.
+- If all zero, write: - Focused learning this week.
+- Never shame child. Give parent one gentle action.
+
+${safety > 0 ? `Parent Attention:
+- Safety flag was recorded. Talk gently with child about not sharing address, phone, school, or secrets online. Do not punish.
+` : ""}
 Next Week Plan:
 - Day 1-2: one small task on weakest topic
 - Day 3-4: one small task
@@ -63,9 +73,8 @@ Next Week Plan:
 
 Rules:
 - Every line after a heading must start with "- "
-- Headings must be exactly: Summary: / Strengths: / Needs Improvement: / Next Week Plan:
-- Simple English a parent can understand. Warm, honest tone, never shame the child.
-- Under 150 words total.`;
+- Simple English a parent can understand. Warm, honest tone.
+- Under 180 words total.`;
 
     const { text } = await callAI(prompt, 1000);
     if (!text?.trim()) {

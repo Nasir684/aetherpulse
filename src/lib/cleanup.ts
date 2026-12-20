@@ -8,13 +8,18 @@ const CORE = [
 function isCore(g: any) {
   const name = (g.name || "").toLowerCase().trim();
   const id = (g.id || g.slug || g.type || "").toLowerCase().trim();
-  return CORE.includes(name) || CORE.includes(id);
+  return CORE.includes(name) || CORE.includes(id) || id === "tutor";
+}
+
+function topicKey(g: any) {
+  if (isCore(g)) return (g.id || g.name || "").toLowerCase().trim();
+  const name = (g.name || "").toLowerCase().trim();
+  return name.split(/[\s\-_:,.!?]+/).filter(Boolean)[0] || name;
 }
 
 export function cleanGalaxies(galaxies: any[]) {
   const junk = ["hi", "hello", "who", "ok", "hey", "what", "who are you", "hi there"];
 
-  // 1. Remove junk + short names, but never remove core galaxies
   let cleaned = galaxies.filter(g => {
     if (isCore(g)) return true;
     const name = (g.name || "").toLowerCase().trim();
@@ -23,24 +28,23 @@ export function cleanGalaxies(galaxies: any[]) {
     return true;
   });
 
-  // 2. Merge duplicates - Photosynthesis + photosynthesis = 1
   const map = new Map<string, any>();
   for (const g of cleaned) {
-    const key = (g.name || "").toLowerCase().trim();
+    const key = topicKey(g);
     if (map.has(key)) {
       const old = map.get(key);
       old.count = (old.count || 1) + 1;
-      if (new Date(g.lastActive || g.createdAt || 0) > new Date(old.lastActive || old.createdAt || 0)) {
-        old.lastActive = g.lastActive || g.createdAt;
+      const gTime = new Date(g.lastActive || g.createdAt || 0).getTime();
+      const oldTime = new Date(old.lastActive || old.createdAt || 0).getTime();
+      if (gTime > oldTime) {
+        map.set(key, { ...g, name: isCore(g) ? g.name : key, count: old.count, lastActive: g.lastActive || g.createdAt });
       }
     } else {
-      map.set(key, { ...g, count: 1 });
+      map.set(key, { ...g, name: isCore(g) ? g.name : key, count: 1 });
     }
   }
   cleaned = Array.from(map.values());
 
-  // 3. Split Active vs Archived
-  // Core galaxies (tutor/Aether, Learning, Research, etc.) are ALWAYS active.
   const now = Date.now();
   const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 
@@ -56,7 +60,6 @@ export function cleanGalaxies(galaxies: any[]) {
     return !isNaN(last) && now - last >= SEVEN_DAYS;
   });
 
-  // 4. Sort - Core first, then most active
   active.sort((a, b) => {
     const coreDiff = Number(isCore(b)) - Number(isCore(a));
     if (coreDiff !== 0) return coreDiff;
@@ -66,7 +69,6 @@ export function cleanGalaxies(galaxies: any[]) {
   return { active, archived, totalRemoved: galaxies.length - cleaned.length };
 }
 
-// Weekly Summary - 3 lines, not 50 lines
 export function makeWeeklySummary(galaxies: any[], weakTopics: any[], totalMinutes: number, totalQuestions: number) {
   const { active } = cleanGalaxies(galaxies);
   const strong = active.filter(g => !isCore(g)).slice(0, 2).map(g => g.name).join(", ") || "None yet";

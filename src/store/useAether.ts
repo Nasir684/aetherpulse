@@ -36,11 +36,11 @@ type State = {
 };
 
 const DEFAULT_GALAXIES: Galaxy[] = [
-  { id: "research", name: "Research", icon: "🔬", color: "#38bdf8", summary: "What you're investigating", createdAt: Date.now() },
-  { id: "news", name: "News & Current Events", icon: "📰", color: "#f59e0b", summary: "Claims to pressure for truth", createdAt: Date.now() },
-  { id: "personal", name: "Personal Decisions", icon: "🧭", color: "#a78bfa", summary: "Decisions + what matters to you", createdAt: Date.now() },
-  { id: "learning", name: "Learning", icon: "📚", color: "#34d399", summary: "What you're learning", createdAt: Date.now() },
-  { id: "tutor", name: "Aether Tutor - For Nishaal & All Kids", icon: "🎓", color: "#f59e0b", summary: "Home tutor for kids - Homework, Diary, Tests, Science", createdAt: Date.now() },
+  { id: "research", name: "Research", icon: "🔬", color: "#38bdf8", summary: "What you're investigating", createdAt: Date.now(), lastActive: Date.now() },
+  { id: "news", name: "News & Current Events", icon: "📰", color: "#f59e0b", summary: "Claims to pressure for truth", createdAt: Date.now(), lastActive: Date.now() },
+  { id: "personal", name: "Personal Decisions", icon: "🧭", color: "#a78bfa", summary: "Decisions + what matters to you", createdAt: Date.now(), lastActive: Date.now() },
+  { id: "learning", name: "Learning", icon: "📚", color: "#34d399", summary: "What you're learning", createdAt: Date.now(), lastActive: Date.now() },
+  { id: "tutor", name: "Aether Tutor - For Nishaal & All Kids", icon: "🎓", color: "#f59e0b", summary: "Home tutor for kids - Homework, Diary, Tests, Science", createdAt: Date.now(), lastActive: Date.now() },
 ];
 
 function isWritingRequest(text: string) {
@@ -99,8 +99,27 @@ export const useAether = create<State>((set, get) => ({
       for (const d of DEFAULT_GALAXIES) {
         if (!merged.find(g => g.id === d.id)) merged.push(d);
       }
-      merged.sort((a, b) => (a.id === "tutor" ? -1 : b.id === "tutor" ? 1 : 0));
-      set({ galaxies: merged, messages: saved.messages ?? [], memories: saved.memories ?? [], missions: saved.missions ?? [], hydrated: true });
+      // Dedupe old duplicates by name, remap their messages to first galaxy
+      const seen = new Map<string, Galaxy>();
+      const idMap = new Map<string, string>();
+      const deduped: Galaxy[] = [];
+      for (const g of merged) {
+        const key = g.name.toLowerCase().trim();
+        const first = seen.get(key);
+        if (first) {
+          idMap.set(g.id, first.id);
+          first.lastActive = Math.max(first.lastActive || first.createdAt || 0, g.lastActive || g.createdAt || 0);
+        } else {
+          seen.set(key, g);
+          deduped.push(g);
+        }
+      }
+      const messages = (saved.messages ?? []).map((m: Message) =>
+        idMap.has(m.galaxyId) ? { ...m, galaxyId: idMap.get(m.galaxyId)! } : m
+      );
+      deduped.sort((a, b) => (a.id === "tutor" ? -1 : b.id === "tutor" ? 1 : 0));
+      set({ galaxies: deduped, messages, memories: saved.memories ?? [], missions: saved.missions ?? [], hydrated: true });
+      get().persist();
     }
     else set({ hydrated: true });
   },
@@ -109,14 +128,23 @@ export const useAether = create<State>((set, get) => ({
     savePersisted({ galaxies: s.galaxies, messages: s.messages, memories: s.memories, missions: s.missions });
   },
   createGalaxy: (name, icon = "🌌", color = "#7c3aed") => {
+    const cleanName = name.trim() || "New Galaxy";
+    const existing = get().galaxies.find(
+      g => g.name.toLowerCase().trim() === cleanName.toLowerCase()
+    );
+    if (existing) {
+      set(s => ({ galaxies: s.galaxies.map(g => g.id === existing.id ? { ...g, lastActive: Date.now() } : g) }));
+      get().persist();
+      return existing.id;
+    }
     const id = uid();
-    const g: Galaxy = { id, name: name.trim() || "New Galaxy", icon, color, summary: "", createdAt: Date.now() };
+    const g: Galaxy = { id, name: cleanName, icon, color, summary: "", createdAt: Date.now(), lastActive: Date.now() };
     set(s => ({ galaxies: [...s.galaxies, g] }));
     get().persist();
     return id;
   },
   updateGalaxySummary: (id, summary) => {
-    set(s => ({ galaxies: s.galaxies.map(g => g.id === id ? { ...g, summary } : g) }));
+    set(s => ({ galaxies: s.galaxies.map(g => g.id === id ? { ...g, summary, lastActive: Date.now() } : g) }));
     get().persist();
   },
   deleteGalaxy: (id) => {
@@ -127,7 +155,10 @@ export const useAether = create<State>((set, get) => ({
     const clean = text.trim();
     if (!clean) return null;
     const userMsg: Message = { id: uid(), galaxyId, role: "user", text: clean, createdAt: Date.now() };
-    set(s => ({ messages: [...s.messages, userMsg] }));
+    set(s => ({
+      messages: [...s.messages, userMsg],
+      galaxies: s.galaxies.map(g => g.id === galaxyId ? { ...g, lastActive: Date.now() } : g),
+    }));
     get().persist();
     if (galaxyId !== "tutor" && isMemorySave(clean)) {
       saveMemoryPro(clean);

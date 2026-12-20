@@ -1,202 +1,83 @@
-"use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useAether } from "@/store/useAether";
-import ChatInput from "@/components/ChatInput";
-import { cleanGalaxies } from "@/lib/cleanup";
-import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
+// src/lib/cleanup.ts - Auto-clean for Parents Section
 
-export default function Home() {
-  const { galaxies, messages, hydrate, hydrated, createGalaxy } = useAether();
-  const [name, setName] = useState("");
-  const [quickText, setQuickText] = useState("");
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [showInstall, setShowInstall] = useState(false);
-  const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-  const [studentName] = useState(() => typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Student" : "Student");
-  const router = useRouter();
+const CORE = [
+  "tutor", "aether", "learning", "research", "news",
+  "personal", "health", "environment",
+];
 
-  useEffect(() => { hydrate(); }, []);
+function isCore(g: any) {
+  const name = (g.name || "").toLowerCase().trim();
+  const id = (g.id || g.slug || g.type || "").toLowerCase().trim();
+  return CORE.includes(name) || CORE.includes(id) || id === "tutor";
+}
 
-  useEffect(() => {
-    const handler = (e: any) => { e.preventDefault(); setDeferredPrompt(e); setShowInstall(true); };
-    window.addEventListener("beforeinstallprompt", handler);
-    if (window.matchMedia("(display-mode: standalone)").matches) setShowInstall(false);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
+function topicKey(g: any) {
+  if (isCore(g)) return (g.id || g.name || "").toLowerCase().trim();
+  const name = (g.name || "").toLowerCase().trim();
+  return name.split(/[\s\-_:,.!?]+/).filter(Boolean)[0] || name;
+}
 
-  const handleInstall = async () => {
-    if (!deferredPrompt) { alert("On iPhone: Tap Share -> Add to Home Screen"); return; }
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") setShowInstall(false);
-    setDeferredPrompt(null);
+export function cleanGalaxies(galaxies: any[]) {
+  const junk = ["hi", "hello", "who", "ok", "hey", "what", "who are you", "hi there"];
+
+  let cleaned = galaxies.filter(g => {
+    if (isCore(g)) return true;
+    const name = (g.name || "").toLowerCase().trim();
+    if (name.length < 3) return false;
+    if (junk.includes(name)) return false;
+    return true;
+  });
+
+  const map = new Map<string, any>();
+  for (const g of cleaned) {
+    const key = topicKey(g);
+    if (map.has(key)) {
+      const old = map.get(key);
+      old.count = (old.count || 1) + 1;
+      const gTime = new Date(g.lastActive || g.createdAt || 0).getTime();
+      const oldTime = new Date(old.lastActive || old.createdAt || 0).getTime();
+      if (gTime > oldTime) {
+        map.set(key, { ...g, name: isCore(g) ? g.name : key, count: old.count, lastActive: g.lastActive || g.createdAt });
+      }
+    } else {
+      map.set(key, { ...g, name: isCore(g) ? g.name : key, count: 1 });
+    }
+  }
+  cleaned = Array.from(map.values());
+
+  const now = Date.now();
+  const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+
+  const active = cleaned.filter(g => {
+    if (isCore(g)) return true;
+    const last = new Date(g.lastActive || g.createdAt || now).getTime();
+    return isNaN(last) || now - last < SEVEN_DAYS;
+  });
+
+  const archived = cleaned.filter(g => {
+    if (isCore(g)) return false;
+    const last = new Date(g.lastActive || g.createdAt || now).getTime();
+    return !isNaN(last) && now - last >= SEVEN_DAYS;
+  });
+
+  active.sort((a, b) => {
+    const coreDiff = Number(isCore(b)) - Number(isCore(a));
+    if (coreDiff !== 0) return coreDiff;
+    return (b.count || 0) - (a.count || 0);
+  });
+
+  return { active, archived, totalRemoved: galaxies.length - cleaned.length };
+}
+
+export function makeWeeklySummary(galaxies: any[], weakTopics: any[], totalMinutes: number, totalQuestions: number) {
+  const { active } = cleanGalaxies(galaxies);
+  const strong = active.filter(g => !isCore(g)).slice(0, 2).map(g => g.name).join(", ") || "None yet";
+  const weak = weakTopics.slice(0, 2).map((w: any) => w.topic || w.name).join(", ") || "None";
+
+  return {
+    strong,
+    weak,
+    time: `${totalMinutes} min, ${totalQuestions} questions`,
+    text: `This week: Strong in ${strong}. Needs work on ${weak}. Total ${totalMinutes} min, ${totalQuestions} questions.`
   };
-
-  const showPopup = (id: string) => {
-    setActiveTooltip(id);
-    setTimeout(() => setActiveTooltip((cur) => (cur === id ? null : cur)), 2200);
-  };
-
-  if (!hydrated) return <div className="min-h-screen bg-[#080b12] text-white p-6">Loading...</div>;
-  const { active: cleanActiveGalaxies, archived: archivedGalaxies } = cleanGalaxies(galaxies);
-
-  const startQuickChat = () => {
-    if (!quickText.trim() && !pendingImage) return;
-    const cleanText = quickText.replace(/\[Attached:.*?\]/g, "").replace(/\[Photo attached\]/g, "").trim();
-    const title = cleanText ? cleanText.slice(0, 30) : "Photo Question";
-    const id = createGalaxy(title);
-    try {
-      if (cleanText) localStorage.setItem(`aether_pending_${id}`, cleanText);
-      if (pendingImage) localStorage.setItem(`aether_pending_image_${id}`, pendingImage);
-    } catch {}
-    setQuickText("");
-    setPendingImage(null);
-    router.push(`/galaxy/${id}`);
-  };
-
-  const handleFile = (f: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const max = 1024;
-        let w = img.width, h = img.height;
-        if (w > max) { h = (h * max) / w; w = max; }
-        if (h > max) { w = (w * max) / h; h = max; }
-        canvas.width = w; canvas.height = h;
-        canvas.getContext("2d")?.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL("image/jpeg", 0.7);
-        setPendingImage(compressed);
-        setQuickText((prev) => {
-          if (prev.includes("[Photo attached]")) return prev;
-          return prev ? prev + " [Photo attached]" : "[Photo attached]";
-        });
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(f);
-  };
-
-  const doCreate = () => {
-    if (!name.trim()) return;
-    createGalaxy(name.trim());
-    setName("");
-    setShowCreate(false);
-  };
-
-  return (
-    <div className="min-h-screen bg-[#080b12] text-white select-text flex flex-col">
-      <style>{`
-        @keyframes twinkle { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.6; transform:scale(0.92); } }
-        .galaxy-star { animation: twinkle 2.8s ease-in-out infinite; }
-      `}</style>
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 flex-1 flex flex-col">
-        {/* Header */}
-        <header className="pt-6 sm:pt-10 pb-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src="/icon-512.png" alt="AetherPulse" className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover" />
-            <h1 className="text-xl sm:text-2xl font-semibold">AetherPulse</h1>
-          </div>
-          {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">Install</button>}
-        </header>
-
-        {/* Ask - Centered */}
-        <div className="flex-1 flex flex-col justify-center py-8">
-          <div className="max-w-2xl mx-auto w-full">
-            <h2 className="text-center text-2xl sm:text-3xl font-semibold mb-1">What do you want to learn?</h2>
-            <p className="text-center text-sm text-white/50 mb-5">Ask anything, or attach a photo of your book.</p>
-            <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={handleFile} />
-            {pendingImage && (
-              <div className="mt-3 relative w-24 h-24">
-                <img src={pendingImage} alt="Attached" className="w-24 h-24 object-cover rounded-xl border border-white/20" />
-                <button onClick={() => { setPendingImage(null); setQuickText((p) => p.replace(" [Photo attached]", "").replace("[Photo attached]", "")); }} className="absolute -top-2 -right-2 bg-red-600 w-6 h-6 rounded-full text-xs">X</button>
-              </div>
-            )}
-          </div>
-
-          {/* Galaxies */}
-          <div className="max-w-2xl mx-auto w-full mt-10">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-white/50">Galaxies ({cleanActiveGalaxies.length})</p>
-              {archivedGalaxies.length > 0 && (
-                <button onClick={() => setShowArchived(!showArchived)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">
-                  {showArchived ? "Hide Archived" : `Archived (${archivedGalaxies.length})`}
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2">
-              {cleanActiveGalaxies.map((g, i) => {
-                const msgs = messages.filter(m=>m.galaxyId===g.id);
-                const color = g.color || "#7c3aed";
-                const size = Math.min(26 + msgs.length * 1, 36);
-                const isActive = activeTooltip === g.id;
-                return (
-                  <div key={g.id} className="relative flex flex-col items-center min-w-0">
-                    <Link
-                      href={`/galaxy/${g.id}`}
-                      onMouseEnter={() => setActiveTooltip(g.id)}
-                      onMouseLeave={() => setActiveTooltip(null)}
-                      onClick={(e) => { if (!isActive) { e.preventDefault(); showPopup(g.id); } }}
-                      className="flex flex-col items-center min-w-0"
-                    >
-                      <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 aspect-square" style={{ width: size, height: size, // @ts-ignore
-                        "--glow": color, animationDelay: `${(i % 5) * 0.4}s`, background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${color} 35%, #080b12 78%)`, border: `1px solid ${color}99`, fontSize: size * 0.45 }}>{g.icon}</div>
-                      <div className="text-[8px] sm:text-[9px] text-white/50 mt-1.5 text-center truncate w-full px-0.5 leading-none">{g.name.split(" ")[0]}</div>
-                    </Link>
-                    {isActive && (
-                      <div className="absolute left-1/2 -translate-x-1/2 -top-1 -translate-y-full z-30 w-[132px] bg-[#1a1d28] border border-white/15 rounded-lg overflow-hidden shadow-xl pointer-events-none">
-                        <img src={galaxyCover(g.name, g.name) || coverBySeed(g.name)} alt={g.name} className="w-full h-[60px] object-cover" onError={(e) => { (e.target as any).src = coverBySeed(g.name); }} />
-                        <div className="p-2">
-                          <p className="text-[11px] font-medium leading-tight">{g.name}</p>
-                          <p className="text-[9px] text-white/60 mt-1">{g.summary || "Tap again to open"}</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {showArchived && archivedGalaxies.length > 0 && (
-              <div className="mt-4 border-t border-white/10 pt-3">
-                <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2 opacity-50">
-                  {archivedGalaxies.map((g) => (
-                    <Link key={g.id} href={`/galaxy/${g.id}`} className="flex flex-col items-center min-w-0">
-                      <div className="rounded-full flex items-center justify-center aspect-square w-[28px] h-[28px] text-sm" style={{ background: "#222", border: "1px solid #444" }}>{g.icon}</div>
-                      <div className="text-[8px] text-white/40 mt-1 text-center truncate w-full">{g.name.split(" ")[0]}</div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-            {cleanActiveGalaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet.</p>}
-          </div>
-        </div>
-      </div>
-
-      {/* Create - Corner, Meaningful Icon */}
-      <button onClick={() => setShowCreate(true)} className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-white text-black text-2xl shadow-xl z-40 flex items-center justify-center" title="New Galaxy">🌌</button>
-
-      {showCreate && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4" onClick={() => setShowCreate(false)}>
-          <div className="w-full max-w-sm bg-[#1a1d28] border border-white/15 rounded-2xl p-4" onClick={(e) => e.stopPropagation()}>
-            <p className="text-sm font-medium">New Galaxy</p>
-            <p className="text-xs text-white/50 mt-1">A galaxy is a separate chat topic.</p>
-            <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") doCreate(); }} placeholder="e.g. Science, Maths, Personal" autoFocus className="w-full mt-3 bg-black/30 rounded-xl px-3 py-3 text-sm outline-none" />
-            <div className="flex gap-2 mt-3">
-              <button onClick={() => setShowCreate(false)} className="flex-1 bg-white/10 py-2.5 rounded-xl text-sm">Cancel</button>
-              <button onClick={doCreate} className="flex-1 bg-white text-black py-2.5 rounded-xl text-sm font-medium">Create</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }

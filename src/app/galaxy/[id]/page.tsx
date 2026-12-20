@@ -189,9 +189,13 @@ export default function GalaxyPage() {
         else if (isDeepResearch(rawMsg)) { mode = "deep-research"; userMsg = deepResearchPrompt(rawMsg); label = "Deep Research:\n"; }
       }
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
+      const aetherCount = messages.filter((m: string) => m.startsWith("Aether:")).length;
+      const learningStage = !isTutor || !learning ? "" : aetherCount >= 3
+        ? "MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere."
+        : `LEARNING STAGE: This is guiding reply ${aetherCount + 1} of 3. Ask exactly one guiding question, do not give final definition yet.`;
       const extra = incognito
         ? [STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n")
-        : [loadGalaxyInstruction(id), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
+        : [loadGalaxyInstruction(id), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", learningStage, STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
       const instruction = isPro
         ? "You are Aether Pro for adults. User is Nasir Khan, founder and teacher. Never call user Student. Never mention Class 7. No kid tone. Follow the Pro prompt in message exactly. Do not add Sources unless Pro prompt asks for Sources."
         : extra || undefined;
@@ -247,7 +251,7 @@ export default function GalaxyPage() {
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
           {messages.map((m, i) => (
             <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">
-              {m}
+              {m.replace(/\*\*/g, "")}
               {m.startsWith("Aether:") && (
                 <div className="flex gap-2 mt-2 items-center flex-wrap">
                   <ReadAloudButton text={m} />
@@ -349,11 +353,11 @@ export default function GalaxyPage() {
         )}
       </div>
       {isTutor && (
-        <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">{showMenu ? "X" : "+"}</button>
+        <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 left-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">{showMenu ? "X" : "+"}</button>
       )}
       {isTutor && showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
-          <div className="absolute bottom-24 right-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute bottom-24 left-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
             <p className="text-xs text-white/50 px-2 py-1">Tools</p>
             {FEATURES.map((f) => (
               <button key={f.id} onClick={() => openFeature(f.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm">

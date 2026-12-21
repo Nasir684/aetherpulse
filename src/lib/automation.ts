@@ -120,6 +120,8 @@ export function saveRoutines(list: Routine[]) {
 
 export function isDue(r: Routine): boolean {
   if (!r.lastRun) return true;
-  const diff = (Date.now() - new Date(r.lastRun).getTime()) / 86400000;
-  return r.every === "daily" ? diff >= 1 : diff >= 7;
+  const last = localDate(new Date(r.lastRun));
+  if (r.every === "daily") return last < today();
+  const diffDays = Math.round((new Date(today()).getTime() - new Date(last).getTime()) / 86400000);
+  return diffDays >= 7;
 }

@@ -102,7 +102,7 @@ export default function GalaxyPage() {
   const [incognito, setIncognito] = useState(false);
   const autoSentRef = useRef(false);
   const p: any = { student, studentClass, topic, learning };
-  const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines().some(isDue);
+  const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines("pro").some(isDue);
 
   useEffect(() => {
     const saved = loadChat(id);
@@ -337,7 +337,7 @@ export default function GalaxyPage() {
         {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
         {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
         {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}
-        {isTutor && panel === "routines" && <div className="mt-3"><Routines onPick={(t: string) => setMsg(t)} /></div>}
+        {isTutor && panel === "routines" && <div className="mt-3"><Routines mode="tutor" onPick={(t: string) => { setPanel(null); send(t); }} /></div>}
         {isTutor && panel === "mission" && <div className="mt-3"><StudyMission galaxyId={id} student={student} studentClass={studentClass} /></div>}
         {isTutor && panel === "history" && <div className="mt-3"><ChatHistory onLoad={(m: string[]) => setMessages(m)} /></div>}
         {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
@@ -366,7 +366,7 @@ export default function GalaxyPage() {
           <div className="mt-4">
             <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
             {activeFeature === "routines"
-              ? <Routines onPick={(t: string) => { setMsg(t); setActiveFeature(null); }} />
+              ? <Routines mode="pro" onPick={(t: string) => { setActiveFeature(null); send(t); }} />
               : <ProTools key={activeFeature} galaxyId={id} initialTool={activeFeature} />}
           </div>
         )}

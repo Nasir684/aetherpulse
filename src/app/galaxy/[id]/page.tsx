@@ -32,7 +32,7 @@ import ProTools from "@/components/ProTools";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
 import { STYLES, THINKING_PROMPT } from "@/lib/styles";
 import { downloadText } from "@/lib/exportFile";
-import { autoSaveWeakTopic } from "@/lib/automation";
+import { autoSaveWeakTopic, loadRoutines, isDue } from "@/lib/automation";
 import { isDeepResearch, deepResearchPrompt } from "@/lib/deepResearch";
 import { isImageCreate, createImage } from "@/lib/imageCreate";
 import { isBlackHole, blackHolePrompt } from "@/lib/blackHolePro";
@@ -67,6 +67,18 @@ const FEATURES = [
   { id: "parent", label: "Parent Report", icon: "👨‍👩‍👦" },
 ];
 
+const PRO_FEATURES = [
+  { id: "content", label: "Content Pipeline", icon: "🧰" },
+  { id: "research", label: "Research Brief", icon: "🔍" },
+  { id: "news", label: "News Brief", icon: "📰" },
+  { id: "idea", label: "Idea Collision", icon: "💥" },
+  { id: "business", label: "Business Plan", icon: "💼" },
+  { id: "cv", label: "CV / Letter", icon: "📄" },
+  { id: "meeting", label: "Meeting Notes", icon: "📝" },
+  { id: "code", label: "Code Review", icon: "💻" },
+  { id: "routines", label: "Routines", icon: "🔁" },
+];
+
 export default function GalaxyPage() {
   const params = useParams();
   const router = useRouter();
@@ -90,6 +102,7 @@ export default function GalaxyPage() {
   const [incognito, setIncognito] = useState(false);
   const autoSentRef = useRef(false);
   const p: any = { student, studentClass, topic, learning };
+  const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines().some(isDue);
 
   useEffect(() => {
     const saved = loadChat(id);
@@ -209,7 +222,6 @@ export default function GalaxyPage() {
     setLoading(false);
   };
 
-  // Auto-send pending question/photo from Home, once only
   useEffect(() => {
     if (autoSentRef.current) return;
     try {
@@ -237,6 +249,7 @@ export default function GalaxyPage() {
 
   const openFeature = (fid: string) => { setActiveFeature(fid); setShowMenu(false); };
   const lastAnswer = [...messages].reverse().find((m) => m.startsWith("Aether:")) || "";
+  const menuFeatures = isTutor ? FEATURES : PRO_FEATURES;
 
   return (
     <div className="min-h-screen bg-[#080b12] text-white p-4 pb-28">
@@ -249,12 +262,6 @@ export default function GalaxyPage() {
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
 
         {isTutor && <div className="mt-4"><DailyMission onPick={(t: string) => setMsg(t)} /></div>}
-        {!isTutor && (
-          <div className="mt-4 space-y-3">
-            <ProTools galaxyId={id} />
-            <Routines onPick={(t: string) => setMsg(t)} />
-          </div>
-        )}
 
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
@@ -354,6 +361,16 @@ export default function GalaxyPage() {
             {activeFeature === "parent" && <ParentReport {...p} />}
           </div>
         )}
+
+        {!isTutor && activeFeature && (
+          <div className="mt-4">
+            <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
+            {activeFeature === "routines"
+              ? <Routines onPick={(t: string) => { setMsg(t); setActiveFeature(null); }} />
+              : <ProTools key={activeFeature} galaxyId={id} initialTool={activeFeature} />}
+          </div>
+        )}
+
         {isTutor && teach && (
           <TeachMode steps={[
             { id: "ask-box", title: "Ask Anything", text: "Type your question here", speak: "Type your question here" },
@@ -361,16 +378,18 @@ export default function GalaxyPage() {
           ]} onDone={() => setTeach(false)} />
         )}
       </div>
-      {isTutor && (
-        <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 left-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">{showMenu ? "X" : "+"}</button>
-      )}
-      {isTutor && showMenu && (
+
+      <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 left-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">
+        {showMenu ? "X" : "+"}
+        {!isTutor && routinesDue && !showMenu && <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-[#080b12]" />}
+      </button>
+      {showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
           <div className="absolute bottom-24 left-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <p className="text-xs text-white/50 px-2 py-1">Tools</p>
-            {FEATURES.map((f) => (
+            <p className="text-xs text-white/50 px-2 py-1">{isTutor ? "Tools" : "Pro Tools"}</p>
+            {menuFeatures.map((f) => (
               <button key={f.id} onClick={() => openFeature(f.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm">
-                <span>{f.icon}</span><span>{f.label}</span>
+                <span>{f.icon}</span><span>{f.label}{f.id === "routines" && routinesDue ? " 🔴" : ""}</span>
               </button>
             ))}
           </div>

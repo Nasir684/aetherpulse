@@ -3,18 +3,25 @@
 import { useState, useEffect } from "react";
 import { loadRoutines, saveRoutines, isDue, Routine } from "@/lib/automation";
 
-const PRESETS = [
+const TUTOR_PRESETS = [
   { name: "Daily Revision Quiz", prompt: "Give me a 5 question revision quiz on what I studied yesterday, one question at a time.", every: "daily" as const },
   { name: "Weekly Test", prompt: "Give me a 10 MCQ weekly test on this week's topics.", every: "weekly" as const },
   { name: "Parent Report", prompt: "Make this week's parent report: what was studied, where the student is weak, and the next plan.", every: "weekly" as const },
+];
+
+const PRO_PRESETS = [
   { name: "Daily News Brief", prompt: "Give me a short brief of today's important news, with sources.", every: "daily" as const },
   { name: "Daily Content Ideas", prompt: "Give me 5 social media content ideas for today, with hooks.", every: "daily" as const },
+  { name: "Weekly Research Brief", prompt: "Give me a weekly research brief on AI in education: summary, key facts, different views, sources to check, my next step.", every: "weekly" as const },
+  { name: "Weekly Business Review", prompt: "Review my week as AetherPulse founder: what to continue, what to stop, what to start next week. Ask me what I did this week first.", every: "weekly" as const },
 ];
 
 export default function Routines(props: any) {
+  const mode = props.mode === "pro" ? "pro" : "tutor";
+  const presets = mode === "pro" ? PRO_PRESETS : TUTOR_PRESETS;
   const [list, setList] = useState<Routine[]>([]);
-  useEffect(() => { setList(loadRoutines()); }, []);
-  const update = (l: Routine[]) => { setList(l); saveRoutines(l); };
+  useEffect(() => { setList(loadRoutines(mode)); }, [mode]);
+  const update = (l: Routine[]) => { setList(l); saveRoutines(l, mode); };
 
   const add = (p: any) => {
     if (list.some((r) => r.name === p.name)) return;
@@ -28,10 +35,10 @@ export default function Routines(props: any) {
 
   return (
     <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-      <p className="text-sm font-medium">Routines</p>
+      <p className="text-sm font-medium">{mode === "pro" ? "Pro Routines" : "Tutor Routines"}</p>
       <p className="text-xs text-white/50 mt-1">When a routine is due, it will show a red dot here. Run sends it immediately.</p>
       <div className="flex gap-2 mt-3 flex-wrap">
-        {PRESETS.map((p) => {
+        {presets.map((p) => {
           const added = list.some((r) => r.name === p.name);
           return (
             <button key={p.name} onClick={() => add(p)} disabled={added} className={added ? "text-[11px] bg-emerald-600/30 text-emerald-300 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>

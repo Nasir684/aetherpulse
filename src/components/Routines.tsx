@@ -10,7 +10,7 @@ const TUTOR_PRESETS = [
 ];
 
 const PRO_PRESETS = [
-  { name: "Daily News Brief", prompt: "Give me a short brief of today's important news, with sources.", every: "daily" as const },
+  { name: "Daily News Brief", prompt: "News brief: give me a short brief of today's important Pakistan and world news, why it matters.", every: "daily" as const },
   { name: "Daily Content Ideas", prompt: "Give me 5 social media content ideas for today, with hooks.", every: "daily" as const },
   { name: "Weekly Research Brief", prompt: "Give me a weekly research brief on AI in education: summary, key facts, different views, sources to check, my next step.", every: "weekly" as const },
   { name: "Weekly Business Review", prompt: "Review my week as AetherPulse founder: what to continue, what to stop, what to start next week. Ask me what I did this week first.", every: "weekly" as const },

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Flashcards from "@/components/Flashcards";
@@ -88,16 +88,8 @@ export default function GalaxyPage() {
   const [style, setStyle] = useState("Simple");
   const [thinking, setThinking] = useState(false);
   const [incognito, setIncognito] = useState(false);
+  const autoSentRef = useRef(false);
   const p: any = { student, studentClass, topic, learning };
-
-  useEffect(() => {
-    try {
-      const pendingText = localStorage.getItem(`aether_pending_${id}`);
-      const pendingImage = localStorage.getItem(`aether_pending_image_${id}`);
-      if (pendingText) { setMsg(pendingText); localStorage.removeItem(`aether_pending_${id}`); }
-      if (pendingImage) setAttachedImage(pendingImage);
-    } catch {}
-  }, [id]);
 
   useEffect(() => {
     const saved = loadChat(id);
@@ -141,10 +133,11 @@ export default function GalaxyPage() {
     });
   };
 
-  const send = async () => {
-    if ((!msg.trim() && !attachedImage) || loading) return;
-    const rawMsg = msg.trim() || "What is in this photo? Explain it and solve it if it is a question.";
-    const imageToSend = attachedImage;
+  const send = async (overrideText?: string, overrideImage?: string | null) => {
+    const textToSend = overrideText !== undefined ? overrideText : msg;
+    const imageToSend = overrideImage !== undefined ? overrideImage : attachedImage;
+    if ((!textToSend.trim() && !imageToSend) || loading) return;
+    const rawMsg = textToSend.trim() || "What is in this photo? Explain it and solve it if it is a question.";
     setMessages((prev) => [...prev, "You: " + rawMsg]);
     setMsg("");
     setAttachedImage(null);
@@ -216,6 +209,22 @@ export default function GalaxyPage() {
     setLoading(false);
   };
 
+  // Auto-send pending question/photo from Home, once only
+  useEffect(() => {
+    if (autoSentRef.current) return;
+    try {
+      const pendingText = localStorage.getItem(`aether_pending_${id}`);
+      const pendingImage = localStorage.getItem(`aether_pending_image_${id}`);
+      if (pendingText || pendingImage) {
+        autoSentRef.current = true;
+        localStorage.removeItem(`aether_pending_${id}`);
+        localStorage.removeItem(`aether_pending_image_${id}`);
+        send(pendingText || "", pendingImage || null);
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
   const deleteGalaxy = () => {
     if (!confirm("Delete this Galaxy?")) return;
     try {
@@ -284,7 +293,7 @@ export default function GalaxyPage() {
             <input id="galaxy-file" type="file" accept="image/*" onChange={handleFile} className="sr-only" />
             <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Camera">📷</button>
             <MicButton onText={(t: string) => setMsg(t)} />
-            <button onClick={send} disabled={loading || (!msg.trim() && !attachedImage)} className="ml-auto bg-white text-black px-6 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
+            <button onClick={() => send()} disabled={loading || (!msg.trim() && !attachedImage)} className="ml-auto bg-white text-black px-6 py-3 rounded-full text-sm font-bold disabled:opacity-50 shrink-0">{loading ? "..." : "Send"}</button>
           </div>
         </div>
 

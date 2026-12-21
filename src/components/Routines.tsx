@@ -15,19 +15,30 @@ export default function Routines(props: any) {
   const [list, setList] = useState<Routine[]>([]);
   useEffect(() => { setList(loadRoutines()); }, []);
   const update = (l: Routine[]) => { setList(l); saveRoutines(l); };
-  const add = (p: any) => update([{ id: Date.now(), ...p, lastRun: "" }, ...list]);
+
+  const add = (p: any) => {
+    if (list.some((r) => r.name === p.name)) return;
+    update([{ id: Date.now(), ...p, lastRun: "" }, ...list]);
+  };
+
   const run = (r: Routine) => {
     update(list.map((x) => (x.id === r.id ? { ...x, lastRun: new Date().toISOString() } : x)));
     props.onPick(r.prompt);
   };
+
   return (
     <div className="bg-white/5 border border-white/10 rounded-xl p-3">
       <p className="text-sm font-medium">Routines</p>
-      <p className="text-xs text-white/50 mt-1">When a routine is due, it will show a red dot here.</p>
+      <p className="text-xs text-white/50 mt-1">When a routine is due, it will show a red dot here. Run sends it immediately.</p>
       <div className="flex gap-2 mt-3 flex-wrap">
-        {PRESETS.map((p) => (
-          <button key={p.name} onClick={() => add(p)} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">+ {p.name}</button>
-        ))}
+        {PRESETS.map((p) => {
+          const added = list.some((r) => r.name === p.name);
+          return (
+            <button key={p.name} onClick={() => add(p)} disabled={added} className={added ? "text-[11px] bg-emerald-600/30 text-emerald-300 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>
+              {added ? "✓ " : "+ "}{p.name}
+            </button>
+          );
+        })}
       </div>
       <div className="mt-3 space-y-2">
         {list.length === 0 && <p className="text-xs text-white/40">No routines yet. Add one from above.</p>}

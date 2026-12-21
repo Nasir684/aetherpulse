@@ -104,17 +104,21 @@ export function autoSaveWeakTopic(text: string) {
 
 export type Routine = { id: number; name: string; prompt: string; every: "daily" | "weekly"; lastRun: string };
 
-export function loadRoutines(): Routine[] {
+export function loadRoutines(mode: "tutor" | "pro" = "tutor"): Routine[] {
   try {
-    return JSON.parse(localStorage.getItem("aether_routines") || "[]");
+    const saved = localStorage.getItem(`aether_routines_${mode}`);
+    if (saved) return JSON.parse(saved);
+    // Migrate old shared list into Tutor only
+    if (mode === "tutor") return JSON.parse(localStorage.getItem("aether_routines") || "[]");
+    return [];
   } catch {
     return [];
   }
 }
 
-export function saveRoutines(list: Routine[]) {
+export function saveRoutines(list: Routine[], mode: "tutor" | "pro" = "tutor") {
   try {
-    localStorage.setItem("aether_routines", JSON.stringify(list));
+    localStorage.setItem(`aether_routines_${mode}`, JSON.stringify(list));
   } catch {}
 }
 

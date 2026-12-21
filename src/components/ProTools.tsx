@@ -14,14 +14,17 @@ const TOOLS = [
 ];
 
 export default function ProTools(props: any) {
-  const [tool, setTool] = useState(TOOLS[0]);
+  const [tool, setTool] = useState(() => TOOLS.find((t) => t.id === props.initialTool) || TOOLS[0]);
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const run = async () => {
     if (busy) return;
+    if (!input.trim() && tool.id !== "news") { setOutput("Write something first."); return; }
     setBusy(true);
+    setCopied(false);
     setOutput("Working...");
     const prompt = tool.prompt(input.trim());
     try {
@@ -31,13 +34,18 @@ export default function ProTools(props: any) {
         body: JSON.stringify({ message: prompt, prompt, galaxyId: props.galaxyId, student: "Nasir Khan", studentClass: "Adult Pro", mode: "chat", instruction: "You are Aether Pro for Nasir Khan, founder and teacher. Never call user Student. No kid tone." }),
       });
       const data = await res.json();
-      const body = data.text || data.reply || data.answer || data.error || "No reply.";
+      const body = data.text || data.reply || data.answer || "";
+      if (!body) { setOutput(data.error || "No reply."); setBusy(false); return; }
       setOutput(body);
       const items = JSON.parse(localStorage.getItem("aether_artifacts") || "[]");
       items.unshift({ id: Date.now(), type: tool.label, title: input.slice(0, 50) || tool.label, body, date: new Date().toISOString() });
       localStorage.setItem("aether_artifacts", JSON.stringify(items));
     } catch { setOutput("AI API not connected yet."); }
     setBusy(false);
+  };
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(output); setCopied(true); } catch {}
   };
 
   return (
@@ -51,7 +59,12 @@ export default function ProTools(props: any) {
       </div>
       <textarea value={input} onChange={(e) => setInput(e.target.value)} placeholder={tool.ph} rows={3} className="w-full bg-white/10 rounded-xl px-3 py-2.5 text-sm outline-none mt-3" />
       <button onClick={run} disabled={busy} className="w-full bg-violet-600 py-2.5 rounded-xl text-sm font-medium mt-2 disabled:opacity-50">{busy ? "Working..." : "Run " + tool.label}</button>
-      {output && <p className="text-sm text-white/80 whitespace-pre-wrap bg-white/5 rounded-xl p-3 mt-3 max-h-96 overflow-y-auto">{output}</p>}
+      {output && (
+        <div className="mt-3">
+          <p className="text-sm text-white/80 whitespace-pre-wrap bg-white/5 rounded-xl p-3 max-h-96 overflow-y-auto">{output}</p>
+          {output !== "Working..." && <button onClick={copy} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full mt-2">{copied ? "Copied" : "Copy"}</button>}
+        </div>
+      )}
     </div>
   );
 }

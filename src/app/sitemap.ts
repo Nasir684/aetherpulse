@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = "https://aetherpulse.wanalab.org";
   // Update this date only when pages actually change.
-  const lastModified = new Date("2026-12-22");
+  const lastModified = new Date("2026-12-23");
 
   return [
     {
@@ -17,12 +17,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       changeFrequency: "weekly",
       priority: 0.9,
-    },
-    {
-      url: `${base}/synthesize`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.8,
     },
     {
       url: `${base}/about`,

@@ -105,6 +105,8 @@ export default function GalaxyPage() {
   const p: any = { student, studentClass, topic, learning };
   const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines("pro").some(isDue);
   const missionDue = isTutor && typeof window !== "undefined" && dueRevisions().length > 0;
+  const lastUserMsg = [...messages].reverse().find((m) => m.startsWith("You:")) || "";
+  const inTest = /revision test|weekly test|mcq test|quiz/i.test(lastUserMsg);
 
   useEffect(() => {
     const saved = loadChat(id);
@@ -254,7 +256,7 @@ export default function GalaxyPage() {
   const menuFeatures = isTutor ? FEATURES : PRO_FEATURES;
 
   return (
-    <div className="min-h-screen bg-[#080b12] text-white p-4 pb-28">
+    <div className="min-h-screen bg-[#080b12] text-white p-4 pb-10">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
           <Link href="/" className="text-sm text-white/50">Back</Link>
@@ -296,6 +298,10 @@ export default function GalaxyPage() {
         <div className="mt-4">
           <textarea value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask anything... Write your full question here." rows={4} className="w-full bg-white/10 rounded-2xl px-4 py-3 text-sm outline-none resize-y min-h-[104px] max-h-[220px] leading-relaxed" />
           <div className="flex gap-2 mt-2 items-center">
+            <button onClick={() => setShowMenu(!showMenu)} className="relative bg-violet-600 w-11 h-11 rounded-full text-xl shrink-0" title="Tools">
+              {showMenu ? "X" : "+"}
+              {(routinesDue || missionDue) && !showMenu && <span className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-full border-2 border-[#080b12]" />}
+            </button>
             <label htmlFor="galaxy-file" className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0 flex items-center justify-center cursor-pointer" title="Attach Photo">📎</label>
             <input id="galaxy-file" type="file" accept="image/*" onChange={handleFile} className="sr-only" />
             <button onClick={() => setShowCamera(!showCamera)} className="bg-white/10 w-11 h-11 rounded-full text-lg shrink-0" title="Camera">📷</button>
@@ -304,8 +310,38 @@ export default function GalaxyPage() {
           </div>
         </div>
 
+        {isTutor && activeFeature && (
+          <div className="mt-4">
+            <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
+            {activeFeature === "daily" && <DailyMission onPick={(t: string) => { setActiveFeature(null); send(t); }} />}
+            {activeFeature === "flashcards" && <Flashcards {...p} />}
+            {activeFeature === "mcq" && <MCQExam {...p} />}
+            {activeFeature === "voice" && <VoiceQuiz {...p} />}
+            {activeFeature === "chapter" && <ChapterBrain {...p} />}
+            {activeFeature === "camera" && <LiveCamera {...p} onCapture={handleCapture} />}
+            {activeFeature === "screen" && <ScreenShare {...p} />}
+            {activeFeature === "visual" && <VisualMemory {...p} />}
+            {activeFeature === "highlight" && <HighlightCam {...p} />}
+            {activeFeature === "podcast" && <Podcast {...p} />}
+            {activeFeature === "plan" && <StudyPlan {...p} />}
+            {activeFeature === "oral" && <OralMockExam {...p} />}
+            {activeFeature === "agent" && <ProactiveAgent {...p} />}
+            {activeFeature === "tools" && <ToolsWidget {...p} />}
+            {activeFeature === "parent" && <ParentReport {...p} />}
+          </div>
+        )}
+
+        {!isTutor && activeFeature && (
+          <div className="mt-4">
+            <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
+            {activeFeature === "routines"
+              ? <Routines mode="pro" onPick={(t: string) => { setActiveFeature(null); send(t); }} />
+              : <ProTools key={activeFeature} galaxyId={id} initialTool={activeFeature} />}
+          </div>
+        )}
+
         {isTutor && messages.length === 0 && <PromptLibrary onPick={(t: string) => setMsg(t)} />}
-        {isTutor && messages.length > 0 && !loading && <FollowUpChips onPick={(t: string) => setMsg(t)} />}
+        {isTutor && messages.length > 0 && !loading && !inTest && <FollowUpChips onPick={(t: string) => setMsg(t)} />}
 
         {isTutor && (
           <div className="flex gap-2 mt-3 flex-wrap">
@@ -342,36 +378,6 @@ export default function GalaxyPage() {
         {isTutor && panel === "history" && <div className="mt-3"><ChatHistory onLoad={(m: string[]) => setMessages(m)} /></div>}
         {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
 
-        {isTutor && activeFeature && (
-          <div className="mt-4">
-            <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
-            {activeFeature === "daily" && <DailyMission onPick={(t: string) => { setActiveFeature(null); send(t); }} />}
-            {activeFeature === "flashcards" && <Flashcards {...p} />}
-            {activeFeature === "mcq" && <MCQExam {...p} />}
-            {activeFeature === "voice" && <VoiceQuiz {...p} />}
-            {activeFeature === "chapter" && <ChapterBrain {...p} />}
-            {activeFeature === "camera" && <LiveCamera {...p} onCapture={handleCapture} />}
-            {activeFeature === "screen" && <ScreenShare {...p} />}
-            {activeFeature === "visual" && <VisualMemory {...p} />}
-            {activeFeature === "highlight" && <HighlightCam {...p} />}
-            {activeFeature === "podcast" && <Podcast {...p} />}
-            {activeFeature === "plan" && <StudyPlan {...p} />}
-            {activeFeature === "oral" && <OralMockExam {...p} />}
-            {activeFeature === "agent" && <ProactiveAgent {...p} />}
-            {activeFeature === "tools" && <ToolsWidget {...p} />}
-            {activeFeature === "parent" && <ParentReport {...p} />}
-          </div>
-        )}
-
-        {!isTutor && activeFeature && (
-          <div className="mt-4">
-            <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
-            {activeFeature === "routines"
-              ? <Routines mode="pro" onPick={(t: string) => { setActiveFeature(null); send(t); }} />
-              : <ProTools key={activeFeature} galaxyId={id} initialTool={activeFeature} />}
-          </div>
-        )}
-
         {isTutor && teach && (
           <TeachMode steps={[
             { id: "ask-box", title: "Ask Anything", text: "Type your question here", speak: "Type your question here" },
@@ -380,13 +386,9 @@ export default function GalaxyPage() {
         )}
       </div>
 
-      <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 left-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">
-        {showMenu ? "X" : "+"}
-        {(routinesDue || missionDue) && !showMenu && <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-[#080b12]" />}
-      </button>
       {showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
-          <div className="absolute bottom-24 left-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute bottom-40 left-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
             <p className="text-xs text-white/50 px-2 py-1">{isTutor ? "Tools" : "Pro Tools"}</p>
             {menuFeatures.map((f) => (
               <button key={f.id} onClick={() => openFeature(f.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm">

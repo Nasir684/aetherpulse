@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/synthesize?"],
+        disallow: ["/api/"],
       },
     ],
     sitemap: "https://aetherpulse.wanalab.org/sitemap.xml",

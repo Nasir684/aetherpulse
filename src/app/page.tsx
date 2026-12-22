@@ -19,7 +19,7 @@ function SeoSection() {
       <div className="flex gap-2 mt-4 flex-wrap">
         <Link href="/galaxy/tutor" className="text-xs bg-violet-600 px-4 py-2 rounded-full font-medium">Open AI Tutor</Link>
         <Link href="/galaxy/tutor?parent=1" className="text-xs bg-emerald-600 px-4 py-2 rounded-full font-medium">Parent Homework Help</Link>
-        <Link href="/synthesize" className="text-xs bg-white/10 px-4 py-2 rounded-full">Synthesize Ideas</Link>
+        <Link href="/about" className="text-xs bg-white/10 px-4 py-2 rounded-full">About AetherPulse</Link>
       </div>
 
       <h3 className="text-sm font-semibold mt-8">Homework help for parents</h3>
@@ -141,7 +141,6 @@ export default function Home() {
           </div>
           <nav className="flex items-center gap-3 text-xs text-white/60">
             <Link href="/galaxy/tutor" className="hover:text-white">AI Tutor</Link>
-            <Link href="/synthesize" className="hover:text-white">Synthesize</Link>
             <Link href="/about" className="hover:text-white">About</Link>
             {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">Install</button>}
           </nav>

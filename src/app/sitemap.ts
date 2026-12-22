@@ -2,10 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = "https://aetherpulse.wanalab.org";
-  // FIX: Old code used new Date() on every build.
-  // That makes Google think every page changed daily, even when it did not.
-  // Now use a fixed date - update it only when you actually change the pages.
-  const lastModified = new Date("2026-12-04");
+  // Update this date only when pages actually change.
+  const lastModified = new Date("2026-12-22");
 
   return [
     {
@@ -13,6 +11,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       changeFrequency: "daily",
       priority: 1,
+    },
+    {
+      url: `${base}/galaxy/tutor`,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.9,
     },
     {
       url: `${base}/synthesize`,
@@ -27,22 +31,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     },
     {
+      url: `${base}/contact`,
+      lastModified,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    {
       url: `${base}/privacy`,
       lastModified,
       changeFrequency: "monthly",
-      priority: 0.7,
+      priority: 0.5,
     },
     {
       url: `${base}/terms`,
       lastModified,
       changeFrequency: "monthly",
-      priority: 0.7,
-    },
-    {
-      url: `${base}/contact`,
-      lastModified,
-      changeFrequency: "monthly",
-      priority: 0.6,
+      priority: 0.5,
     },
   ];
 }

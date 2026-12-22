@@ -195,9 +195,9 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
     }
 
     const isPersonal = /remember|my name|i like|who made|what is aetherpulse/i.test(msg);
-    const isWeather = /weather|rain|temperature|forecast/i.test(msg);
-    const isCricket = /cricket|live score|match score/i.test(msg);
-    const isLive = isWeather || isCricket || /\b(today|latest|news|current|price|rate|score)\b/i.test(msg);
+    const isWeather = /weather|rain|temperature|forecast|mosam|mausam|garmi|sardi|barish|dhoop|موسم|بارش|گرمی/i.test(msg);
+    const isCricket = /cricket|live score|match score|score bata|match ka score|کرکٹ/i.test(msg);
+    const isLive = isWeather || isCricket || /\b(today|latest|news|current|price|rate|score|aaj|aj|abhi|khabar|khabren|taza|qimat|daam)\b/i.test(msg);
     const cacheKey = keys.answer(msg + "|" + answerMode + "|" + instruction.slice(0, 80), studentClass, level);
     if (!isPersonal && !isWriting && !isAdultMode && !isLive && !isLearning && answerMode === "normal" && !instruction && !memory) {
       try {
@@ -213,7 +213,7 @@ User question: ${msg || "What is in this photo? Explain it and solve it if it is
 
     const isGreeting = /^(hi|hello|hey|ok|thank|thanks)\b/i.test(msg.trim());
     const isMath = /[0-9]\s*[+\-*/x=]/.test(msg) || /\b(solve|calculate|sum|multiply|divide|fraction|equation)\b/i.test(msg);
-    const isCurrent = /\b(latest|today|news|current|price|rate|who is|when did|when is|score|weather|election|president|prime minister)\b/i.test(msg);
+    const isCurrent = /\b(latest|today|news|current|price|rate|who is|when did|when is|score|weather|election|president|prime minister|aaj|aj|abhi|khabar|khabren|mosam|mausam|qimat)\b/i.test(msg);
     const isGeneration = /^(make|turn|summarize|explain this topic|give me a revision|give me today's)/i.test(msg.trim());
     const needsProof = !isGreeting && !isPersonal && !isWriting && !isMath && !isGeneration && !isWeather && !isCricket && !isLearning && msg.length > 8 && (needsSources || isCurrent);
 

@@ -82,11 +82,39 @@ export default function Home() {
 
   const { active: cleanActiveGalaxies, archived: archivedGalaxies } = cleanGalaxies(galaxies);
 
+  const routeGalaxy = (text: string): string => {
+    const t = text.toLowerCase();
+    const has = (...words: string[]) => words.some(w => t.includes(w));
+
+    if (has("homework", "class ", "school", "diary", "test", "quiz", "exam", "mcq",
+      "math", "maths", "fraction", "algebra", "geometry", "photosynthesis",
+      "science", "urdu", "english grammar", "essay", "mazmoon", "kahani",
+      "story", "poem", "nishaal", "bacha", "bachi", "teacher", "ustad",
+      "sabaq", "chapter", "exercise", "sawal jawab", "table of", "pahara"))
+      return "tutor";
+
+    if (has("news", "khabar", "weather", "mausam", "barish", "latest", "today",
+      "aaj", "kal kya", "election", "cricket", "match", "score", "price of gold",
+      "dollar rate", "petrol", "headline", "sach hai", "is this true"))
+      return "news";
+
+    if (has("mera", "meri", "mujhe", "should i", "decision", "faisla",
+      "job", "naukri", "paisa", "business", "shadi", "family", "ghar",
+      "health", "sehat", "bemari", "dawa", "doctor", "plan for me"))
+      return "personal";
+
+    if (has("research", "compare", "difference", "farq", "why does", "kyun hota",
+      "history", "tareekh", "proof", "evidence", "sabot", "deep", "analyze",
+      "nobel", "discovery", "invent", "universe", "black hole"))
+      return "research";
+
+    return "learning";
+  };
+
   const startQuickChat = () => {
     if (!quickText.trim() && !pendingImage) return;
     const cleanText = quickText.replace(/\[Attached:.*?\]/g, "").replace(/\[Photo attached\]/g, "").trim();
-    const title = cleanText ? cleanText.slice(0, 30) : "Photo Question";
-    const id = createGalaxy(title);
+    const id = pendingImage && !cleanText ? "tutor" : routeGalaxy(cleanText);
     try {
       if (cleanText) localStorage.setItem(`aether_pending_${id}`, cleanText);
       if (pendingImage) localStorage.setItem(`aether_pending_image_${id}`, pendingImage);

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,7 +80,13 @@ async function testCricket(key?: string) {
   } catch { return "fail network"; }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const secret = (process.env.HEALTH_KEY || "").trim();
+  const given = req.nextUrl.searchParams.get("key") || "";
+  if (!secret || given !== secret) {
+    return NextResponse.json({ error: "locked" }, { status: 401 });
+  }
+
   const [gemini1, gemini2, groq, openrouter, weather, tavily, cricket] = await Promise.all([
     testGemini(process.env.AI_API_KEY || process.env.GEMINI_API_KEY),
     testGemini(process.env.GEMINI_API_KEY_2),

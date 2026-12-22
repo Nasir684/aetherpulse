@@ -67,14 +67,28 @@ async function testTavily(key?: string) {
   } catch { return "fail network"; }
 }
 
+async function testCricket(key?: string) {
+  if (!key) return "missing";
+  try {
+    const r = await fetch(
+      `https://api.cricapi.com/v1/currentMatches?apikey=${key.trim()}&offset=0`,
+      { cache: "no-store", signal: AbortSignal.timeout(15000) }
+    );
+    if (!r.ok) return `fail ${r.status}`;
+    const data = await r.json();
+    return data.status === "success" ? "ok" : `fail ${data.status || "unknown"}`;
+  } catch { return "fail network"; }
+}
+
 export async function GET() {
-  const [gemini1, gemini2, groq, openrouter, weather, tavily] = await Promise.all([
+  const [gemini1, gemini2, groq, openrouter, weather, tavily, cricket] = await Promise.all([
     testGemini(process.env.AI_API_KEY || process.env.GEMINI_API_KEY),
     testGemini(process.env.GEMINI_API_KEY_2),
     testGroq(process.env.GROQ_API_KEY),
     testOpenRouter(process.env.OPENROUTER_API_KEY),
     testWeather(process.env.OPENWEATHER_API_KEY),
     testTavily(process.env.TAVILY_API_KEY),
+    testCricket(process.env.CRICAPI_KEY),
   ]);
 
   return NextResponse.json({
@@ -84,6 +98,7 @@ export async function GET() {
     openrouter,
     weather,
     tavily,
+    cricket,
     redis: process.env.UPSTASH_REDIS_REST_URL ? "present" : "missing",
   });
 }

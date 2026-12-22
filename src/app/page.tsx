@@ -7,6 +7,44 @@ import ChatInput from "@/components/ChatInput";
 import { cleanGalaxies } from "@/lib/cleanup";
 import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
 
+function SeoSection() {
+  return (
+    <section className="max-w-2xl mx-auto w-full mt-12 border-t border-white/10 pt-8 pb-4">
+      <h2 className="text-lg font-semibold">AI Tutor for Students in Pakistan</h2>
+      <p className="text-sm text-white/60 mt-2 leading-relaxed">
+        AetherPulse is a free AI tutor for school students. Ask a question, attach a photo of your textbook page,
+        and get a simple step by step explanation in English, Urdu or Pashto. Practice with flashcards, MCQ exams,
+        voice quizzes and a daily revision mission that remembers your weak topics.
+      </p>
+      <div className="flex gap-2 mt-4 flex-wrap">
+        <Link href="/galaxy/tutor" className="text-xs bg-violet-600 px-4 py-2 rounded-full font-medium">Open AI Tutor</Link>
+        <Link href="/galaxy/tutor?parent=1" className="text-xs bg-emerald-600 px-4 py-2 rounded-full font-medium">Parent Homework Help</Link>
+        <Link href="/synthesize" className="text-xs bg-white/10 px-4 py-2 rounded-full">Synthesize Ideas</Link>
+      </div>
+
+      <h3 className="text-sm font-semibold mt-8">Homework help for parents</h3>
+      <p className="text-sm text-white/60 mt-1 leading-relaxed">
+        Parents can send a photo of the homework page and AetherPulse explains how to teach that topic at home,
+        with daily life examples, questions to ask the child, and a 10 minute plan. Progress reports show weak
+        topics, streaks and revision due, and can be shared on WhatsApp.
+      </p>
+
+      <h3 className="text-sm font-semibold mt-6">Learn by asking, not copying</h3>
+      <p className="text-sm text-white/60 mt-1 leading-relaxed">
+        Learning Mode gives hints first and asks guiding questions, so students understand fractions, science,
+        English grammar and maths concepts instead of copying direct answers.
+      </p>
+
+      <nav className="flex gap-4 mt-8 text-xs text-white/50 flex-wrap">
+        <Link href="/about">About</Link>
+        <Link href="/contact">Contact</Link>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+      </nav>
+    </section>
+  );
+}
+
 export default function Home() {
   const { galaxies, messages, hydrate, hydrated, createGalaxy } = useAether();
   const [name, setName] = useState("");
@@ -42,7 +80,6 @@ export default function Home() {
     setTimeout(() => setActiveTooltip((cur) => (cur === id ? null : cur)), 2200);
   };
 
-  if (!hydrated) return <div className="min-h-screen bg-[#080b12] text-white p-6">Loading...</div>;
   const { active: cleanActiveGalaxies, archived: archivedGalaxies } = cleanGalaxies(galaxies);
 
   const startQuickChat = () => {
@@ -102,7 +139,12 @@ export default function Home() {
             <img src="/icon-512.png" alt="AetherPulse" className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover" />
             <h1 className="text-xl sm:text-2xl font-semibold">AetherPulse</h1>
           </div>
-          {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">Install</button>}
+          <nav className="flex items-center gap-3 text-xs text-white/60">
+            <Link href="/galaxy/tutor" className="hover:text-white">AI Tutor</Link>
+            <Link href="/synthesize" className="hover:text-white">Synthesize</Link>
+            <Link href="/about" className="hover:text-white">About</Link>
+            {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">Install</button>}
+          </nav>
         </header>
 
         <div className="flex-1 flex flex-col justify-center py-8">
@@ -118,6 +160,9 @@ export default function Home() {
             )}
           </div>
 
+          {!hydrated && <p className="text-center text-white/40 text-xs py-6">Loading your galaxies...</p>}
+
+          {hydrated && (
           <div className="max-w-2xl mx-auto w-full mt-10">
             <div className="flex items-center justify-between mb-2">
               <p className="text-xs text-white/50">Galaxies ({cleanActiveGalaxies.length})</p>
@@ -175,6 +220,9 @@ export default function Home() {
             )}
             {cleanActiveGalaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet.</p>}
           </div>
+          )}
+
+          <SeoSection />
         </div>
       </div>
 

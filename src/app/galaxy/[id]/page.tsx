@@ -32,7 +32,7 @@ import ProTools from "@/components/ProTools";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
 import { STYLES, THINKING_PROMPT } from "@/lib/styles";
 import { downloadText } from "@/lib/exportFile";
-import { autoSaveWeakTopic, loadRoutines, isDue } from "@/lib/automation";
+import { autoSaveWeakTopic, loadRoutines, isDue, dueRevisions } from "@/lib/automation";
 import { isDeepResearch, deepResearchPrompt } from "@/lib/deepResearch";
 import { isImageCreate, createImage } from "@/lib/imageCreate";
 import { isBlackHole, blackHolePrompt } from "@/lib/blackHolePro";
@@ -51,6 +51,7 @@ import { isTranslate, translatePrompt } from "@/lib/translatePro";
 import { isImageEdit, imageEditPrompt } from "@/lib/imageEditPro";
 
 const FEATURES = [
+  { id: "daily", label: "Daily Mission", icon: "🔥" },
   { id: "flashcards", label: "Flashcards", icon: "🃏" },
   { id: "mcq", label: "MCQ Exam", icon: "📝" },
   { id: "voice", label: "Voice Quiz", icon: "🎤" },
@@ -103,6 +104,7 @@ export default function GalaxyPage() {
   const autoSentRef = useRef(false);
   const p: any = { student, studentClass, topic, learning };
   const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines("pro").some(isDue);
+  const missionDue = isTutor && typeof window !== "undefined" && dueRevisions().length > 0;
 
   useEffect(() => {
     const saved = loadChat(id);
@@ -261,8 +263,6 @@ export default function GalaxyPage() {
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
 
-        {isTutor && <div className="mt-4"><DailyMission onPick={(t: string) => setMsg(t)} /></div>}
-
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
           {messages.map((m, i) => (
@@ -345,6 +345,7 @@ export default function GalaxyPage() {
         {isTutor && activeFeature && (
           <div className="mt-4">
             <button onClick={() => setActiveFeature(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mb-2">Close Feature</button>
+            {activeFeature === "daily" && <DailyMission onPick={(t: string) => { setActiveFeature(null); send(t); }} />}
             {activeFeature === "flashcards" && <Flashcards {...p} />}
             {activeFeature === "mcq" && <MCQExam {...p} />}
             {activeFeature === "voice" && <VoiceQuiz {...p} />}
@@ -381,7 +382,7 @@ export default function GalaxyPage() {
 
       <button onClick={() => setShowMenu(!showMenu)} className="fixed bottom-6 left-6 w-14 h-14 rounded-full bg-violet-600 text-2xl shadow-xl z-40">
         {showMenu ? "X" : "+"}
-        {!isTutor && routinesDue && !showMenu && <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-[#080b12]" />}
+        {(routinesDue || missionDue) && !showMenu && <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-[#080b12]" />}
       </button>
       {showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
@@ -389,7 +390,7 @@ export default function GalaxyPage() {
             <p className="text-xs text-white/50 px-2 py-1">{isTutor ? "Tools" : "Pro Tools"}</p>
             {menuFeatures.map((f) => (
               <button key={f.id} onClick={() => openFeature(f.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm">
-                <span>{f.icon}</span><span>{f.label}{f.id === "routines" && routinesDue ? " 🔴" : ""}</span>
+                <span>{f.icon}</span><span>{f.label}{(f.id === "routines" && routinesDue) || (f.id === "daily" && missionDue) ? " 🔴" : ""}</span>
               </button>
             ))}
           </div>

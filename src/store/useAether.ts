@@ -95,11 +95,15 @@ export const useAether = create<State>((set, get) => ({
     const saved = loadPersisted();
     if (saved) {
       const savedGalaxies: Galaxy[] = saved.galaxies ?? [];
-      const merged = [...savedGalaxies];
+      const merged = savedGalaxies.map(g => {
+        const d = DEFAULT_GALAXIES.find(x => x.id === g.id);
+        if (d) return { ...g, name: d.name, icon: d.icon, color: d.color, summary: d.summary };
+        const bad = !g.icon || ["🖼️", "🖼", "❓"].includes(g.icon.trim());
+        return bad ? { ...g, icon: "🌌" } : g;
+      });
       for (const d of DEFAULT_GALAXIES) {
         if (!merged.find(g => g.id === d.id)) merged.push(d);
       }
-      // Dedupe old duplicates by name, remap their messages to first galaxy
       const seen = new Map<string, Galaxy>();
       const idMap = new Map<string, string>();
       const deduped: Galaxy[] = [];

@@ -3,14 +3,14 @@
 import { useState } from "react";
 
 const TOOLS = [
-  { id: "content", label: "Content Pipeline", ph: "Topic: AI in education", prompt: (t: string) => "Make a full content pack on: " + t + "\n1) 5 hooks 2) 60 second video script 3) caption 4) hashtags 5) thumbnail text" },
-  { id: "research", label: "Research Brief", ph: "Research topic", prompt: (t: string) => "Deep research brief on: " + t + "\nSections: Summary, Key facts, Different views, Sources to check, My next step. Be honest where unsure." },
-  { id: "news", label: "News Brief", ph: "Topic, or leave empty", prompt: (t: string) => "Today news brief about: " + (t || "Pakistan and world") + ". Short points, why it matters. Say clearly if you cannot verify the latest." },
-  { id: "idea", label: "Idea Collision", ph: "Write two ideas: physics + education", prompt: (t: string) => "Collide these ideas like particles and birth 5 new product or concept ideas: " + t + "\nEach: name, what it does, who pays, first step." },
-  { id: "business", label: "Business Plan", ph: "Business idea", prompt: (t: string) => "Practical business plan for: " + t + "\nCustomer, offer, price, how to get the first 10 customers, 30 day plan, risks." },
-  { id: "cv", label: "CV / Letter", ph: "Write your details", prompt: (t: string) => "Make a professional CV and cover letter from these details: " + t },
-  { id: "meeting", label: "Meeting Notes", ph: "Paste notes", prompt: (t: string) => "Turn these notes into: summary, decisions, action items with owner and date:\n" + t },
-  { id: "code", label: "Code Review", ph: "Paste code", prompt: (t: string) => "Review this code: bugs, security, performance, then the fixed version:\n" + t },
+  { id: "content", mode: "pro-content", label: "Content Pipeline", ph: "Topic: AI in education", prompt: (t: string) => "Make a full content pack on: " + t + "\n1) 5 hooks 2) 60 second video script with timestamps 3) caption 4) hashtags, each starting with # 5) thumbnail text, maximum 4 words. Do not call AetherPulse a private personal agent. Call it an AI tutor." },
+  { id: "research", mode: "deep-research", label: "Research Brief", ph: "Research topic", prompt: (t: string) => "Deep research brief on: " + t + "\nSections: Summary, Key facts with numbers where web facts give them, Different views, Sources to check with links only from web facts provided, My next step. Be honest where unsure. Do not invent numbers or links." },
+  { id: "news", mode: "pro-news", label: "News Brief", ph: "Topic, or leave empty", prompt: (t: string) => "News brief: " + (t || "today's important Pakistan and world news") + "\nUse only web facts provided. Output: Headline, What Happened, Why It Matters, Confirmed, Not Confirmed. Short, direct. If no web facts are provided, say clearly: I could not verify latest news right now. Do not invent news. End with Sources, only links provided." },
+  { id: "idea", mode: "pro-idea", label: "Idea Collision", ph: "Write two ideas: physics + education", prompt: (t: string) => "Collide these ideas like particles and birth 5 new product or concept ideas: " + t + "\nEach: name, what it does, who pays, first step." },
+  { id: "business", mode: "pro-business", label: "Business Plan", ph: "Business idea", prompt: (t: string) => "Practical business plan for: " + t + "\nCustomer, offer, price, how to get the first 10 customers, 30 day plan, risks. Do not invent trials, discounts, or offers not stated. Risks must include payment method, customer trust, and cost to serve, where relevant." },
+  { id: "cv", mode: "pro-cv", label: "CV / Letter", ph: "Write your details", prompt: (t: string) => "Make a professional CV and cover letter from these details: " + t + "\nUse placeholders for missing phone, email, school, degree. Do not invent qualifications. If you assume location or languages, mark them clearly as assumed, to confirm. Do not call AetherPulse a private personal agent. Call it an AI tutor." },
+  { id: "meeting", mode: "pro-meeting", label: "Meeting Notes", ph: "Paste notes", prompt: (t: string) => "Turn these notes into: Summary, Decisions, Risks and Concerns, Action Items with owner and date:\n" + t },
+  { id: "code", mode: "coding", label: "Code Review", ph: "Paste code", prompt: (t: string) => "Review this code: bugs, security, performance, then the fixed version:\n" + t },
 ];
 
 export default function ProTools(props: any) {
@@ -31,7 +31,17 @@ export default function ProTools(props: any) {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompt, prompt, galaxyId: props.galaxyId, student: "Nasir Khan", studentClass: "Adult Pro", mode: "chat", instruction: "You are Aether Pro for Nasir Khan, founder and teacher. Never call user Student. No kid tone." }),
+        body: JSON.stringify({
+          message: prompt,
+          prompt,
+          rawMessage: input.trim() || "Pakistan and world news today",
+          galaxyId: props.galaxyId,
+          student: "Nasir Khan",
+          studentClass: "Adult Pro",
+          mode: tool.mode,
+          proMode: true,
+          instruction: "You are Aether Pro for Nasir Khan, founder and teacher. Never call user Student. No kid tone. Never call AetherPulse a private personal agent.",
+        }),
       });
       const data = await res.json();
       const body = data.text || data.reply || data.answer || "";

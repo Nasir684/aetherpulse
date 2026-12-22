@@ -10,5 +10,6 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: "https://aetherpulse.wanalab.org/sitemap.xml",
+    host: "https://aetherpulse.wanalab.org",
   };
 }

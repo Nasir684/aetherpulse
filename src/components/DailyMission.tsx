@@ -13,7 +13,16 @@ export default function DailyMission(props: any) {
   const [streak, setStreak] = useState(0);
   const [gap, setGap] = useState(0);
 
-  const refresh = () => setDue(dueRevisions());
+  const refresh = () => {
+    const seen = new Set<string>();
+    const clean = dueRevisions().filter((r: any) => {
+      const k = String(r.topic || "").trim().toLowerCase();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    setDue(clean);
+  };
 
   useEffect(() => {
     refresh();
@@ -34,32 +43,22 @@ export default function DailyMission(props: any) {
   }, []);
 
   return (
-    <div className="bg-gradient-to-br from-violet-600/30 to-white/5 border border-violet-500/30 rounded-xl p-4">
-      <p className="text-sm font-bold">Daily Mission {streak > 0 && <span className="text-amber-300">- {streak} day streak</span>}</p>
-      {gap >= 2 && <p className="text-xs text-amber-200 mt-2">No study for {gap} days. Do a quick 2 minute quiz to save your streak.</p>}
+    <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+      <p className="text-sm font-medium">🔥 Daily Mission{streak > 0 && <span className="text-amber-300 text-xs"> · {streak} day streak</span>}</p>
+      {gap >= 2 && <p className="text-xs text-amber-200 mt-1">No study for {gap} days. Quick 2 minute quiz to save your streak.</p>}
       {due.length > 0 ? (
-        <div className="mt-3 space-y-2">
-          <p className="text-xs text-white/60">Revision due today:</p>
-          {due.slice(0, 3).map((r, i) => (
-            <div key={i} className="flex gap-2">
-              <button
-                onClick={() => props.onPick("Give me a revision test on this topic: " + r.topic + ". Ask 5 questions, one by one.")}
-                className="flex-1 bg-violet-600 py-2.5 rounded-xl text-sm font-medium text-left px-3"
-              >
-                Start {r.topic} revision
-              </button>
-              <button
-                onClick={() => { completeRevision(r.topic); refresh(); }}
-                className="bg-emerald-600 px-3 rounded-xl text-xs font-medium"
-              >
-                Done
-              </button>
+        <div className="mt-2 space-y-1.5">
+          <p className="text-[11px] text-white/50">Revision due today. Tap Done only after finishing.</p>
+          {due.slice(0, 3).map((r) => (
+            <div key={r.topic} className="flex items-center gap-2 bg-white/5 rounded-lg px-2.5 py-2">
+              <p className="flex-1 text-xs truncate">{r.topic} revision</p>
+              <button onClick={() => props.onPick("Give me a revision test on this topic: " + r.topic + ". Ask 5 questions, one by one.")} className="text-[11px] bg-violet-600 px-3 py-1.5 rounded-full shrink-0">Start</button>
+              <button onClick={() => { completeRevision(r.topic); refresh(); }} className="text-[11px] bg-emerald-600/20 text-emerald-300 px-3 py-1.5 rounded-full shrink-0">Done</button>
             </div>
           ))}
-          <p className="text-[11px] text-white/40">Tap Done only after finishing revision.</p>
         </div>
       ) : (
-        <button onClick={() => props.onPick("Give me today's daily mission: teach me one new topic, then ask me 3 questions.")} className="w-full bg-violet-600 py-2.5 rounded-xl text-sm font-medium mt-3">
+        <button onClick={() => props.onPick("Give me today's daily mission: teach me one new topic, then ask me 3 questions.")} className="text-xs bg-violet-600 px-4 py-2 rounded-full mt-2">
           Start today's mission
         </button>
       )}

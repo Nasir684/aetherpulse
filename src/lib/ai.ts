@@ -1,5 +1,5 @@
 // src/lib/ai.ts
-// Central AI caller - Gemini first (same working method as chat route), Groq last
+// Central AI caller - order: Gemini-1, Gemini-2, Groq, OpenRouter (last)
 
 async function tryGemini(apiKey: string | undefined, prompt: string, maxTokens: number) {
   try {
@@ -36,7 +36,7 @@ async function tryGroq(prompt: string, maxTokens: number) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${groqKey}`,
+        Authorization: `Bearer ${groqKey.trim()}`,
       },
       body: JSON.stringify({
         model: "openai/gpt-oss-20b",
@@ -58,26 +58,60 @@ async function tryGroq(prompt: string, maxTokens: number) {
   }
 }
 
+async function tryOpenRouter(prompt: string, maxTokens: number) {
+  try {
+    const key = process.env.OPENROUTER_API_KEY;
+    if (!key) return "";
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${key.trim()}`,
+      },
+      body: JSON.stringify({
+        model: "openrouter/auto",
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: maxTokens,
+        temperature: 0.7,
+      }),
+      signal: AbortSignal.timeout(50000),
+    });
+    if (!res.ok) {
+      console.log("OpenRouter failed", res.status);
+      return "";
+    }
+    const data = await res.json();
+    return (data?.choices?.[0]?.message?.content || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 export async function callAI(
   prompt: string,
   maxTokens = 2000
 ): Promise<{ text: string; provider: string }> {
   const tokens = Math.max(maxTokens, 2000);
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const gem1 = await tryGemini(
-      process.env.AI_API_KEY || process.env.GEMINI_API_KEY,
-      prompt,
-      tokens
-    );
-    if (gem1) return { text: gem1, provider: "gemini-1" };
+  // 1. Gemini main key
+  const gem1 = await tryGemini(
+    process.env.AI_API_KEY || process.env.GEMINI_API_KEY,
+    prompt,
+    tokens
+  );
+  if (gem1) return { text: gem1, provider: "gemini-1" };
 
-    const gem2 = await tryGemini(process.env.GEMINI_API_KEY_2, prompt, tokens);
-    if (gem2) return { text: gem2, provider: "gemini-2" };
+  // 2. Gemini backup key
+  const gem2 = await tryGemini(process.env.GEMINI_API_KEY_2, prompt, tokens);
+  if (gem2) return { text: gem2, provider: "gemini-2" };
 
-    const groqText = await tryGroq(prompt, tokens);
-    if (groqText) return { text: groqText, provider: "groq" };
-  }
+  // 3. Groq free backup
+  const groqText = await tryGroq(prompt, tokens);
+  if (groqText) return { text: groqText, provider: "groq" };
+
+  // 4. OpenRouter last backup
+  const orText = await tryOpenRouter(prompt, tokens);
+  if (orText) return { text: orText, provider: "openrouter" };
 
   return { text: "", provider: "none" };
 }

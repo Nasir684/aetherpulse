@@ -1,48 +1,81 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata = {
-  title: "Privacy Policy | AetherPulse",
-  description: "Privacy Policy for AetherPulse by Nasir Khan and WanaLab. AI synthesis is OFF by default.",
+export const metadata: Metadata = {
+  title: "Privacy Policy - AetherPulse",
+  description:
+    "How AetherPulse handles your data: chats and progress stay on your device, questions and photos are sent to our AI provider only to generate answers.",
 };
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-2xl p-6 text-white">
-      <Link href="/" className="text-sm text-slate-400">← Back</Link>
-      <h1 className="mt-4 text-2xl font-bold">Privacy Policy</h1>
-      <p className="mt-2 text-sm text-slate-400">Last updated: December 4, 2026</p>
+    <div className="min-h-screen bg-[#080b12] text-white p-6">
+      <div className="max-w-2xl mx-auto">
+        <Link href="/" className="text-sm text-white/50">← Back to Home</Link>
 
-      <p className="mt-4 text-sm text-slate-300">
-        AetherPulse is an offline-first idea lab by Nasir Khan and WanaLab. Your ideas are stored in your browser by default.
-      </p>
+        <h1 className="text-2xl font-bold mt-4">Privacy Policy</h1>
+        <p className="text-sm text-white/50 mt-2">Last updated: December 23, 2026</p>
 
-      <h2 className="mt-6 text-lg font-semibold">AI Synthesis</h2>
-      <p className="mt-2 text-sm text-slate-300">
-        AI synthesis is OFF by default. It only runs after you explicitly confirm in the modal. When you confirm, only the 2 parent idea texts you selected are sent to our AI provider to generate a child idea. No other data is sent.
-      </p>
-      <p className="mt-2 text-sm text-slate-300">
-        We do not send your name, email, or other personal data for synthesis.
-      </p>
+        <p className="text-sm text-white/70 mt-4 leading-relaxed">
+          AetherPulse is an AI tutor and idea tool by Nasir Khan and WanaLab, Dera Ismail Khan, Pakistan.
+          It is designed to work without an account. Most of your data stays on your own device.
+        </p>
 
-      <h2 className="mt-6 text-lg font-semibold">What We Do Not Collect</h2>
-      <p className="mt-2 text-sm text-slate-300">
-        We do not require you to create an account to browse ideas. We do not sell your personal data.
-      </p>
+        <h2 className="text-base font-semibold mt-8">Data stored on your device</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          Your galaxies, chat history, student name and class, weak topics, revision schedule, streaks,
+          routines, memories and settings are stored in your browser on your device. We do not have a
+          copy of this data on our servers. Clearing your browser data or using New Chat deletes it.
+          Incognito Mode stops chat saving on the device.
+        </p>
 
-      <h2 className="mt-6 text-lg font-semibold">Ads</h2>
-      <p className="mt-2 text-sm text-slate-300">
-        We use Google AdSense to show ads. Google may use cookies to show personalized ads. You can learn more at google.com/policies/technologies/ads.
-      </p>
+        <h2 className="text-base font-semibold mt-8">Data sent to our AI provider</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          When you press Send, your question text, recent messages in that chat for context, and any photo
+          you attached are sent to our AI provider to generate the answer. Voice input is converted to
+          text by your browser before sending. Student name and class may be included so answers match
+          the student level. Do not send passwords, ID card numbers, or other sensitive personal
+          information in questions or photos.
+        </p>
 
-      <h2 className="mt-6 text-lg font-semibold">Contact</h2>
-      <p className="mt-2 text-sm text-slate-300">
-        Contact: Nasir Khan — <a href="mailto:Nasir@wanalab.org" className="text-cyan-300 hover:underline">Nasir@wanalab.org</a>
-      </p>
-      <p className="mt-1 text-sm text-slate-400">WanaLab, Dera Ismail Khan, Pakistan</p>
+        <h2 className="text-base font-semibold mt-8">Photos and camera</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          Textbook and homework photos are only used to answer your question. Camera access is only used
+          when you open Live Camera or attach a photo, and you can remove an attached photo before sending.
+        </p>
 
-      <p className="mt-8 text-xs text-slate-500">
-        © 2026 Nasir Khan — WanaLab. All rights reserved.
-      </p>
-    </main>
+        <h2 className="text-base font-semibold mt-8">WhatsApp sharing</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          If you tap Send to WhatsApp, the guide or report text is passed to WhatsApp on your device and
+          you choose who receives it. Replies in WhatsApp are not sent to AetherPulse.
+        </p>
+
+        <h2 className="text-base font-semibold mt-8">Children and parents</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          AetherPulse Tutor is made for school students with parent or teacher guidance. Parent Help is
+          made for parents. We do not knowingly collect personal data from children beyond the student
+          name and class stored on the device by the user.
+        </p>
+
+        <h2 className="text-base font-semibold mt-8">What we do not collect</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          We do not require an account to use AetherPulse. We do not sell your personal data.
+        </p>
+
+        <h2 className="text-base font-semibold mt-8">Ads and cookies</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          We use Google AdSense to show ads and keep the tool free. Google may use cookies to show
+          personalized ads based on your visits to this and other websites. You can learn more and
+          control ad personalization at google.com/policies/technologies/ads.
+        </p>
+
+        <h2 className="text-base font-semibold mt-8">Contact</h2>
+        <p className="text-sm text-white/70 mt-2 leading-relaxed">
+          Questions about this policy: use our <Link href="/contact" className="underline">Contact page</Link>.
+        </p>
+
+        <p className="text-[11px] text-white/40 mt-10">© 2026 Nasir Khan, WanaLab. All rights reserved.</p>
+      </div>
+    </div>
   );
 }

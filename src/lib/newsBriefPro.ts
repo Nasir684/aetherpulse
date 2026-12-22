@@ -8,6 +8,20 @@ export function isNewsBrief(text: string) {
     "breaking news",
     "news update",
     "what happened today",
+    "aaj ki khabar",
+    "aj ki khabar",
+    "aaj ki khabren",
+    "aj ki khabren",
+    "khabren bata",
+    "khabrein bata",
+    "khabar bata",
+    "taza khabar",
+    "taza khabren",
+    "news batao",
+    "news bataw",
+    "آج کی خبر",
+    "خبریں",
+    "تازہ خبر",
   ];
   return keys.some((k) => t.includes(k));
 }

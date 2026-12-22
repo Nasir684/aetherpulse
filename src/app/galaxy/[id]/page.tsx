@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Flashcards from "@/components/Flashcards";
 import MCQExam from "@/components/MCQExam";
 import VoiceQuiz from "@/components/VoiceQuiz";
-import ParentReport from "@/components/ParentReport";
+import ParentHub from "@/components/ParentHub";
 import ChapterBrain from "@/components/ChapterBrain";
 import LiveCamera from "@/components/LiveCamera";
 import ScreenShare from "@/components/ScreenShare";
@@ -65,7 +65,7 @@ const FEATURES = [
   { id: "oral", label: "Oral Exam", icon: "🗣️" },
   { id: "agent", label: "Agent", icon: "🤖" },
   { id: "tools", label: "Tools", icon: "🛠️" },
-  { id: "parent", label: "Parent Report", icon: "👨‍👩‍👦" },
+  { id: "parent", label: "Parent", icon: "👨‍👩‍👦" },
 ];
 
 const PRO_FEATURES = [
@@ -92,6 +92,7 @@ export default function GalaxyPage() {
   const [student] = useState(() => isTutor ? (typeof window !== "undefined" ? localStorage.getItem("aether_student_name") || "Student" : "Student") : "Nasir Khan");
   const [studentClass] = useState(() => isTutor ? (typeof window !== "undefined" ? localStorage.getItem("aether_student_class") || "Class 7" : "Class 7") : "Adult Pro");
   const [topic] = useState("");
+  const [parentTopic, setParentTopic] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
@@ -111,7 +112,14 @@ export default function GalaxyPage() {
   useEffect(() => {
     const saved = loadChat(id);
     if (saved.length) setMessages(saved);
-  }, [id]);
+    try {
+      const q = new URLSearchParams(window.location.search);
+      if (isTutor && q.get("parent") === "1") {
+        setParentTopic(q.get("topic") || "");
+        setActiveFeature("parent");
+      }
+    } catch {}
+  }, [id, isTutor]);
 
   useEffect(() => {
     if (!incognito) saveChat(id, messages);
@@ -327,7 +335,7 @@ export default function GalaxyPage() {
             {activeFeature === "oral" && <OralMockExam {...p} />}
             {activeFeature === "agent" && <ProactiveAgent {...p} />}
             {activeFeature === "tools" && <ToolsWidget {...p} />}
-            {activeFeature === "parent" && <ParentReport {...p} />}
+            {activeFeature === "parent" && <ParentHub {...p} initialTopic={parentTopic} />}
           </div>
         )}
 

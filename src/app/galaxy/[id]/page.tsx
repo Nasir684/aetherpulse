@@ -48,7 +48,7 @@ import { isMemorySave, saveMemoryPro, loadMemoryPro } from "@/lib/memoryPro";
 import { isReminder, saveReminderPro } from "@/lib/tasksRemindersPro";
 import { isCanvasEdit, canvasEditPrompt } from "@/lib/canvasEditPro";
 import { isTranslate, translatePrompt } from "@/lib/translatePro";
-import { isImageEdit, imageEditPrompt } from "@/lib/imageEditPro";
+import { isImageEdit, imageEditPrompt, editImage } from "@/lib/imageEditPro";
 
 const FEATURES = [
   { id: "daily", label: "Daily Mission", icon: "🔥" },
@@ -181,7 +181,13 @@ export default function GalaxyPage() {
         setLoading(false);
         return;
       }
-      if (!isTutor && !imageToSend && isImageCreate(rawMsg)) {
+      if (imageToSend && isImageEdit(rawMsg)) {
+        const result = await editImage(rawMsg, imageToSend);
+        setMessages((prev) => [...prev, result.startsWith("/") ? "Image: " + result : "Aether: " + result]);
+        setLoading(false);
+        return;
+      }
+      if (!imageToSend && isImageCreate(rawMsg)) {
         const result = await createImage(rawMsg);
         setMessages((prev) => [...prev, "Image: " + result]);
         setLoading(false);
@@ -277,7 +283,12 @@ export default function GalaxyPage() {
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
           {messages.map((m, i) => (
             <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">
-              {m.replace(/\*\*/g, "")}
+              {m.startsWith("Image: ") ? (
+                <div>
+                  <p className="mb-2">Here is your photo:</p>
+                  <img src={m.replace("Image: ", "").trim()} alt="Created" className="w-full rounded-xl" />
+                </div>
+              ) : m.replace(/\*\*/g, "")}
               {m.startsWith("Aether:") && (
                 <div className="flex gap-2 mt-2 items-center flex-wrap">
                   <ReadAloudButton text={m} />

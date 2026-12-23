@@ -23,7 +23,7 @@ async function callGeminiOnce(apiKey: string, prompt: string, maxTokens: number,
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens },
         }),
-        signal: AbortSignal.timeout(50000),
+        signal: AbortSignal.timeout(20000),
       }
     );
     if (!res.ok) return { text: "", finish: "" };
@@ -64,7 +64,7 @@ async function callGeminiVision(apiKey: string, prompt: string, imageBase64: str
           contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: imageBase64 } }] }],
           generationConfig: { temperature: 0.7, maxOutputTokens: maxTokens },
         }),
-        signal: AbortSignal.timeout(50000),
+        signal: AbortSignal.timeout(20000),
       }
     );
     if (!res.ok) return "";
@@ -341,13 +341,10 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
       [key2, "gemini-3.5-flash-lite", "gemini-3.5-key2"],
       [key1, "gemini-3.1-flash-lite", "gemini-3.1-key1"],
       [key2, "gemini-3.1-flash-lite", "gemini-3.1-key2"],
-      [key1, "gemma-4-31b-it", "gemma-key1"],
-      [key2, "gemma-4-31b-it", "gemma-key2"],
     ];
     for (const [k, model, name] of geminiChain) {
       if (text || !k) continue;
-      const limit = model.startsWith("gemma") ? Math.min(maxTokens, 2000) : maxTokens;
-      text = await callGemini(k, prompt, limit, model);
+      text = await callGemini(k, prompt, maxTokens, model);
       if (text) provider = name;
     }
 
@@ -363,6 +360,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
             reasoning_effort: "low",
             temperature: 0.8,
           }),
+          signal: AbortSignal.timeout(20000),
         });
         if (g.ok) {
           const gd = await g.json();
@@ -378,6 +376,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}` },
           body: JSON.stringify({ model: "meta-llama/llama-3.1-8b-instruct:free", messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, temperature: 0.8 }),
+          signal: AbortSignal.timeout(20000),
         });
         if (o.ok) {
           const od = await o.json();
@@ -400,7 +399,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
               max_tokens: maxTokens,
               temperature: 0.8,
             }),
-            signal: AbortSignal.timeout(50000),
+            signal: AbortSignal.timeout(20000),
           }
         );
         if (c.ok) {
@@ -422,7 +421,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
             max_tokens: maxTokens,
             temperature: 0.8,
           }),
-          signal: AbortSignal.timeout(50000),
+          signal: AbortSignal.timeout(20000),
         });
         if (co.ok) {
           const cod = await co.json();

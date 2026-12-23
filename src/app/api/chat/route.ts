@@ -12,10 +12,10 @@ function clean(s: string) {
   return s.trim().replace(/\s+/g, " ").slice(0, 12000);
 }
 
-async function callGeminiOnce(apiKey: string, prompt: string, maxTokens: number) {
+async function callGeminiOnce(apiKey: string, prompt: string, maxTokens: number, model = "gemini-3.5-flash-lite") {
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -37,13 +37,14 @@ async function callGeminiOnce(apiKey: string, prompt: string, maxTokens: number)
   }
 }
 
-async function callGemini(apiKey: string, prompt: string, maxTokens: number) {
-  let { text, finish } = await callGeminiOnce(apiKey, prompt, maxTokens);
+async function callGemini(apiKey: string, prompt: string, maxTokens: number, model = "gemini-3.5-flash-lite") {
+  let { text, finish } = await callGeminiOnce(apiKey, prompt, maxTokens, model);
   for (let i = 0; i < 2 && text && finish === "MAX_TOKENS"; i++) {
     const cont = await callGeminiOnce(
       apiKey,
       `${prompt}\n\nYou already wrote this much, it was cut in middle:\n${text.slice(-1500)}\n\nContinue exactly from where it stopped. Do not repeat. Finish properly with a complete last sentence.`,
-      maxTokens
+      maxTokens,
+      model
     );
     if (!cont.text) break;
     text = text + " " + cont.text;
@@ -334,15 +335,20 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
     let provider = "";
 
     const key1 = (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
-    if (key1) {
-      text = await callGemini(key1, prompt, maxTokens);
-      if (text) provider = "gemini-1";
-    }
-
     const key2 = (process.env.GEMINI_API_KEY_2 || "").trim();
-    if (!text && key2) {
-      text = await callGemini(key2, prompt, maxTokens);
-      if (text) provider = "gemini-2";
+    const geminiChain: [string, string, string][] = [
+      [key1, "gemini-3.5-flash-lite", "gemini-3.5-key1"],
+      [key2, "gemini-3.5-flash-lite", "gemini-3.5-key2"],
+      [key1, "gemini-3.1-flash-lite", "gemini-3.1-key1"],
+      [key2, "gemini-3.1-flash-lite", "gemini-3.1-key2"],
+      [key1, "gemma-4-31b-it", "gemma-key1"],
+      [key2, "gemma-4-31b-it", "gemma-key2"],
+    ];
+    for (const [k, model, name] of geminiChain) {
+      if (text || !k) continue;
+      const limit = model.startsWith("gemma") ? Math.min(maxTokens, 2000) : maxTokens;
+      text = await callGemini(k, prompt, limit, model);
+      if (text) provider = name;
     }
 
     if (!text && process.env.GROQ_API_KEY) {

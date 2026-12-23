@@ -381,6 +381,52 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
       } catch {}
     }
 
+    if (!text && process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID) {
+      try {
+        const c = await fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+            body: JSON.stringify({
+              model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+              messages: [{ role: "user", content: prompt }],
+              max_tokens: maxTokens,
+              temperature: 0.8,
+            }),
+            signal: AbortSignal.timeout(50000),
+          }
+        );
+        if (c.ok) {
+          const cd = await c.json();
+          text = (cd?.choices?.[0]?.message?.content || "").trim();
+          if (text) provider = "cloudflare";
+        }
+      } catch {}
+    }
+
+    if (!text && process.env.COHERE_API_KEY) {
+      try {
+        const co = await fetch("https://api.cohere.com/v2/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.COHERE_API_KEY}` },
+          body: JSON.stringify({
+            model: "command-a-03-2025",
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: maxTokens,
+            temperature: 0.8,
+          }),
+          signal: AbortSignal.timeout(50000),
+        });
+        if (co.ok) {
+          const cod = await co.json();
+          const parts = cod?.message?.content || [];
+          text = parts.map((p: any) => p?.text || "").join("").trim();
+          if (text) provider = "cohere";
+        }
+      } catch {}
+    }
+
     if (!text) {
       return NextResponse.json({ ok: false, error: "EMPTY_AI_RESPONSE" }, { status: 502 });
     }

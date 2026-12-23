@@ -1,4 +1,4 @@
-// src/app/api/image/route.ts - Pollinations + Upstash Redis Image Cache
+// src/app/api/image/route.ts - Cloudflare FLUX + Pollinations fallback + Redis Cache
 import { NextRequest, NextResponse } from "next/server";
 import { redis } from "@/lib/redis";
 
@@ -8,35 +8,78 @@ export const maxDuration = 60;
 
 function cleanPromptText(prompt: string) {
   let p = prompt.slice(0, 500).trim()
-    .replace(/with text|with words|with letters|write .*|text .*|certificate|book page|poster with text/gi, "")
+    .replace(/with text|with words|with letters|certificate|book page|poster with text/gi, "")
     .trim();
-  if (!p) p = "cute cartoon cat in garden";
-  return `${p}, cute, colorful, clear illustration, for kids, no text, no words, no letters, no watermark`;
+  if (!p) p = "a cat in a garden";
+  return `${p}, detailed, clear, high quality, no text, no words, no letters, no watermark`;
 }
 
 function imageKey(cleanPrompt: string) {
   const clean = cleanPrompt.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 100);
-  return `aether:image:${clean}`;
+  return `aether:image:v3:${clean}`;
+}
+
+async function fetchCloudflare(cleanPrompt: string): Promise<ArrayBuffer> {
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  if (!token || !account) throw new Error("cloudflare missing");
+  const r = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ prompt: cleanPrompt, steps: 4 }),
+      signal: AbortSignal.timeout(40000),
+    }
+  );
+  if (!r.ok) throw new Error(`cloudflare ${r.status}`);
+  const data = await r.json();
+  const image = data?.result?.image;
+  if (!image) throw new Error("cloudflare empty");
+  const buf = Buffer.from(image, "base64");
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+}
+
+async function fetchPollinations(cleanPrompt: string): Promise<ArrayBuffer> {
+  const seed = Math.floor(Math.random() * 999999);
+  for (const model of ["flux", "turbo"]) {
+    try {
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=1024&height=1024&seed=${seed}&model=${model}&nologo=true&enhance=false&safe=true`;
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(25000) });
+      if (res.ok) return await res.arrayBuffer();
+    } catch {}
+  }
+  throw new Error("Image generation failed");
 }
 
 async function fetchImage(cleanPrompt: string) {
-  const seed = Math.floor(Math.random() * 999999);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=1024&height=1024&seed=${seed}&model=flux&nologo=true&enhance=false&safe=true`;
-  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
-  if (res.ok) return await res.arrayBuffer();
-  // Fallback to turbo
-  const fallbackUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=1024&height=1024&seed=${seed}&model=turbo&nologo=true&enhance=false&safe=true`;
-  const res2 = await fetch(fallbackUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
-  if (!res2.ok) throw new Error("Image generation failed");
-  return await res2.arrayBuffer();
+  try {
+    return await fetchCloudflare(cleanPrompt);
+  } catch {
+    return await fetchPollinations(cleanPrompt);
+  }
+}
+
+async function getImage(prompt: string) {
+  const cleanPrompt = cleanPromptText(prompt);
+  const key = imageKey(cleanPrompt);
+  try {
+    const cached = (await redis.get(key)) as string | null;
+    if (cached) return { buffer: Buffer.from(cached, "base64"), cache: "redis-hit" };
+  } catch {}
+  const buffer = await fetchImage(cleanPrompt);
+  try {
+    if (buffer.byteLength < 800 * 1024) {
+      await redis.set(key, Buffer.from(buffer).toString("base64"), { ex: 604800 });
+    }
+  } catch {}
+  return { buffer, cache: "miss" };
 }
 
 export async function POST(req: NextRequest) {
   try {
     const { prompt, student } = await req.json().catch(() => ({}));
     if (!prompt || !prompt.trim()) return new Response("No prompt", { status: 400 });
-
-    // Rate Limit - 10 images / min per student
     if (student) {
       try {
         const rateKey = `aether:image:rate:${String(student).toLowerCase().replace(/\s+/g, "_")}`;
@@ -45,32 +88,8 @@ export async function POST(req: NextRequest) {
         if (count > 10) return new Response("Slow down, 1 minute baad phir try karo.", { status: 429 });
       } catch {}
     }
-
-    const cleanPrompt = cleanPromptText(prompt);
-    const key = imageKey(cleanPrompt);
-
-    // 1. Check Redis Cache - Same prompt = Same image, instant
-    try {
-      const cached = (await redis.get(key)) as string | null;
-      if (cached) {
-        const buf = Buffer.from(cached, "base64");
-        return new Response(buf, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Cache": "redis-hit" } });
-      }
-    } catch {}
-
-    // 2. Cache Miss - Generate
-    const buffer = await fetchImage(cleanPrompt);
-
-    // 3. Save to Redis - Base64, TTL 7 days
-    // Only cache if < 800KB to stay under Upstash limit
-    try {
-      if (buffer.byteLength < 800 * 1024) {
-        const b64 = Buffer.from(buffer).toString("base64");
-        await redis.set(key, b64, { ex: 604800 }); // 7 days
-      }
-    } catch {}
-
-    return new Response(buffer, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Cache": "miss" } });
+    const { buffer, cache } = await getImage(prompt);
+    return new Response(buffer as any, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Cache": cache } });
   } catch (e: any) {
     return new Response(e.message || "Image failed", { status: 500 });
   }
@@ -78,27 +97,10 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
-    const url = new URL(req.url);
-    let prompt = url.searchParams.get("prompt") || "cute cartoon cat in garden";
-    const cleanPrompt = cleanPromptText(prompt);
-    const key = imageKey(cleanPrompt);
-
-    try {
-      const cached = (await redis.get(key)) as string | null;
-      if (cached) {
-        const buf = Buffer.from(cached, "base64");
-        return new Response(buf, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Cache": "redis-hit" } });
-      }
-    } catch {}
-
-    const buffer = await fetchImage(cleanPrompt);
-    try {
-      if (buffer.byteLength < 800 * 1024) {
-        await redis.set(key, Buffer.from(buffer).toString("base64"), { ex: 604800 });
-      }
-    } catch {}
-    return new Response(buffer, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Cache": "miss" } });
+    const prompt = req.nextUrl.searchParams.get("prompt") || "a cat in a garden";
+    const { buffer, cache } = await getImage(prompt);
+    return new Response(buffer as any, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Cache": cache } });
   } catch (e: any) {
-    return new Response(e.message, { status: 500 });
+    return new Response(e.message || "Image failed", { status: 500 });
   }
-          }
+}

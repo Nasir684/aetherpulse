@@ -90,6 +90,17 @@ const PRO_FEATURES = [
   { id: "routines", label: "Routines", icon: "🔁" },
 ];
 
+const PANEL_FEATURES = [
+  { id: "panel:shared", label: "Shared Galaxy", icon: "👨‍👩‍👦" },
+  { id: "panel:agents", label: "Agent Network", icon: "🤖" },
+  { id: "panel:interests", label: "Interests", icon: "⭐" },
+  { id: "panel:voice", label: "Realtime Voice", icon: "🎙️" },
+  { id: "panel:video", label: "Slideshow Video", icon: "🎬" },
+  { id: "panel:github", label: "GitHub", icon: "🐙" },
+  { id: "panel:links", label: "Drive/Notion", icon: "🔗" },
+  { id: "panel:local", label: "Local Model", icon: "💻" },
+];
+
 export default function GalaxyPage() {
   const params = useParams();
   const router = useRouter();
@@ -113,6 +124,7 @@ export default function GalaxyPage() {
   const [thinking, setThinking] = useState(false);
   const [incognito, setIncognito] = useState(false);
   const autoSentRef = useRef(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
   const p: any = { student, studentClass, topic, learning };
   const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines("pro").some(isDue);
   const missionDue = isTutor && typeof window !== "undefined" && dueRevisions().length > 0;
@@ -135,6 +147,13 @@ export default function GalaxyPage() {
   useEffect(() => {
     if (!incognito) saveChat(id, messages);
   }, [messages, id, incognito]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+    }, 80);
+    return () => clearTimeout(t);
+  }, [messages, loading, panel, activeFeature]);
 
   const compressImage = (dataUrl: string, cb: (out: string) => void) => {
     const img = new Image();
@@ -281,9 +300,18 @@ export default function GalaxyPage() {
     router.push("/");
   };
 
-  const openFeature = (fid: string) => { setActiveFeature(fid); setShowMenu(false); };
+  const openFeature = (fid: string) => {
+    setShowMenu(false);
+    if (fid.startsWith("panel:")) {
+      setActiveFeature(null);
+      setPanel(fid.replace("panel:", ""));
+      return;
+    }
+    setPanel(null);
+    setActiveFeature(fid);
+  };
   const lastAnswer = [...messages].reverse().find((m) => m.startsWith("Aether:")) || "";
-  const menuFeatures = isTutor ? FEATURES : PRO_FEATURES;
+  const menuFeatures = [...(isTutor ? FEATURES : PRO_FEATURES), ...PANEL_FEATURES];
 
   return (
     <div className="min-h-screen bg-[#080b12] text-white p-4 pb-10">
@@ -294,16 +322,7 @@ export default function GalaxyPage() {
         </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
-        <div className="flex gap-2 flex-wrap mt-2">
-          <button onClick={() => setPanel(panel === "shared" ? null : "shared")} className="text-[11px] bg-violet-600 px-3 py-1.5 rounded-full">👨‍👩‍👦 Shared Galaxy</button>
-          <button onClick={() => setPanel(panel === "agents" ? null : "agents")} className="text-[11px] bg-emerald-600 px-3 py-1.5 rounded-full">🤖 Agent Network</button>
-          <button onClick={() => setPanel(panel === "interests" ? null : "interests")} className="text-[11px] bg-amber-600 px-3 py-1.5 rounded-full">⭐ Interests</button>
-          <button onClick={() => setPanel(panel === "voice" ? null : "voice")} className="text-[11px] bg-pink-600 px-3 py-1.5 rounded-full">🎙️ Voice</button>
-          <button onClick={() => setPanel(panel === "video" ? null : "video")} className="text-[11px] bg-cyan-600 px-3 py-1.5 rounded-full">🎬 Video</button>
-          <button onClick={() => setPanel(panel === "github" ? null : "github")} className="text-[11px] bg-zinc-700 px-3 py-1.5 rounded-full">🐙 GitHub</button>
-          <button onClick={() => setPanel(panel === "links" ? null : "links")} className="text-[11px] bg-blue-600 px-3 py-1.5 rounded-full">🔗 Drive/Notion</button>
-          <button onClick={() => setPanel(panel === "local" ? null : "local")} className="text-[11px] bg-teal-600 px-3 py-1.5 rounded-full">💻 Local Model</button>
-        </div>
+
         {panel === "shared" && <div className="mt-3"><SharedGalaxyPanel galaxyId={id} /></div>}
         {panel === "agents" && <div className="mt-3"><AgentNetworkPanel student={student} /></div>}
         {panel === "interests" && <div className="mt-3"><InterestsPanel /></div>}
@@ -334,6 +353,7 @@ export default function GalaxyPage() {
           ))}
           {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Thinking...</div>}
         </div>
+        <div ref={bottomRef} />
 
         {showCamera && (
           <div className="mt-4">
@@ -441,7 +461,7 @@ export default function GalaxyPage() {
 
       {showMenu && (
         <div className="fixed inset-0 bg-black/60 z-30" onClick={() => setShowMenu(false)}>
-          <div className="absolute bottom-40 left-4 w-[220px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[60vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute bottom-40 left-4 w-[240px] bg-[#1a1d28] border border-white/15 rounded-2xl p-2 max-h-[70vh] overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
             <p className="text-xs text-white/50 px-2 py-1">{isTutor ? "Tools" : "Pro Tools"}</p>
             {menuFeatures.map((f) => (
               <button key={f.id} onClick={() => openFeature(f.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left text-sm">

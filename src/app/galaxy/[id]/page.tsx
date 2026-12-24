@@ -30,7 +30,10 @@ import StudyMission from "@/components/StudyMission";
 import CheckerButton from "@/components/CheckerButton";
 import ProTools from "@/components/ProTools";
 import SharedGalaxyPanel from "@/components/SharedGalaxyPanel";
+import AgentNetworkPanel from "@/components/AgentNetworkPanel";
+import InterestsPanel from "@/components/InterestsPanel";
 import { canEdit } from "@/lib/sharedGalaxy";
+import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
 import { STYLES, THINKING_PROMPT } from "@/lib/styles";
 import { downloadText } from "@/lib/exportFile";
@@ -170,6 +173,7 @@ export default function GalaxyPage() {
     const imageToSend = overrideImage !== undefined ? overrideImage : attachedImage;
     if ((!textToSend.trim() && !imageToSend) || loading) return;
     const rawMsg = textToSend.trim() || "What is in this photo? Explain it and solve it if it is a question.";
+    if (!incognito) learnInterestFromText(rawMsg);
     setMessages((prev) => [...prev, "You: " + rawMsg]);
     setMsg("");
     setAttachedImage(null);
@@ -226,7 +230,7 @@ export default function GalaxyPage() {
         : `LEARNING STAGE: This is guiding reply ${aetherCount + 1} of 3. Ask exactly one guiding question, do not give final definition yet.`;
       const extra = incognito
         ? [STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n")
-        : [loadGalaxyInstruction(id), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", learningStage, STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
+        : [loadGalaxyInstruction(id), interestsPrompt(), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", learningStage, STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
       const instruction = isPro
         ? "You are Aether Pro for adults. User is Nasir Khan, founder and teacher. Never call user Student. Never mention Class 7. No kid tone. Follow the Pro prompt in message exactly. Do not add Sources unless Pro prompt asks for Sources."
         : extra || undefined;
@@ -285,8 +289,14 @@ export default function GalaxyPage() {
         </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
-        <button onClick={() => setPanel(panel === "shared" ? null : "shared")} className="mt-2 text-[11px] bg-violet-600 px-3 py-1.5 rounded-full">👨‍👩‍👦 Shared Galaxy</button>
+        <div className="flex gap-2 flex-wrap mt-2">
+          <button onClick={() => setPanel(panel === "shared" ? null : "shared")} className="text-[11px] bg-violet-600 px-3 py-1.5 rounded-full">👨‍👩‍👦 Shared Galaxy</button>
+          <button onClick={() => setPanel(panel === "agents" ? null : "agents")} className="text-[11px] bg-emerald-600 px-3 py-1.5 rounded-full">🤖 Agent Network</button>
+          <button onClick={() => setPanel(panel === "interests" ? null : "interests")} className="text-[11px] bg-amber-600 px-3 py-1.5 rounded-full">⭐ Interests</button>
+        </div>
         {panel === "shared" && <div className="mt-3"><SharedGalaxyPanel galaxyId={id} /></div>}
+        {panel === "agents" && <div className="mt-3"><AgentNetworkPanel student={student} /></div>}
+        {panel === "interests" && <div className="mt-3"><InterestsPanel /></div>}
 
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}

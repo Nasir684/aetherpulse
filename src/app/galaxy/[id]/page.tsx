@@ -32,6 +32,8 @@ import ProTools from "@/components/ProTools";
 import SharedGalaxyPanel from "@/components/SharedGalaxyPanel";
 import AgentNetworkPanel from "@/components/AgentNetworkPanel";
 import InterestsPanel from "@/components/InterestsPanel";
+import RealtimeVoicePanel from "@/components/RealtimeVoicePanel";
+import SlideshowVideoPanel from "@/components/SlideshowVideoPanel";
 import { canEdit } from "@/lib/sharedGalaxy";
 import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
@@ -293,10 +295,14 @@ export default function GalaxyPage() {
           <button onClick={() => setPanel(panel === "shared" ? null : "shared")} className="text-[11px] bg-violet-600 px-3 py-1.5 rounded-full">👨‍👩‍👦 Shared Galaxy</button>
           <button onClick={() => setPanel(panel === "agents" ? null : "agents")} className="text-[11px] bg-emerald-600 px-3 py-1.5 rounded-full">🤖 Agent Network</button>
           <button onClick={() => setPanel(panel === "interests" ? null : "interests")} className="text-[11px] bg-amber-600 px-3 py-1.5 rounded-full">⭐ Interests</button>
+          <button onClick={() => setPanel(panel === "voice" ? null : "voice")} className="text-[11px] bg-pink-600 px-3 py-1.5 rounded-full">🎙️ Voice</button>
+          <button onClick={() => setPanel(panel === "video" ? null : "video")} className="text-[11px] bg-cyan-600 px-3 py-1.5 rounded-full">🎬 Video</button>
         </div>
         {panel === "shared" && <div className="mt-3"><SharedGalaxyPanel galaxyId={id} /></div>}
         {panel === "agents" && <div className="mt-3"><AgentNetworkPanel student={student} /></div>}
         {panel === "interests" && <div className="mt-3"><InterestsPanel /></div>}
+        {panel === "voice" && <div className="mt-3"><RealtimeVoicePanel lastAnswer={lastAnswer} onSend={(t) => send(t)} /></div>}
+        {panel === "video" && <div className="mt-3"><SlideshowVideoPanel lastAnswer={lastAnswer} /></div>}
 
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}

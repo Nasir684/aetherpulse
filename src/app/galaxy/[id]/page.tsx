@@ -29,6 +29,8 @@ import Routines from "@/components/Routines";
 import StudyMission from "@/components/StudyMission";
 import CheckerButton from "@/components/CheckerButton";
 import ProTools from "@/components/ProTools";
+import SharedGalaxyPanel from "@/components/SharedGalaxyPanel";
+import { canEdit } from "@/lib/sharedGalaxy";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
 import { STYLES, THINKING_PROMPT } from "@/lib/styles";
 import { downloadText } from "@/lib/exportFile";
@@ -114,6 +116,7 @@ export default function GalaxyPage() {
     if (saved.length) setMessages(saved);
     try {
       const q = new URLSearchParams(window.location.search);
+      if (q.get("invite")) setPanel("shared");
       if (isTutor && q.get("parent") === "1") {
         setParentTopic(q.get("topic") || "");
         setActiveFeature("parent");
@@ -159,6 +162,10 @@ export default function GalaxyPage() {
   };
 
   const send = async (overrideText?: string, overrideImage?: string | null) => {
+    if (!canEdit(id)) {
+      setMessages((prev) => [...prev, "Aether: Parent view is read-only. Student can chat from student invite."]);
+      return;
+    }
     const textToSend = overrideText !== undefined ? overrideText : msg;
     const imageToSend = overrideImage !== undefined ? overrideImage : attachedImage;
     if ((!textToSend.trim() && !imageToSend) || loading) return;
@@ -278,6 +285,8 @@ export default function GalaxyPage() {
         </div>
         <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
         <p className="text-xs text-white/60">{student} | {studentClass}</p>
+        <button onClick={() => setPanel(panel === "shared" ? null : "shared")} className="mt-2 text-[11px] bg-violet-600 px-3 py-1.5 rounded-full">👨‍👩‍👦 Shared Galaxy</button>
+        {panel === "shared" && <div className="mt-3"><SharedGalaxyPanel galaxyId={id} /></div>}
 
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}

@@ -36,6 +36,7 @@ import RealtimeVoicePanel from "@/components/RealtimeVoicePanel";
 import SlideshowVideoPanel from "@/components/SlideshowVideoPanel";
 import GithubPanel from "@/components/GithubPanel";
 import PublicLinkPanel from "@/components/PublicLinkPanel";
+import LocalModelPanel from "@/components/LocalModelPanel";
 import { canEdit } from "@/lib/sharedGalaxy";
 import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
@@ -301,6 +302,7 @@ export default function GalaxyPage() {
           <button onClick={() => setPanel(panel === "video" ? null : "video")} className="text-[11px] bg-cyan-600 px-3 py-1.5 rounded-full">🎬 Video</button>
           <button onClick={() => setPanel(panel === "github" ? null : "github")} className="text-[11px] bg-zinc-700 px-3 py-1.5 rounded-full">🐙 GitHub</button>
           <button onClick={() => setPanel(panel === "links" ? null : "links")} className="text-[11px] bg-blue-600 px-3 py-1.5 rounded-full">🔗 Drive/Notion</button>
+          <button onClick={() => setPanel(panel === "local" ? null : "local")} className="text-[11px] bg-teal-600 px-3 py-1.5 rounded-full">💻 Local Model</button>
         </div>
         {panel === "shared" && <div className="mt-3"><SharedGalaxyPanel galaxyId={id} /></div>}
         {panel === "agents" && <div className="mt-3"><AgentNetworkPanel student={student} /></div>}
@@ -309,6 +311,7 @@ export default function GalaxyPage() {
         {panel === "video" && <div className="mt-3"><SlideshowVideoPanel lastAnswer={lastAnswer} /></div>}
         {panel === "github" && <div className="mt-3"><GithubPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "links" && <div className="mt-3"><PublicLinkPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
+        {panel === "local" && <div className="mt-3"><LocalModelPanel /></div>}
 
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}

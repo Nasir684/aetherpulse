@@ -9,39 +9,35 @@ import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
 
 function SeoSection() {
   return (
-    <section className="max-w-2xl mx-auto w-full mt-12 border-t border-white/10 pt-8 pb-4">
-      <h2 className="text-lg font-semibold">AI Tutor for Students in Pakistan</h2>
-      <p className="text-sm text-white/60 mt-2 leading-relaxed">
-        AetherPulse is a free AI tutor for school students. Ask a question, attach a photo of your textbook page,
-        and get a simple step by step explanation in English, Urdu or Pashto. Practice with flashcards, MCQ exams,
-        voice quizzes and a daily revision mission that remembers your weak topics.
-      </p>
-      <div className="flex gap-2 mt-4 flex-wrap">
-        <Link href="/galaxy/tutor" className="text-xs bg-violet-600 px-4 py-2 rounded-full font-medium">Open AI Tutor</Link>
-        <Link href="/galaxy/tutor?parent=1" className="text-xs bg-emerald-600 px-4 py-2 rounded-full font-medium">Parent Homework Help</Link>
-        <Link href="/about" className="text-xs bg-white/10 px-4 py-2 rounded-full">About AetherPulse</Link>
+    <footer className="max-w-2xl mx-auto w-full mt-10 border-t border-white/10 pt-4 pb-2">
+      <div className="sr-only">
+        <h2>AI Tutor for Students in Pakistan</h2>
+        <p>
+          AetherPulse is a free AI tutor for school students. Ask a question, attach a photo of your textbook page,
+          and get a simple step by step explanation in English, Urdu or Pashto. Practice with flashcards, MCQ exams,
+          voice quizzes and a daily revision mission that remembers your weak topics.
+        </p>
+        <h3>Homework help for parents</h3>
+        <p>
+          Parents can send a photo of the homework page and AetherPulse explains how to teach that topic at home,
+          with daily life examples, questions to ask the child, and a 10 minute plan. Progress reports show weak
+          topics, streaks and revision due, and can be shared on WhatsApp.
+        </p>
+        <h3>Learn by asking, not copying</h3>
+        <p>
+          Learning Mode gives hints first and asks guiding questions, so students understand fractions, science,
+          English grammar and maths concepts instead of copying direct answers.
+        </p>
       </div>
-
-      <h3 className="text-sm font-semibold mt-8">Homework help for parents</h3>
-      <p className="text-sm text-white/60 mt-1 leading-relaxed">
-        Parents can send a photo of the homework page and AetherPulse explains how to teach that topic at home,
-        with daily life examples, questions to ask the child, and a 10 minute plan. Progress reports show weak
-        topics, streaks and revision due, and can be shared on WhatsApp.
-      </p>
-
-      <h3 className="text-sm font-semibold mt-6">Learn by asking, not copying</h3>
-      <p className="text-sm text-white/60 mt-1 leading-relaxed">
-        Learning Mode gives hints first and asks guiding questions, so students understand fractions, science,
-        English grammar and maths concepts instead of copying direct answers.
-      </p>
-
-      <nav className="flex gap-4 mt-8 text-xs text-white/50 flex-wrap">
+      <nav className="flex gap-4 text-xs text-white/50 flex-wrap justify-center">
+        <Link href="/galaxy/tutor">AI Tutor</Link>
+        <Link href="/galaxy/tutor?parent=1">Parent Help</Link>
         <Link href="/about">About</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
       </nav>
-    </section>
+    </footer>
   );
 }
 

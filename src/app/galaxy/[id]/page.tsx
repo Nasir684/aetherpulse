@@ -310,7 +310,7 @@ export default function GalaxyPage() {
     setPanel(null);
     setActiveFeature(fid);
   };
-  const lastAnswer = [...messages].reverse().find((m) => m.startsWith("Aether:")) || "";
+  const lastAnswer = [...messages].reverse().find((m) => !m.startsWith("You:") && !m.startsWith("Image:"))?.replace(/^[^:\n]{2,30}:\s*/, "") || "";
   const menuFeatures = [...(isTutor ? FEATURES : PRO_FEATURES), ...PANEL_FEATURES];
 
   return (

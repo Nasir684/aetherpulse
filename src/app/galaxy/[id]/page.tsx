@@ -198,6 +198,11 @@ export default function GalaxyPage() {
     const imageToSend = overrideImage !== undefined ? overrideImage : attachedImage;
     if ((!textToSend.trim() && !imageToSend) || loading) return;
     const rawMsg = textToSend.trim() || "What is in this photo? Explain it and solve it if it is a question.";
+    if (!isTutor && !isBlackHoleGalaxy && !imageToSend && isBlackHole(rawMsg)) {
+      try { localStorage.setItem("aether_pending_blackhole", rawMsg); } catch {}
+      router.push("/galaxy/blackhole");
+      return;
+    }
     if (!incognito) learnInterestFromText(rawMsg);
     setMessages((prev) => [...prev, "You: " + rawMsg]);
     setMsg("");
@@ -321,7 +326,8 @@ export default function GalaxyPage() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
           <Link href="/" className="text-sm text-white/50">Back</Link>
-          {!isTutor && !isBlackHoleGalaxy && <button onClick={deleteGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
+          <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); } }} className="ml-auto text-[11px] bg-white/10 px-2 py-1 rounded-full">New Chat</button>
+          {!isTutor && !isBlackHoleGalaxy && <button onClick={deleteGalaxy} className="text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
         </div>
         <h1 className="text-xl font-bold mt-2">{isBlackHoleGalaxy ? "🕳️ Black Hole - Truth Mode" : `Galaxy: ${id}`}</h1>
         <p className="text-xs text-white/60">{isBlackHoleGalaxy ? "Every answer: claims, confidence, counter-view, unknown, next step." : `${student} | ${studentClass}`}</p>

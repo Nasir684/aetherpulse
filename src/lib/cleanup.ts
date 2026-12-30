@@ -1,6 +1,6 @@
 // src/lib/cleanup.ts - Auto-clean for Parents Section
 
-const CORE_IDS = ["tutor", "research", "news", "personal", "learning"];
+const CORE_IDS = ["blackhole", "tutor", "research", "news", "personal", "learning"];
 
 const JUNK_TEST = [
   "what", "remember", "current", "data", "file", "link",
@@ -62,9 +62,10 @@ export function cleanGalaxies(galaxies: any[]) {
   const active = cleaned.filter(g => !isArchived(g));
   const archived = cleaned.filter(g => isArchived(g));
 
+  const pin = (g: any) => g.id === "blackhole" ? 0 : g.id === "tutor" ? 1 : isCore(g) ? 2 : 3;
   active.sort((a, b) => {
-    const coreDiff = Number(isCore(b)) - Number(isCore(a));
-    if (coreDiff !== 0) return coreDiff;
+    const pinDiff = pin(a) - pin(b);
+    if (pinDiff !== 0) return pinDiff;
     return (b.lastActive || 0) - (a.lastActive || 0);
   });
 

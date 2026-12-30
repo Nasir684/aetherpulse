@@ -34,44 +34,44 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
 
   return (
     <main className="min-h-screen bg-[#080b12] text-white">
-      <div className="max-w-2xl mx-auto px-4 py-10">
-        <Link href="/" className="text-sm text-white/50">← AetherPulse</Link>
+      <div className="max-w-2xl mx-auto px-5 py-10">
+        <Link href="/" className="text-base text-white/50">← AetherPulse</Link>
 
-        <p className="text-5xl mt-8">{f.icon}</p>
-        <h1 className="text-3xl font-bold mt-4 leading-tight">{f.title}</h1>
-        <p className="text-lg text-white/70 mt-3">{f.tagline}</p>
-        <p className="text-base text-white/80 mt-5 leading-relaxed">{f.description}</p>
+        <p className="text-6xl mt-10">{f.icon}</p>
+        <h1 className="text-4xl font-bold mt-5 leading-tight">{f.title}</h1>
+        <p className="text-xl text-white/70 mt-4 leading-relaxed">{f.tagline}</p>
+        <p className="text-lg text-white/85 mt-6 leading-8">{f.description}</p>
 
-        <ul className="mt-6 space-y-2">
+        <ul className="mt-8 space-y-3">
           {f.bullets.map((b) => (
-            <li key={b} className="flex gap-2 text-sm text-white/80">
+            <li key={b} className="flex gap-3 text-base text-white/85 leading-7">
               <span className="text-emerald-400">✓</span><span>{b}</span>
             </li>
           ))}
         </ul>
 
-        <div className="mt-8 bg-white/5 border border-white/10 rounded-2xl p-4">
-          <p className="text-xs text-white/50">Try asking this</p>
-          <p className="text-sm mt-1">“{f.example}”</p>
+        <div className="mt-10 bg-white/5 border border-white/10 rounded-2xl p-5">
+          <p className="text-sm text-white/50">Try asking this</p>
+          <p className="text-base mt-2 leading-7">“{f.example}”</p>
         </div>
 
-        <Link href={f.target} className="inline-block mt-8 bg-white text-black px-8 py-3.5 rounded-full font-bold text-sm">
+        <Link href={f.target} className="inline-block mt-10 bg-white text-black px-8 py-4 rounded-full font-bold text-base">
           Open {f.title.split(":")[0]} →
         </Link>
-        <p className="text-xs text-white/40 mt-3">Free. No sign up. Works in English, Urdu and Roman Urdu.</p>
+        <p className="text-sm text-white/40 mt-4">Free. No sign up. Works in English, Urdu and Roman Urdu.</p>
 
-        <h2 className="text-lg font-semibold mt-12">More features</h2>
-        <div className="grid grid-cols-2 gap-3 mt-4">
+        <h2 className="text-2xl font-semibold mt-14">More features</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
           {related.map((r) => (
-            <Link key={r.slug} href={`/features/${r.slug}`} className="bg-white/5 border border-white/10 rounded-2xl p-4 hover:bg-white/10">
-              <p className="text-2xl">{r.icon}</p>
-              <p className="text-sm font-medium mt-2">{r.title}</p>
-              <p className="text-xs text-white/50 mt-1">{r.tagline}</p>
+            <Link key={r.slug} href={`/features/${r.slug}`} className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:bg-white/10">
+              <p className="text-3xl">{r.icon}</p>
+              <p className="text-base font-medium mt-3 leading-6">{r.title}</p>
+              <p className="text-sm text-white/50 mt-2 leading-6">{r.tagline}</p>
             </Link>
           ))}
         </div>
 
-        <footer className="mt-12 border-t border-white/10 pt-4 flex gap-4 text-xs text-white/50 flex-wrap">
+        <footer className="mt-14 border-t border-white/10 pt-5 flex gap-5 text-sm text-white/50 flex-wrap">
           <Link href="/features">All Features</Link>
           <Link href="/about">About</Link>
           <Link href="/contact">Contact</Link>

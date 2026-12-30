@@ -106,6 +106,7 @@ export default function GalaxyPage() {
   const router = useRouter();
   const id = params.id as string;
   const isTutor = id === "tutor";
+  const isBlackHoleGalaxy = id === "blackhole";
   const [msg, setMsg] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
   const [teach, setTeach] = useState(false);
@@ -204,25 +205,25 @@ export default function GalaxyPage() {
     setLoading(true);
     if (!incognito) trackActivity();
     try {
-      if (!isTutor && !imageToSend && isMemorySave(rawMsg)) {
+      if (!isTutor && !isBlackHoleGalaxy && !imageToSend && isMemorySave(rawMsg)) {
         saveMemoryPro(rawMsg);
         setMessages((prev) => [...prev, "Memory Pro: Saved."]);
         setLoading(false);
         return;
       }
-      if (!isTutor && !imageToSend && isReminder(rawMsg)) {
+      if (!isTutor && !isBlackHoleGalaxy && !imageToSend && isReminder(rawMsg)) {
         saveReminderPro(rawMsg);
         setMessages((prev) => [...prev, "Tasks Pro: Saved."]);
         setLoading(false);
         return;
       }
-      if (imageToSend && isImageEdit(rawMsg)) {
+      if (!isBlackHoleGalaxy && imageToSend && isImageEdit(rawMsg)) {
         const result = await editImage(rawMsg, imageToSend);
         setMessages((prev) => [...prev, result.startsWith("/") ? "Image: " + result : "Aether: " + result]);
         setLoading(false);
         return;
       }
-      if (!imageToSend && isImageCreate(rawMsg)) {
+      if (!isBlackHoleGalaxy && !imageToSend && isImageCreate(rawMsg)) {
         const result = await createImage(rawMsg);
         setMessages((prev) => [...prev, "Image: " + result]);
         setLoading(false);
@@ -232,7 +233,8 @@ export default function GalaxyPage() {
       let userMsg = rawMsg;
       let label = "Aether: ";
       if (!isTutor && !imageToSend) {
-        if (isImageEdit(rawMsg)) { mode = "pro-image-edit"; userMsg = imageEditPrompt(rawMsg); label = "Image Edit Pro:\n"; }
+        if (isBlackHoleGalaxy) { mode = "black-hole"; userMsg = blackHolePrompt(rawMsg); label = "Black Hole:\n"; }
+        else if (isImageEdit(rawMsg)) { mode = "pro-image-edit"; userMsg = imageEditPrompt(rawMsg); label = "Image Edit Pro:\n"; }
         else if (isDataAnalysis(rawMsg)) { mode = "pro-data"; userMsg = dataAnalysisPrompt(rawMsg, rawMsg); label = "Data Analysis:\n"; }
         else if (isFileAnalysis(rawMsg)) { mode = "pro-file"; userMsg = fileAnalysisPrompt(rawMsg, rawMsg); label = "File Analysis:\n"; }
         else if (isLinkSummary(rawMsg)) { mode = "pro-link"; userMsg = linkSummaryPrompt(extractUrl(rawMsg), rawMsg); label = "Link Summary:\n"; }
@@ -291,6 +293,7 @@ export default function GalaxyPage() {
   }, [id]);
 
   const deleteGalaxy = () => {
+    if (isBlackHoleGalaxy || isTutor) return;
     if (!confirm("Delete this Galaxy?")) return;
     try {
       const saved = JSON.parse(localStorage.getItem("galaxies") || "[]");
@@ -318,10 +321,10 @@ export default function GalaxyPage() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
           <Link href="/" className="text-sm text-white/50">Back</Link>
-          {!isTutor && <button onClick={deleteGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
+          {!isTutor && !isBlackHoleGalaxy && <button onClick={deleteGalaxy} className="ml-auto text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
         </div>
-        <h1 className="text-xl font-bold mt-2">Galaxy: {id}</h1>
-        <p className="text-xs text-white/60">{student} | {studentClass}</p>
+        <h1 className="text-xl font-bold mt-2">{isBlackHoleGalaxy ? "🕳️ Black Hole - Truth Mode" : `Galaxy: ${id}`}</h1>
+        <p className="text-xs text-white/60">{isBlackHoleGalaxy ? "Every answer: claims, confidence, counter-view, unknown, next step." : `${student} | ${studentClass}`}</p>
 
         {panel === "shared" && <div className="mt-3"><SharedGalaxyPanel galaxyId={id} /></div>}
         {panel === "agents" && <div className="mt-3"><AgentNetworkPanel student={student} /></div>}
@@ -333,7 +336,7 @@ export default function GalaxyPage() {
         {panel === "local" && <div className="mt-3"><LocalModelPanel /></div>}
 
         <div className="space-y-2 min-h-[200px] mt-4">
-          {messages.length === 0 && <p className="text-white/40 text-sm">No messages yet.</p>}
+          {messages.length === 0 && <p className="text-white/40 text-sm">{isBlackHoleGalaxy ? "Paste any claim, headline or decision. Black Hole will pressure it for truth." : "No messages yet."}</p>}
           {messages.map((m, i) => (
             <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">
               {m.startsWith("Image: ") ? (
@@ -342,7 +345,7 @@ export default function GalaxyPage() {
                   <img src={m.replace("Image: ", "").trim()} alt="Created" className="w-full rounded-xl" />
                 </div>
               ) : m.replace(/\*\*/g, "")}
-              {m.startsWith("Aether:") && (
+              {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && (
                 <div className="flex gap-2 mt-2 items-center flex-wrap">
                   <ReadAloudButton text={m} />
                   <MessageActions text={m} />
@@ -369,7 +372,7 @@ export default function GalaxyPage() {
         )}
 
         <div className="mt-4">
-          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask anything... Write your full question here." rows={4} className="w-full bg-white/10 rounded-2xl px-4 py-3 text-sm outline-none resize-y min-h-[104px] max-h-[220px] leading-relaxed" />
+          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder={isBlackHoleGalaxy ? "Paste a claim to pressure for truth..." : "Ask anything... Write your full question here."} rows={4} className="w-full bg-white/10 rounded-2xl px-4 py-3 text-sm outline-none resize-y min-h-[104px] max-h-[220px] leading-relaxed" />
           <div className="flex gap-2 mt-2 items-center">
             <button onClick={() => setShowMenu(!showMenu)} className="relative bg-violet-600 w-11 h-11 rounded-full text-xl shrink-0" title="Tools">
               {showMenu ? "X" : "+"}

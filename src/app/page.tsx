@@ -6,38 +6,25 @@ import { useAether } from "@/store/useAether";
 import ChatInput from "@/components/ChatInput";
 import { cleanGalaxies } from "@/lib/cleanup";
 import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
+import { FEATURES } from "@/lib/features";
 
 function SeoSection() {
   return (
-    <footer className="max-w-2xl mx-auto w-full mt-10 border-t border-white/10 pt-6 pb-2">
-      <div className="text-white/60">
-        <h2 className="text-base font-semibold text-white/80">AI Tutor for Students in Pakistan</h2>
-        <p className="text-sm leading-6 mt-2">
-          AetherPulse is a free AI tutor for school students. Ask a question, attach a photo of your textbook page,
-          and get a simple step by step explanation in English, Urdu or Pashto. Practice with{" "}
-          <Link href="/features/flashcards" className="text-sky-400 underline underline-offset-4">flashcards</Link>,{" "}
-          <Link href="/features/mcq-exam" className="text-sky-400 underline underline-offset-4">MCQ exams</Link>,
-          voice quizzes and a daily revision mission that remembers your weak topics.
-        </p>
-        <h3 className="text-base font-semibold text-white/80 mt-5">Homework help for parents</h3>
-        <p className="text-sm leading-6 mt-2">
-          Parents can send a photo of the homework page and AetherPulse explains how to teach that topic at home,
-          with daily life examples, questions to ask the child, and a 10 minute plan. Progress reports show weak
-          topics, streaks and revision due, and can be shared on WhatsApp.
-        </p>
-        <h3 className="text-base font-semibold text-white/80 mt-5">Check facts with Black Hole</h3>
-        <p className="text-sm leading-6 mt-2">
-          Got a WhatsApp forward and not sure if it is true?{" "}
-          <Link href="/features/black-hole" className="text-sky-400 underline underline-offset-4">Black Hole</Link>{" "}
-          checks the claim against real sources and tells you what is true, what is false, and what is missing.
-          See <Link href="/features" className="text-sky-400 underline underline-offset-4">all AetherPulse features</Link>.
-        </p>
+    <footer className="max-w-2xl mx-auto w-full mt-16 border-t border-white/10 pt-6 pb-2">
+      <h2 className="text-sm font-semibold text-white/70">Free AI tools for students and parents in Pakistan</h2>
+      <p className="text-xs leading-5 text-white/50 mt-2">
+        AetherPulse helps with homework, exam practice and checking WhatsApp forwards, in English, Urdu and Roman Urdu.
+        Tap any tool to see how it works.
+      </p>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 mt-5">
+        {FEATURES.map((f: any) => (
+          <Link key={f.slug} href={`/features/${f.slug}`} className="text-sm text-sky-400 underline underline-offset-4 leading-5">
+            {f.icon} {f.title}
+          </Link>
+        ))}
       </div>
-      <nav className="flex gap-4 text-xs text-white/50 flex-wrap justify-center mt-6">
+      <nav className="flex gap-4 text-xs text-white/40 flex-wrap justify-center mt-7">
         <Link href="/features">Features</Link>
-        <Link href="/features/black-hole">Black Hole</Link>
-        <Link href="/galaxy/tutor">AI Tutor</Link>
-        <Link href="/galaxy/tutor?parent=1">Parent Help</Link>
         <Link href="/about">About</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/privacy">Privacy</Link>
@@ -87,29 +74,24 @@ export default function Home() {
   const routeGalaxy = (text: string): string => {
     const t = text.toLowerCase();
     const has = (...words: string[]) => words.some(w => t.includes(w));
-
     if (has("homework", "class ", "school", "diary", "test", "quiz", "exam", "mcq",
       "math", "maths", "fraction", "algebra", "geometry", "photosynthesis",
       "science", "urdu", "english grammar", "essay", "mazmoon", "kahani",
       "story", "poem", "nishaal", "bacha", "bachi", "teacher", "ustad",
       "sabaq", "chapter", "exercise", "sawal jawab", "table of", "pahara"))
       return "tutor";
-
     if (has("news", "khabar", "weather", "mausam", "barish", "latest", "today",
       "aaj", "kal kya", "election", "cricket", "match", "score", "price of gold",
       "dollar rate", "petrol", "headline", "sach hai", "is this true"))
       return "news";
-
     if (has("mera", "meri", "mujhe", "should i", "decision", "faisla",
       "job", "naukri", "paisa", "business", "shadi", "family", "ghar",
       "health", "sehat", "bemari", "dawa", "doctor", "plan for me"))
       return "personal";
-
     if (has("research", "compare", "difference", "farq", "why does", "kyun hota",
       "history", "tareekh", "proof", "evidence", "sabot", "deep", "analyze",
       "nobel", "discovery", "invent", "universe", "black hole"))
       return "research";
-
     return "learning";
   };
 
@@ -157,57 +139,72 @@ export default function Home() {
     setShowCreate(false);
   };
 
+  const chips = [
+    { label: "📚 Homework help", href: "/galaxy/tutor" },
+    { label: "🕳️ Check a forward", href: "/features/black-hole" },
+    { label: "👨‍👩‍👧 Parent help", href: "/galaxy/tutor?parent=1" },
+    { label: "✨ All tools", href: "/features" },
+  ];
+
   return (
     <div className="min-h-screen bg-[#080b12] text-white select-text flex flex-col">
       <style>{`
         @keyframes twinkle { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.6; transform:scale(0.92); } }
         .galaxy-star { animation: twinkle 2.8s ease-in-out infinite; }
       `}</style>
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 flex-1 flex flex-col">
-        <header className="pt-6 sm:pt-10 pb-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src="/icon-512.png" alt="AetherPulse" className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover" />
-            <h1 className="text-xl sm:text-2xl font-semibold">AetherPulse</h1>
-          </div>
-          <nav className="flex items-center gap-3 text-xs text-white/60">
-            <Link href="/features" className="hover:text-white">Features</Link>
-            <Link href="/galaxy/tutor" className="hover:text-white">AI Tutor</Link>
-            <Link href="/about" className="hover:text-white">About</Link>
-            {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">Install</button>}
-          </nav>
-        </header>
 
-        <div className="flex-1 flex flex-col justify-center py-8">
-          <div className="max-w-2xl mx-auto w-full">
-            <h2 className="text-center text-2xl sm:text-3xl font-semibold mb-1">What do you want to learn?</h2>
-            <p className="text-center text-sm text-white/50 mb-5">Ask anything, or attach a photo of your book.</p>
+      <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <img src="/icon-512.png" alt="AetherPulse" className="w-8 h-8 rounded-full object-cover" />
+          <h1 className="text-base font-semibold whitespace-nowrap">AetherPulse</h1>
+        </div>
+        <nav className="flex items-center gap-4 text-sm text-white/60 whitespace-nowrap">
+          <Link href="/features" className="hover:text-white">Features</Link>
+          {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-1.5 rounded-full text-sm font-medium">Install</button>}
+        </nav>
+      </header>
+
+      <main className="w-full max-w-2xl mx-auto px-4 flex-1 flex flex-col">
+        <div className="pt-[14vh] sm:pt-[18vh]">
+          <h2 className="text-center text-3xl sm:text-4xl font-semibold leading-tight">
+            What do you want<br className="sm:hidden" /> to learn?
+          </h2>
+          <p className="text-center text-sm text-white/40 mt-3">
+            English, Urdu or Roman Urdu. Photo bhi bhej sakte ho.
+          </p>
+          <div className="mt-7">
             <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={handleFile} />
-            {pendingImage && (
-              <div className="mt-3 relative w-24 h-24">
-                <img src={pendingImage} alt="Attached" className="w-24 h-24 object-cover rounded-xl border border-white/20" />
-                <button onClick={() => { setPendingImage(null); setQuickText((p) => p.replace(" [Photo attached]", "").replace("[Photo attached]", "")); }} className="absolute -top-2 -right-2 bg-red-600 w-6 h-6 rounded-full text-xs">X</button>
-              </div>
-            )}
           </div>
+          {pendingImage && (
+            <div className="mt-3 relative w-24 h-24">
+              <img src={pendingImage} alt="Attached" className="w-24 h-24 object-cover rounded-xl border border-white/20" />
+              <button onClick={() => { setPendingImage(null); setQuickText((p) => p.replace(" [Photo attached]", "").replace("[Photo attached]", "")); }} className="absolute -top-2 -right-2 bg-red-600 w-6 h-6 rounded-full text-xs">X</button>
+            </div>
+          )}
+          <div className="flex flex-wrap justify-center gap-2 mt-5">
+            {chips.map((c) => (
+              <Link key={c.href + c.label} href={c.href} className="text-sm text-white/70 border border-white/10 bg-white/5 hover:bg-white/10 rounded-full px-4 py-2">
+                {c.label}
+              </Link>
+            ))}
+          </div>
+        </div>
 
-          {!hydrated && <p className="text-center text-white/40 text-xs py-6">Loading your galaxies...</p>}
-
-          {hydrated && (
-          <div className="max-w-2xl mx-auto w-full mt-10">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-white/50">Galaxies ({cleanActiveGalaxies.length})</p>
+        {hydrated && cleanActiveGalaxies.length > 0 && (
+          <div className="mt-14">
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs tracking-wide text-white/40">YOUR GALAXIES</p>
               {archivedGalaxies.length > 0 && (
-                <button onClick={() => setShowArchived(!showArchived)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full">
-                  {showArchived ? "Hide Archived" : `Archived (${archivedGalaxies.length})`}
+                <button onClick={() => setShowArchived(!showArchived)} className="text-[11px] text-white/40 hover:text-white">
+                  {showArchived ? "Hide archived" : `Archived (${archivedGalaxies.length})`}
                 </button>
               )}
             </div>
-
-            <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2">
+            <div className="grid grid-cols-5 sm:grid-cols-6 gap-x-2 gap-y-4">
               {cleanActiveGalaxies.map((g, i) => {
-                const msgs = messages.filter(m=>m.galaxyId===g.id);
+                const msgs = messages.filter(m => m.galaxyId === g.id);
                 const color = g.color || "#7c3aed";
-                const size = Math.min(26 + msgs.length * 1, 36);
+                const size = Math.min(28 + msgs.length * 1, 38);
                 const isActive = activeTooltip === g.id;
                 return (
                   <div key={g.id} className="relative flex flex-col items-center min-w-0">
@@ -220,7 +217,7 @@ export default function Home() {
                     >
                       <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 aspect-square" style={{ width: size, height: size, // @ts-ignore
                         "--glow": color, animationDelay: `${(i % 5) * 0.4}s`, background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${color} 35%, #080b12 78%)`, border: `1px solid ${color}99`, fontSize: size * 0.45 }}>{g.icon}</div>
-                      <div className="text-[8px] sm:text-[9px] text-white/50 mt-1.5 text-center truncate w-full px-0.5 leading-none">{g.name.split(" ")[0]}</div>
+                      <div className="text-[9px] text-white/50 mt-1.5 text-center truncate w-full px-0.5 leading-none">{g.name.split(" ")[0]}</div>
                     </Link>
                     {isActive && (
                       <div className="absolute left-1/2 -translate-x-1/2 -top-1 -translate-y-full z-30 w-[132px] bg-[#1a1d28] border border-white/15 rounded-lg overflow-hidden shadow-xl pointer-events-none">
@@ -235,28 +232,23 @@ export default function Home() {
                 );
               })}
             </div>
-
             {showArchived && archivedGalaxies.length > 0 && (
-              <div className="mt-4 border-t border-white/10 pt-3">
-                <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4 py-2 opacity-50">
-                  {archivedGalaxies.map((g) => (
-                    <Link key={g.id} href={`/galaxy/${g.id}`} className="flex flex-col items-center min-w-0">
-                      <div className="rounded-full flex items-center justify-center aspect-square w-[28px] h-[28px] text-sm" style={{ background: "#222", border: "1px solid #444" }}>{g.icon}</div>
-                      <div className="text-[8px] text-white/40 mt-1 text-center truncate w-full">{g.name.split(" ")[0]}</div>
-                    </Link>
-                  ))}
-                </div>
+              <div className="mt-4 border-t border-white/10 pt-3 grid grid-cols-5 sm:grid-cols-6 gap-x-2 gap-y-4 opacity-50">
+                {archivedGalaxies.map((g) => (
+                  <Link key={g.id} href={`/galaxy/${g.id}`} className="flex flex-col items-center min-w-0">
+                    <div className="rounded-full flex items-center justify-center aspect-square w-[28px] h-[28px] text-sm" style={{ background: "#222", border: "1px solid #444" }}>{g.icon}</div>
+                    <div className="text-[8px] text-white/40 mt-1 text-center truncate w-full">{g.name.split(" ")[0]}</div>
+                  </Link>
+                ))}
               </div>
             )}
-            {cleanActiveGalaxies.length === 0 && <p className="text-center text-white/40 text-xs py-6">No galaxies yet.</p>}
           </div>
-          )}
+        )}
 
-          <SeoSection />
-        </div>
-      </div>
+        <SeoSection />
+      </main>
 
-      <button onClick={() => setShowCreate(true)} className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-white text-black text-2xl shadow-xl z-40 flex items-center justify-center" title="New Galaxy">🌌</button>
+      <button onClick={() => setShowCreate(true)} className="fixed bottom-6 right-6 w-12 h-12 rounded-full bg-white/10 border border-white/15 text-xl shadow-xl z-40 flex items-center justify-center" title="New Galaxy">🌌</button>
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4" onClick={() => setShowCreate(false)}>

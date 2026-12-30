@@ -1,5 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { FEATURES } from "@/lib/features";
+
+export const metadata: Metadata = {
+  title: "All Features | AetherPulse",
+  description: "AI tutor for students, Black Hole fact checker, deep research, flashcards, MCQ exams and more. Free, no sign up, in English, Urdu and Roman Urdu.",
+  alternates: { canonical: "https://aetherpulse.wanalab.org/features" },
+  openGraph: {
+    title: "All Features | AetherPulse",
+    description: "AI tutor, fact checker, deep research, flashcards and MCQ exams. Free, no sign up.",
+    url: "https://aetherpulse.wanalab.org/features",
+    siteName: "AetherPulse",
+    type: "website",
+  },
+};
 
 export default function FeaturesPage() {
   return (

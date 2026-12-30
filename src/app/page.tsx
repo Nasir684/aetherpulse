@@ -9,27 +9,33 @@ import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
 
 function SeoSection() {
   return (
-    <footer className="max-w-2xl mx-auto w-full mt-10 border-t border-white/10 pt-4 pb-2">
-      <div className="sr-only">
-        <h2>AI Tutor for Students in Pakistan</h2>
-        <p>
+    <footer className="max-w-2xl mx-auto w-full mt-10 border-t border-white/10 pt-6 pb-2">
+      <div className="text-white/60">
+        <h2 className="text-base font-semibold text-white/80">AI Tutor for Students in Pakistan</h2>
+        <p className="text-sm leading-6 mt-2">
           AetherPulse is a free AI tutor for school students. Ask a question, attach a photo of your textbook page,
-          and get a simple step by step explanation in English, Urdu or Pashto. Practice with flashcards, MCQ exams,
+          and get a simple step by step explanation in English, Urdu or Pashto. Practice with{" "}
+          <Link href="/features/flashcards" className="text-sky-400 underline underline-offset-4">flashcards</Link>,{" "}
+          <Link href="/features/mcq-exam" className="text-sky-400 underline underline-offset-4">MCQ exams</Link>,
           voice quizzes and a daily revision mission that remembers your weak topics.
         </p>
-        <h3>Homework help for parents</h3>
-        <p>
+        <h3 className="text-base font-semibold text-white/80 mt-5">Homework help for parents</h3>
+        <p className="text-sm leading-6 mt-2">
           Parents can send a photo of the homework page and AetherPulse explains how to teach that topic at home,
           with daily life examples, questions to ask the child, and a 10 minute plan. Progress reports show weak
           topics, streaks and revision due, and can be shared on WhatsApp.
         </p>
-        <h3>Learn by asking, not copying</h3>
-        <p>
-          Learning Mode gives hints first and asks guiding questions, so students understand fractions, science,
-          English grammar and maths concepts instead of copying direct answers.
+        <h3 className="text-base font-semibold text-white/80 mt-5">Check facts with Black Hole</h3>
+        <p className="text-sm leading-6 mt-2">
+          Got a WhatsApp forward and not sure if it is true?{" "}
+          <Link href="/features/black-hole" className="text-sky-400 underline underline-offset-4">Black Hole</Link>{" "}
+          checks the claim against real sources and tells you what is true, what is false, and what is missing.
+          See <Link href="/features" className="text-sky-400 underline underline-offset-4">all AetherPulse features</Link>.
         </p>
       </div>
-      <nav className="flex gap-4 text-xs text-white/50 flex-wrap justify-center">
+      <nav className="flex gap-4 text-xs text-white/50 flex-wrap justify-center mt-6">
+        <Link href="/features">Features</Link>
+        <Link href="/features/black-hole">Black Hole</Link>
         <Link href="/galaxy/tutor">AI Tutor</Link>
         <Link href="/galaxy/tutor?parent=1">Parent Help</Link>
         <Link href="/about">About</Link>
@@ -164,6 +170,7 @@ export default function Home() {
             <h1 className="text-xl sm:text-2xl font-semibold">AetherPulse</h1>
           </div>
           <nav className="flex items-center gap-3 text-xs text-white/60">
+            <Link href="/features" className="hover:text-white">Features</Link>
             <Link href="/galaxy/tutor" className="hover:text-white">AI Tutor</Link>
             <Link href="/about" className="hover:text-white">About</Link>
             {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-2 rounded-full text-sm font-medium">Install</button>}

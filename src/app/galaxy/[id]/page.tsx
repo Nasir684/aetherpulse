@@ -59,6 +59,7 @@ import { isReminder, saveReminderPro } from "@/lib/tasksRemindersPro";
 import { isCanvasEdit, canvasEditPrompt } from "@/lib/canvasEditPro";
 import { isTranslate, translatePrompt } from "@/lib/translatePro";
 import { isImageEdit, imageEditPrompt, editImage } from "@/lib/imageEditPro";
+import { isPpt, parsePpt, downloadPpt } from "@/lib/makePpt";
 
 const FEATURES = [
   { id: "daily", label: "Daily Mission", icon: "🔥" },
@@ -256,7 +257,8 @@ export default function GalaxyPage() {
       }
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
       const aetherCount = messages.filter((m: string) => m.startsWith("Aether:")).length;
-      const learningStage = !isTutor || !learning ? "" : aetherCount >= 3
+      const isMake = /\b(ppt|presentation|slides|image|picture|drawing|essay|mazmoon|kahani|story|poem|letter|application|table|notes|summary|flashcards|mcq)\b/i.test(rawMsg);
+      const learningStage = !isTutor || !learning || isMake ? "" : aetherCount >= 3
         ? "MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere."
         : `LEARNING STAGE: This is guiding reply ${aetherCount + 1} of 3. Ask exactly one guiding question, do not give final definition yet.`;
       const extra = incognito
@@ -347,11 +349,22 @@ export default function GalaxyPage() {
             <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">
               {m.startsWith("Image: ") ? (
                 <div>
-                  <p className="mb-2">Here is your photo:</p>
                   <img src={m.replace("Image: ", "").trim()} alt="Created" className="w-full rounded-xl" />
+                  <a href={m.replace("Image: ", "").trim()} download="aether-image.png" className="inline-block mt-2 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download Image</a>
+                </div>
+              ) : isPpt(m) ? (
+                <div>
+                  <p className="font-medium">{parsePpt(m).title}</p>
+                  <p className="text-white/50 text-xs mt-1">{parsePpt(m).slides.length} slides tayyar hain</p>
+                  <div className="mt-2 space-y-1">
+                    {parsePpt(m).slides.map((s, si) => (
+                      <p key={si} className="text-xs text-white/70">{si + 1}. {s.title}</p>
+                    ))}
+                  </div>
+                  <button onClick={() => downloadPpt(m)} className="mt-3 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download PPT</button>
                 </div>
               ) : m.replace(/\*\*/g, "")}
-              {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && (
+              {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && !isPpt(m) && (
                 <div className="flex gap-2 mt-2 items-center flex-wrap">
                   <ReadAloudButton text={m} />
                   <MessageActions text={m} />

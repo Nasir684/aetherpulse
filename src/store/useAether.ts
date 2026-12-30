@@ -36,6 +36,7 @@ type State = {
 };
 
 const DEFAULT_GALAXIES: Galaxy[] = [
+  { id: "blackhole", name: "Black Hole", icon: "🕳️", color: "#111111", summary: "Truth Mode - claims, confidence, counter-view", createdAt: Date.now(), lastActive: Date.now() },
   { id: "research", name: "Research", icon: "🔬", color: "#38bdf8", summary: "What you're investigating", createdAt: Date.now(), lastActive: Date.now() },
   { id: "news", name: "News & Current Events", icon: "📰", color: "#f59e0b", summary: "Claims to pressure for truth", createdAt: Date.now(), lastActive: Date.now() },
   { id: "personal", name: "Personal Decisions", icon: "🧭", color: "#a78bfa", summary: "Decisions + what matters to you", createdAt: Date.now(), lastActive: Date.now() },
@@ -71,7 +72,7 @@ function isTruthCheckRequest(text: string) {
 }
 
 function proPromptFor(galaxyId: string, clean: string) {
-  if (galaxyId === "tutor") return "";
+  if (galaxyId === "tutor" || galaxyId === "blackhole") return "";
   if (isImageEdit(clean)) return imageEditPrompt(clean);
   if (isDeepSearchPro(clean)) return deepSearchPrompt(clean);
   if (isNewsBrief(clean)) return newsBriefPrompt(clean);
@@ -121,7 +122,8 @@ export const useAether = create<State>((set, get) => ({
       const messages = (saved.messages ?? []).map((m: Message) =>
         idMap.has(m.galaxyId) ? { ...m, galaxyId: idMap.get(m.galaxyId)! } : m
       );
-      deduped.sort((a, b) => (a.id === "tutor" ? -1 : b.id === "tutor" ? 1 : 0));
+      const pin = (g: Galaxy) => g.id === "blackhole" ? 0 : g.id === "tutor" ? 1 : 2;
+      deduped.sort((a, b) => pin(a) - pin(b));
       set({ galaxies: deduped, messages, memories: saved.memories ?? [], missions: saved.missions ?? [], hydrated: true });
       get().persist();
     }
@@ -152,6 +154,7 @@ export const useAether = create<State>((set, get) => ({
     get().persist();
   },
   deleteGalaxy: (id) => {
+    if (id === "blackhole" || id === "tutor") return;
     set(s => ({ galaxies: s.galaxies.filter(g => g.id !== id), messages: s.messages.filter(m => m.galaxyId !== id), missions: s.missions.filter(m => m.galaxyId !== id) }));
     get().persist();
   },
@@ -164,7 +167,7 @@ export const useAether = create<State>((set, get) => ({
       galaxies: s.galaxies.map(g => g.id === galaxyId ? { ...g, lastActive: Date.now() } : g),
     }));
     get().persist();
-    if (galaxyId !== "tutor" && isMemorySave(clean)) {
+    if (galaxyId !== "tutor" && galaxyId !== "blackhole" && isMemorySave(clean)) {
       saveMemoryPro(clean);
       const reply = "Saved to Memory Pro.";
       const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: reply, createdAt: Date.now(), source: "local" };
@@ -172,7 +175,7 @@ export const useAether = create<State>((set, get) => ({
       get().persist();
       return reply;
     }
-    if (galaxyId !== "tutor" && isReminder(clean)) {
+    if (galaxyId !== "tutor" && galaxyId !== "blackhole" && isReminder(clean)) {
       saveReminderPro(clean);
       const reply = "Saved to Tasks and Reminders Pro.";
       const aiMsg: Message = { id: uid(), galaxyId, role: "assistant", text: reply, createdAt: Date.now(), source: "local" };
@@ -186,7 +189,7 @@ export const useAether = create<State>((set, get) => ({
     const writing = isWritingRequest(clean);
     const truthCheck = isTruthCheckRequest(clean);
     const proPrompt = proPromptFor(galaxyId, clean);
-    const effectiveMode = truthCheck ? "blackhole" : (galaxyId === "tutor" ? "chat" : (proPrompt ? "chat" : (writing ? "chat" : mode)));
+    const effectiveMode = galaxyId === "blackhole" ? "blackhole" : truthCheck ? "blackhole" : (galaxyId === "tutor" ? "chat" : (proPrompt ? "chat" : (writing ? "chat" : mode)));
     const detectLangForAI = (txt: string) => {
       if (/[\u0600-\u06FF]/.test(txt)) return "Urdu script";
       const t = txt.toLowerCase();
@@ -217,20 +220,13 @@ REMEMBER: Founder is Nasir Khan from Wana, South Waziristan, Khyber Pakhtunkhwa,
     - Never say "here is a brief overview" when user asked for full.
     - Match format user asked: headings, points, paragraphs.
 CREATOR RULES - VERY IMPORTANT FOR FILE GENERATION:
-- If user asks for PPT / Slides / Presentation: Return content as: # Slide Title on first line, then bullet points with - . One section per slide. 5-6 slides max, not 8. Each bullet max 15 words, easy words. No extra intro, no "Here is your PPT". Example format:
-# Photosynthesis Kya Hai?
-- Poday apna khana khud banatay hain
-- Suraj ki roshni se
-# Zaroorat Ki Cheezain
-- Suraj ki roshni
-- Pani
-- Carbon Dioxide
-- If user asks for CSV: Return data as lines with comma separator. First line is header. No extra text. CRITICAL: Each student = ONE line only. Never break a name across lines. Never wrap. Example: Fatima Ahmed,102,Mathematics,92,A+ on ONE line.
-- If user asks for Excel / Sheet / Spreadsheet: Return data as lines with | separator: e.g. Name | Math | Science | English | Total. First line is header. No extra text. CRITICAL: Each student = ONE line only. Never break a name across lines. Example: Fatima Ahmed | 92 | 95 | 94 | 281 on ONE line. CRITICAL: Total column MUST be correct sum of marks. Calculate carefully: 92+95+94=281. Double-check every total before replying.
+- If user asks for PPT / Slides / Presentation: Return content as: # Slide Title on first line, then bullet points with - . One section per slide. 5-6 slides max, not 8. Each bullet max 15 words, easy words. No extra intro, no "Here is your PPT".
+- If user asks for CSV: Return data as lines with comma separator. First line is header. No extra text. CRITICAL: Each student = ONE line only.
+- If user asks for Excel / Sheet / Spreadsheet: Return data as lines with | separator. First line is header. No extra text. CRITICAL: Each student = ONE line only. Total column MUST be correct sum of marks.
 - If user asks for PDF / Word / Doc / Document: Return clean full document with headings # and ##, no markdown symbols like **. Full content.
-- If user asks for Graph / Chart: Return ONLY lines like Math: 85, English: 90. No intro, no description, no image prompt, no extra words. Each subject on its own line.
+- If user asks for Graph / Chart: Return ONLY lines like Math: 85, English: 90. No intro, no description.
 - If user asks for Essay / Article: Write full 600-1000 words, Introduction, 4-5 paragraphs, Conclusion.
-- If user asks for Photo / Image / Picture / Draw: Start your reply with "IMAGE PROMPT: " then describe the image in detail in one paragraph, visual, colorful, for kids. CRITICAL: Never ask for text, letters, words, certificate, book page in the image. AI cannot draw text. Describe only visual scene. No text in image.
+- If user asks for Photo / Image / Picture / Draw: Start your reply with "IMAGE PROMPT: " then describe the image in detail in one paragraph, visual, colorful, for kids. Never ask for text in the image.
 - If user asks for Video: Return a full video script: Scene 1, Scene 2, Narration, Visuals. Say "This script can be used in CapCut to make video."`;
     try {
       if (effectiveMode === "chat") {

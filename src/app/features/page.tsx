@@ -17,40 +17,44 @@ export const metadata: Metadata = {
 
 export default function FeaturesPage() {
   return (
-    <main style={{ maxWidth: 1000, margin: "0 auto", padding: "64px 20px" }}>
-      <p style={{ letterSpacing: 3, fontSize: 12, opacity: 0.6 }}>FEATURES</p>
-      <h1 style={{ fontSize: 44, margin: "8px 0" }}>Everything AetherPulse can do</h1>
-      <p style={{ opacity: 0.7, marginBottom: 40 }}>
-        Tap any feature to see how it works.
-      </p>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-          gap: 16,
-        }}
-      >
-        {FEATURES.map((f: any) => (
-          <Link
-            key={f.slug}
-            href={`/features/${f.slug}`}
-            style={{
-              border: "1px solid #2a2a3a",
-              borderRadius: 20,
-              padding: 24,
-              textDecoration: "none",
-              color: "inherit",
-              background: "rgba(255,255,255,0.03)",
-            }}
-          >
-            <h2 style={{ margin: "0 0 8px", fontSize: 22 }}>
-              {f.title || f.name}
-            </h2>
-            <p style={{ margin: 0, opacity: 0.7, lineHeight: 1.5 }}>
-              {f.tagline || f.description || f.subtitle || ""}
-            </p>
-          </Link>
-        ))}
+    <main className="min-h-screen bg-[#080b12] text-white">
+      <div className="max-w-3xl mx-auto px-5 py-10">
+        <p className="text-base text-white/50">
+          <Link href="/" className="text-sky-400 underline underline-offset-4">AetherPulse</Link>
+          {" / "}
+          <span className="text-white/70">Features</span>
+        </p>
+
+        <h1 className="text-4xl font-bold mt-10 leading-tight">Everything AetherPulse can do</h1>
+        <p className="text-xl text-white/70 mt-4 leading-relaxed">
+          Free AI tools for students, parents and teachers in Pakistan. Tap any feature to see how it works, in English, Urdu and Roman Urdu.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-10">
+          {FEATURES.map((f: any) => (
+            <Link
+              key={f.slug}
+              href={`/features/${f.slug}`}
+              className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:bg-white/10"
+            >
+              <p className="text-3xl">{f.icon}</p>
+              <h2 className="text-lg font-medium mt-3 leading-7 text-sky-400 underline underline-offset-4">
+                {f.title || f.name}
+              </h2>
+              <p className="text-base text-white/60 mt-2 leading-7">
+                {f.tagline || f.description || f.subtitle || ""}
+              </p>
+            </Link>
+          ))}
+        </div>
+
+        <footer className="mt-14 border-t border-white/10 pt-5 flex gap-5 text-sm flex-wrap">
+          <Link href="/" className="text-sky-400 underline underline-offset-4">Home</Link>
+          <Link href="/about" className="text-sky-400 underline underline-offset-4">About</Link>
+          <Link href="/contact" className="text-sky-400 underline underline-offset-4">Contact</Link>
+          <Link href="/privacy" className="text-sky-400 underline underline-offset-4">Privacy</Link>
+          <Link href="/terms" className="text-sky-400 underline underline-offset-4">Terms</Link>
+        </footer>
       </div>
     </main>
   );

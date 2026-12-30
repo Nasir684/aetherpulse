@@ -22,13 +22,16 @@ export function blackHolePrompt(claim: string) {
 Claim: ${claim}
 
 Answer in this exact format:
-Verdict: True / False / Half True / Not Confirmed
+Verdict: True / Mostly True / Misleading / Mostly False / False / Not Confirmed
 Confidence: __%
 ## What is true
 ## What is false or misleading
 ## Evidence
+## Strongest counter-view
+## What is still unknown
 ## Context people are missing
 ## Final line to share
 
-Rules: Direct tone. No political bias. If there is no solid evidence, say Not Confirmed. Do not invent sources, dates, or links.`;
+Rules: Direct tone. No political bias. If there is no solid evidence, say Not Confirmed. Do not invent sources, dates, or links.
+If the claim is a proverb, idiom or metaphor, judge the underlying idea, not the literal words. Never use False with confidence above 85 unless primary evidence directly refutes it. Prefer primary studies, official data and named institutions over blogs and clinic websites. If only weak sources exist, say so and lower confidence.`;
 }

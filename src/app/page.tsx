@@ -8,23 +8,30 @@ import { cleanGalaxies } from "@/lib/cleanup";
 import { galaxyCover, coverBySeed } from "@/lib/cloudinary";
 import { FEATURES } from "@/lib/features";
 
-function SeoSection() {
+function LinksSection() {
+  const start = [
+    { label: "Homework help", href: "/galaxy/tutor" },
+    { label: "Parent help", href: "/galaxy/tutor?parent=1" },
+    { label: "Check a WhatsApp forward", href: "/features/black-hole" },
+    { label: "All tools", href: "/features" },
+  ];
   return (
-    <footer className="max-w-2xl mx-auto w-full mt-16 border-t border-white/10 pt-6 pb-2">
-      <h2 className="text-sm font-semibold text-white/70">Free AI tools for students and parents in Pakistan</h2>
-      <p className="text-xs leading-5 text-white/50 mt-2">
-        AetherPulse helps with homework, exam practice and checking WhatsApp forwards, in English, Urdu and Roman Urdu.
-        Tap any tool to see how it works.
-      </p>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 mt-5">
-        {FEATURES.map((f: any) => (
-          <Link key={f.slug} href={`/features/${f.slug}`} className="text-sm text-sky-400 underline underline-offset-4 leading-5">
-            {f.icon} {f.title}
-          </Link>
+    <footer className="w-full mt-14 border-t border-white/10 pt-5 pb-2">
+      <p className="text-[11px] tracking-widest text-white/35">START HERE</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2.5">
+        {start.map((l) => (
+          <Link key={l.href} href={l.href} className="text-[13px] text-sky-400 underline underline-offset-4">{l.label}</Link>
         ))}
       </div>
-      <nav className="flex gap-4 text-xs text-white/40 flex-wrap justify-center mt-7">
-        <Link href="/features">Features</Link>
+
+      <p className="text-[11px] tracking-widest text-white/35 mt-6">FREE AI TOOLS FOR STUDENTS AND PARENTS IN PAKISTAN</p>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-2.5">
+        {FEATURES.map((f: any) => (
+          <Link key={f.slug} href={`/features/${f.slug}`} className="text-[13px] text-sky-400 underline underline-offset-4 leading-5">{f.title}</Link>
+        ))}
+      </div>
+
+      <nav className="flex gap-4 text-xs text-white/40 flex-wrap mt-7">
         <Link href="/about">About</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/privacy">Privacy</Link>
@@ -139,61 +146,36 @@ export default function Home() {
     setShowCreate(false);
   };
 
-  const chips = [
-    { label: "📚 Homework help", href: "/galaxy/tutor" },
-    { label: "🕳️ Check a forward", href: "/features/black-hole" },
-    { label: "👨‍👩‍👧 Parent help", href: "/galaxy/tutor?parent=1" },
-    { label: "✨ All tools", href: "/features" },
-  ];
-
   return (
-    <div className="min-h-screen bg-[#080b12] text-white select-text flex flex-col">
+    <div className="min-h-screen bg-[#080b12] text-white select-text flex flex-col overflow-x-hidden">
       <style>{`
         @keyframes twinkle { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.6; transform:scale(0.92); } }
         .galaxy-star { animation: twinkle 2.8s ease-in-out infinite; }
       `}</style>
 
-      <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 flex items-center justify-between">
+      <header className="w-full max-w-2xl mx-auto px-4 pt-5 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <img src="/icon-512.png" alt="AetherPulse" className="w-8 h-8 rounded-full object-cover" />
           <h1 className="text-base font-semibold whitespace-nowrap">AetherPulse</h1>
         </div>
-        <nav className="flex items-center gap-4 text-sm text-white/60 whitespace-nowrap">
-          <Link href="/features" className="hover:text-white">Features</Link>
-          {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-1.5 rounded-full text-sm font-medium">Install</button>}
-        </nav>
+        {showInstall && <button onClick={handleInstall} className="bg-white text-black px-4 py-1.5 rounded-full text-sm font-medium">Install</button>}
       </header>
 
       <main className="w-full max-w-2xl mx-auto px-4 flex-1 flex flex-col">
-        <div className="pt-[14vh] sm:pt-[18vh]">
-          <h2 className="text-center text-3xl sm:text-4xl font-semibold leading-tight">
-            What do you want<br className="sm:hidden" /> to learn?
-          </h2>
-          <p className="text-center text-sm text-white/40 mt-3">
-            English, Urdu or Roman Urdu. Photo bhi bhej sakte ho.
-          </p>
-          <div className="mt-7">
-            <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={handleFile} />
-          </div>
+        <div className="pt-8">
+          <ChatInput value={quickText} onChange={setQuickText} onSend={startQuickChat} placeholder={`Ask anything, ${studentName}...`} buttonText="Ask" onFile={handleFile} />
           {pendingImage && (
             <div className="mt-3 relative w-24 h-24">
               <img src={pendingImage} alt="Attached" className="w-24 h-24 object-cover rounded-xl border border-white/20" />
               <button onClick={() => { setPendingImage(null); setQuickText((p) => p.replace(" [Photo attached]", "").replace("[Photo attached]", "")); }} className="absolute -top-2 -right-2 bg-red-600 w-6 h-6 rounded-full text-xs">X</button>
             </div>
           )}
-          <div className="flex flex-wrap justify-center gap-2 mt-5">
-            {chips.map((c) => (
-              <Link key={c.href + c.label} href={c.href} className="text-sm text-white/70 border border-white/10 bg-white/5 hover:bg-white/10 rounded-full px-4 py-2">
-                {c.label}
-              </Link>
-            ))}
-          </div>
         </div>
 
         {hydrated && cleanActiveGalaxies.length > 0 && (
-          <div className="mt-14">
+          <div className="mt-10">
             <div className="flex items-center justify-between mb-3">
-              <p className="text-xs tracking-wide text-white/40">YOUR GALAXIES</p>
+              <p className="text-[11px] tracking-widest text-white/35">YOUR GALAXIES</p>
               {archivedGalaxies.length > 0 && (
                 <button onClick={() => setShowArchived(!showArchived)} className="text-[11px] text-white/40 hover:text-white">
                   {showArchived ? "Hide archived" : `Archived (${archivedGalaxies.length})`}
@@ -213,7 +195,7 @@ export default function Home() {
                       onMouseEnter={() => setActiveTooltip(g.id)}
                       onMouseLeave={() => setActiveTooltip(null)}
                       onClick={(e) => { if (!isActive) { e.preventDefault(); showPopup(g.id); } }}
-                      className="flex flex-col items-center min-w-0"
+                      className="flex flex-col items-center min-w-0 w-full"
                     >
                       <div className="galaxy-star rounded-full flex items-center justify-center hover:scale-110 aspect-square" style={{ width: size, height: size, // @ts-ignore
                         "--glow": color, animationDelay: `${(i % 5) * 0.4}s`, background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${color} 35%, #080b12 78%)`, border: `1px solid ${color}99`, fontSize: size * 0.45 }}>{g.icon}</div>
@@ -245,7 +227,7 @@ export default function Home() {
           </div>
         )}
 
-        <SeoSection />
+        <LinksSection />
       </main>
 
       <button onClick={() => setShowCreate(true)} className="fixed bottom-6 right-6 w-12 h-12 rounded-full bg-white/10 border border-white/15 text-xl shadow-xl z-40 flex items-center justify-center" title="New Galaxy">🌌</button>

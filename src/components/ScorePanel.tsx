@@ -1,7 +1,7 @@
 "use client";
 import { loadScores, weakTopics } from "@/lib/scoreStore";
 
-export default function ScorePanel() {
+export default function ScorePanel({ onPractice }: { onPractice?: (t: string) => void }) {
   const scores = loadScores();
   const weak = weakTopics();
   const avg = scores.length
@@ -31,6 +31,12 @@ export default function ScorePanel() {
               {weak.map((w, i) => (
                 <p key={i} className="text-white/70 mt-1">• {w}</p>
               ))}
+              <button
+                onClick={() => onPractice?.("MCQ test do in kamzor sawalon par, asan sawal banana: " + weak.join(" ; "))}
+                className="mt-4 bg-white text-black text-xs font-medium px-4 py-2 rounded-full"
+              >
+                Kamzor sawalon ki practice karo
+              </button>
             </div>
           )}
         </div>

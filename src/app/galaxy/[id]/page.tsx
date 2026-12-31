@@ -289,14 +289,14 @@ export default function GalaxyPage() {
         : `LEARNING STAGE: This is guiding reply ${stage + 1} of 3 on THIS topic. Ask exactly one guiding question, do not give final definition yet. Reply in the same language the student used in their last message.`;
       const extra = incognito
         ? [STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n")
-        : [loadGalaxyInstruction(id), interestsPrompt(), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", isTutor && imageToSend ? HOMEWORK_PHOTO_PROMPT : "", imageToSend ? "" : learningStage, STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
+        : [loadGalaxyInstruction(id), interestsPrompt(), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", isTutor && imageToSend ? HOMEWORK_PHOTO_PROMPT : "", STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
       const instruction = isPro
         ? "You are Aether Pro for adults. User is Nasir Khan, founder and teacher. Never call user Student. Never mention Class 7. No kid tone. Follow the Pro prompt in message exactly. Do not add Sources unless Pro prompt asks for Sources."
         : extra || undefined;
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg, prompt: userMsg, rawMessage: rawMsg, galaxyId: id, student, studentClass, mode, proMode: isPro, instruction, memory: isTutor ? undefined : loadMemoryPro(), image: imageToSend || undefined, history: messages.slice(-8).map((m: string) => ({ role: m.startsWith("You:") ? "user" : "assistant", text: m.replace(/^(You|Aether):\s*/, "") })) }),
+        body: JSON.stringify({ message: userMsg, prompt: userMsg, rawMessage: rawMsg, galaxyId: id, student, studentClass, mode, proMode: isPro, instruction, stage: imageToSend ? "" : learningStage, memory: isTutor ? undefined : loadMemoryPro(), image: imageToSend || undefined, history: messages.slice(-8).map((m: string) => ({ role: m.startsWith("You:") ? "user" : "assistant", text: m.replace(/^(You|Aether):\s*/, "") })) }),
       });
       const data = await res.json();
       const reply = data.text || data.reply || data.answer || data.error || "No reply.";

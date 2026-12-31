@@ -1,6 +1,6 @@
 // src/components/VoiceTools.tsx
 "use client";
-import { useState } from "react";
+import { useState, useRef } from "react";
 
 export function MicButton(props: any) {
   const [listening, setListening] = useState(false);
@@ -23,45 +23,52 @@ export function MicButton(props: any) {
   );
 }
 
-function detectSpeechLang(text: string) {
-  if (/[\u0600-\u06FF]/.test(text)) return "ur-PK";
+function detectLang(text: string) {
+  if (/[\u0600-\u06FF]/.test(text)) return "ur";
   const t = " " + text.toLowerCase() + " ";
-  const roman = /\b(kya|kyun|kaise|hai|hain|hota|mein|aur|batao|samjhao|mujhe|mera|meri|aap|tum|yeh|woh|nahi|karo|chahiye|wala|bhi|toh|phir|abhi|dekho|socho|batao)\b/;
-  if (roman.test(t)) return "roman";
-  return "en-US";
+  const roman = /\b(kya|kyun|kaise|hai|hain|hota|mein|aur|batao|samjhao|mujhe|mera|meri|aap|tum|yeh|woh|nahi|karo|chahiye|wala|bhi|toh|phir|abhi|dekho|socho)\b/;
+  if (roman.test(t)) return "hi";
+  return "en";
 }
 
-function pickVoice(lang: string) {
-  const voices = speechSynthesis.getVoices();
-  if (!voices.length) return null;
-  const score = (v: SpeechSynthesisVoice) => {
-    let s = 0;
-    const name = v.name.toLowerCase();
-    const vl = v.lang.toLowerCase();
-    if (lang === "ur-PK") {
-      if (vl.startsWith("ur")) s += 50;
-      else if (vl.startsWith("hi")) s += 20;
-    } else if (lang === "roman") {
-      if (vl.startsWith("hi")) s += 50;
-      else if (vl.startsWith("ur")) s += 30;
-      else if (vl.startsWith("en-in")) s += 20;
+function chunksOf(text: string) {
+  const parts = text.match(/[^.!?؟]+[.!?؟]*/g) || [text];
+  const out: string[] = [];
+  let cur = "";
+  for (const p of parts) {
+    if ((cur + p).length > 180) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = p;
     } else {
-      if (vl.startsWith("en")) s += 50;
+      cur += p;
     }
-    if (name.includes("natural")) s += 30;
-    if (name.includes("neural")) s += 30;
-    if (name.includes("google")) s += 20;
-    if (name.includes("microsoft")) s += 15;
-    if (name.includes("female") || name.includes("zira") || name.includes("aria") || name.includes("jenny")) s += 5;
-    return s;
-  };
-  return [...voices].sort((a, b) => score(b) - score(a))[0];
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
 }
 
 export function ReadAloudButton(props: any) {
   const [speaking, setSpeaking] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const stopRef = useRef(false);
 
-  const speak = () => {
+  const stop = () => {
+    stopRef.current = true;
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    speechSynthesis.cancel();
+    setSpeaking(false);
+  };
+
+  const fallbackSpeak = (clean: string, lang: string) => {
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = lang === "ur" ? "ur-PK" : lang === "hi" ? "hi-IN" : "en-US";
+    u.rate = 0.9;
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    speechSynthesis.speak(u);
+  };
+
+  const speak = async () => {
     const clean = String(props.text || "")
       .replace(/^(Aether:|You:|Black Hole:)/, "")
       .replace(/\*\*/g, "")
@@ -70,33 +77,36 @@ export function ReadAloudButton(props: any) {
       .trim()
       .slice(0, 1200);
     if (!clean) return;
-    const lang = detectSpeechLang(clean);
-    const voice = pickVoice(lang);
-    const chunks = clean.match(/[^.!?؟]+[.!?؟]*/g) || [clean];
-    let done = 0;
+    const lang = detectLang(clean);
+    stopRef.current = false;
     setSpeaking(true);
-    chunks.forEach((chunk) => {
-      const u = new SpeechSynthesisUtterance(chunk.trim());
-      u.lang = lang === "roman" ? "hi-IN" : lang;
-      if (voice) u.voice = voice;
-      u.rate = lang === "en-US" ? 0.95 : 0.88;
-      u.pitch = 1.05;
-      u.onend = () => { done++; if (done >= chunks.length) setSpeaking(false); };
-      u.onerror = () => { done++; if (done >= chunks.length) setSpeaking(false); };
-      speechSynthesis.speak(u);
-    });
-  };
-
-  const toggle = () => {
-    if (speaking) { speechSynthesis.cancel(); setSpeaking(false); return; }
-    if (speechSynthesis.getVoices().length === 0) {
-      speechSynthesis.onvoiceschanged = () => { speechSynthesis.onvoiceschanged = null; speak(); };
-      speechSynthesis.getVoices();
-      setTimeout(() => { if (!speechSynthesis.speaking) speak(); }, 400);
-      return;
+    const parts = chunksOf(clean);
+    for (const part of parts) {
+      if (stopRef.current) return;
+      try {
+        const res = await fetch("/api/tts?lang=" + lang + "&text=" + encodeURIComponent(part));
+        if (!res.ok) throw new Error("tts");
+        const blob = await res.blob();
+        if (stopRef.current) return;
+        const url = URL.createObjectURL(blob);
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(url);
+          audioRef.current = audio;
+          audio.onended = () => { URL.revokeObjectURL(url); resolve(); };
+          audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+          audio.play().catch(() => resolve());
+        });
+      } catch {
+        fallbackSpeak(part, lang);
+        await new Promise((r) => setTimeout(r, 500));
+      }
     }
-    speak();
+    if (!stopRef.current) setSpeaking(false);
   };
 
-  return <button onClick={toggle} className="text-xs bg-white/10 px-2 py-1 rounded-full">{speaking ? "Stop" : "🔊 Listen"}</button>;
+  return (
+    <button onClick={() => (speaking ? stop() : speak())} className="text-xs bg-white/10 px-2 py-1 rounded-full">
+      {speaking ? "Stop" : "🔊 Listen"}
+    </button>
+  );
 }

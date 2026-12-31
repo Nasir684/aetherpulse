@@ -21,7 +21,7 @@ import Artifacts from "@/components/Artifacts";
 import GalaxySettings, { loadGalaxyInstruction } from "@/components/GalaxySettings";
 import MemoryScreen, { loadMemoryText } from "@/components/MemoryScreen";
 import { MicButton, ReadAloudButton } from "@/components/VoiceTools";
-import { FollowUpChips, PromptLibrary, MessageActions } from "@/components/ChatExtras";
+import { MessageActions } from "@/components/ChatExtras";
 import ChatHistory, { saveChat, loadChat, clearChat } from "@/components/ChatHistory";
 import Recap, { trackActivity } from "@/components/Recap";
 import DailyMission from "@/components/DailyMission";
@@ -41,7 +41,6 @@ import { canEdit } from "@/lib/sharedGalaxy";
 import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
 import { STYLES, THINKING_PROMPT } from "@/lib/styles";
-import { downloadText } from "@/lib/exportFile";
 import { autoSaveWeakTopic, loadRoutines, isDue, dueRevisions } from "@/lib/automation";
 import { isDeepResearch, deepResearchPrompt } from "@/lib/deepResearch";
 import { isImageCreate, createImage } from "@/lib/imageCreate";
@@ -60,6 +59,8 @@ import { isCanvasEdit, canvasEditPrompt } from "@/lib/canvasEditPro";
 import { isTranslate, translatePrompt } from "@/lib/translatePro";
 import { isImageEdit, imageEditPrompt, editImage } from "@/lib/imageEditPro";
 import { isPpt, parsePpt, downloadPpt } from "@/lib/makePpt";
+import { isEssay, parseEssay, downloadEssayWord, downloadEssayPdf } from "@/lib/makeEssay";
+import { isTable, parseTable, downloadTableExcel } from "@/lib/makeTable";
 
 const FEATURES = [
   { id: "daily", label: "Daily Mission", icon: "🔥" },
@@ -77,6 +78,13 @@ const FEATURES = [
   { id: "agent", label: "Agent", icon: "🤖" },
   { id: "tools", label: "Tools", icon: "🛠️" },
   { id: "parent", label: "Parent", icon: "👨‍👩‍👦" },
+  { id: "panel:artifacts", label: "Artifacts", icon: "🎨" },
+  { id: "panel:memory", label: "Memory", icon: "🧠" },
+  { id: "panel:settings", label: "Settings", icon: "⚙️" },
+  { id: "panel:routines", label: "Routines", icon: "🔁" },
+  { id: "panel:mission", label: "Mission", icon: "🎯" },
+  { id: "panel:history", label: "History", icon: "🕘" },
+  { id: "panel:recap", label: "Progress", icon: "📈" },
 ];
 
 const PRO_FEATURES = [
@@ -122,16 +130,14 @@ export default function GalaxyPage() {
   const [showCamera, setShowCamera] = useState(false);
   const [learning, setLearning] = useState(() => typeof window !== "undefined" && localStorage.getItem("aether_learning") === "1");
   const [panel, setPanel] = useState<string | null>(null);
-  const [style, setStyle] = useState("Simple");
-  const [thinking, setThinking] = useState(false);
-  const [incognito, setIncognito] = useState(false);
+  const [style] = useState("Simple");
+  const [thinking] = useState(false);
+  const [incognito] = useState(false);
   const autoSentRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const p: any = { student, studentClass, topic, learning };
   const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines("pro").some(isDue);
   const missionDue = isTutor && typeof window !== "undefined" && dueRevisions().length > 0;
-  const lastUserMsg = [...messages].reverse().find((m) => m.startsWith("You:")) || "";
-  const inTest = /revision test|weekly test|mcq test|quiz/i.test(lastUserMsg);
 
   useEffect(() => {
     const saved = loadChat(id);
@@ -257,7 +263,7 @@ export default function GalaxyPage() {
       }
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
       const aetherCount = messages.filter((m: string) => m.startsWith("Aether:")).length;
-      const isMake = /\b(ppt|presentation|slides|image|picture|drawing|essay|mazmoon|kahani|story|poem|letter|application|table|notes|summary|flashcards|mcq)\b/i.test(rawMsg);
+      const isMake = /\b(ppt|presentation|slides|image|picture|drawing|essay|mazmoon|kahani|story|poem|letter|application|table|timetable|notes|summary|flashcards|mcq)\b/i.test(rawMsg);
       const learningStage = !isTutor || !learning || isMake ? "" : aetherCount >= 3
         ? "MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere."
         : `LEARNING STAGE: This is guiding reply ${aetherCount + 1} of 3. Ask exactly one guiding question, do not give final definition yet.`;
@@ -321,14 +327,15 @@ export default function GalaxyPage() {
     setActiveFeature(fid);
   };
   const lastAnswer = [...messages].reverse().find((m) => !m.startsWith("You:") && !m.startsWith("Image:"))?.replace(/^[^:\n]{2,30}:\s*/, "") || "";
-  const menuFeatures = [...(isTutor ? FEATURES : PRO_FEATURES), ...PANEL_FEATURES];
+  const menuFeatures = isTutor ? FEATURES : [...PRO_FEATURES, ...PANEL_FEATURES];
 
   return (
     <div className="min-h-screen bg-[#080b12] text-white p-4 pb-10">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
           <Link href="/" className="text-sm text-white/50">Back</Link>
-          <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); } }} className="ml-auto text-[11px] bg-white/10 px-2 py-1 rounded-full">New Chat</button>
+          {isTutor && <button onClick={() => { const v = !learning; setLearning(v); try { localStorage.setItem("aether_learning", v ? "1" : "0"); } catch {} }} className={learning ? "ml-auto text-[11px] bg-emerald-600 px-3 py-1 rounded-full" : "ml-auto text-[11px] bg-white/10 px-3 py-1 rounded-full"}>Learning {learning ? "ON" : "OFF"}</button>}
+          <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); } }} className={(isTutor ? "" : "ml-auto ") + "text-[11px] bg-white/10 px-2 py-1 rounded-full"}>New Chat</button>
           {!isTutor && !isBlackHoleGalaxy && <button onClick={deleteGalaxy} className="text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
         </div>
         <h1 className="text-xl font-bold mt-2">{isBlackHoleGalaxy ? "🕳️ Black Hole - Truth Mode" : `Galaxy: ${id}`}</h1>
@@ -342,11 +349,19 @@ export default function GalaxyPage() {
         {panel === "github" && <div className="mt-3"><GithubPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "links" && <div className="mt-3"><PublicLinkPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "local" && <div className="mt-3"><LocalModelPanel /></div>}
+        {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
+        {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
+        {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}
+        {isTutor && panel === "routines" && <div className="mt-3"><Routines mode="tutor" onPick={(t: string) => { setPanel(null); send(t); }} /></div>}
+        {isTutor && panel === "mission" && <div className="mt-3"><StudyMission galaxyId={id} student={student} studentClass={studentClass} /></div>}
+        {isTutor && panel === "history" && <div className="mt-3"><ChatHistory onLoad={(m: string[]) => setMessages(m)} /></div>}
+        {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
+        {panel && <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>}
 
         <div className="space-y-2 min-h-[200px] mt-4">
-          {messages.length === 0 && <p className="text-white/40 text-sm">{isBlackHoleGalaxy ? "Paste any claim, headline or decision. Black Hole will pressure it for truth." : "No messages yet."}</p>}
+          {messages.length === 0 && <p className="text-white/40 text-sm">{isBlackHoleGalaxy ? "Paste any claim, headline or decision. Black Hole will pressure it for truth." : "No messages yet. Ask anything, or say: Make PPT, Write essay, Make table."}</p>}
           {messages.map((m, i) => (
-            <div key={i} className="bg-white/10 p-3 rounded-xl text-sm whitespace-pre-wrap">
+            <div key={i} className={m.startsWith("You:") ? "bg-violet-600 p-3 rounded-2xl rounded-br-md text-sm whitespace-pre-wrap ml-10" : "bg-white/10 p-3 rounded-2xl rounded-bl-md text-sm whitespace-pre-wrap mr-4"}>
               {m.startsWith("Image: ") ? (
                 <div>
                   <img src={m.replace("Image: ", "").trim()} alt="Created" className="w-full rounded-xl" />
@@ -363,8 +378,45 @@ export default function GalaxyPage() {
                   </div>
                   <button onClick={() => downloadPpt(m)} className="mt-3 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download PPT</button>
                 </div>
-              ) : m.replace(/\*\*/g, "")}
-              {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && !isPpt(m) && (
+              ) : isEssay(m) ? (
+                <div>
+                  <p className="font-medium text-base text-center">{parseEssay(m).title}</p>
+                  <p className="text-white/50 text-xs mt-1 text-center">{parseEssay(m).words} words</p>
+                  {parseEssay(m).paras.map((p, pi) => (
+                    <p key={pi} className="mt-3 text-white/90 leading-relaxed">{p}</p>
+                  ))}
+                  <div className="flex gap-2 mt-4">
+                    <button onClick={() => downloadEssayWord(m)} className="bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download Word</button>
+                    <button onClick={() => downloadEssayPdf(m)} className="bg-white/15 text-xs font-medium px-4 py-2 rounded-full">Download PDF</button>
+                  </div>
+                </div>
+              ) : isTable(m) ? (
+                <div>
+                  <p className="font-medium">{parseTable(m).title}</p>
+                  <div className="overflow-x-auto mt-2">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr>
+                          {parseTable(m).header.map((h, hi) => (
+                            <th key={hi} className="bg-violet-600/40 text-left px-3 py-2 border border-white/10">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {parseTable(m).rows.map((r, ri) => (
+                          <tr key={ri}>
+                            {r.map((c, ci) => (
+                              <td key={ci} className="px-3 py-2 border border-white/10 text-white/85">{c}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button onClick={() => downloadTableExcel(m)} className="mt-3 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download Excel</button>
+                </div>
+              ) : m.replace(/\*\*/g, "").replace(/^You:\s*/, "")}
+              {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && !isPpt(m) && !isEssay(m) && !isTable(m) && (
                 <div className="flex gap-2 mt-2 items-center flex-wrap">
                   <ReadAloudButton text={m} />
                   <MessageActions text={m} />
@@ -373,7 +425,7 @@ export default function GalaxyPage() {
               )}
             </div>
           ))}
-          {loading && <div className="bg-white/5 p-3 rounded-xl text-sm text-white/50">Thinking...</div>}
+          {loading && <div className="bg-white/5 p-3 rounded-2xl text-sm text-white/50 mr-4">Thinking...</div>}
         </div>
         <div ref={bottomRef} />
 
@@ -434,44 +486,6 @@ export default function GalaxyPage() {
               : <ProTools key={activeFeature} galaxyId={id} initialTool={activeFeature} />}
           </div>
         )}
-
-        {isTutor && messages.length === 0 && <PromptLibrary onPick={(t: string) => setMsg(t)} />}
-        {isTutor && messages.length > 0 && !loading && !inTest && <FollowUpChips onPick={(t: string) => setMsg(t)} />}
-
-        {isTutor && (
-          <div className="flex gap-2 mt-3 flex-wrap">
-            <button onClick={() => { const v = !learning; setLearning(v); try { localStorage.setItem("aether_learning", v ? "1" : "0"); } catch {} }} className={learning ? "text-[11px] bg-emerald-600 px-3 py-1.5 rounded-full font-medium" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Learning {learning ? "ON" : "OFF"}</button>
-            <button onClick={() => setPanel(panel === "artifacts" ? null : "artifacts")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Artifacts</button>
-            <button onClick={() => setPanel(panel === "memory" ? null : "memory")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Memory</button>
-            <button onClick={() => setPanel(panel === "settings" ? null : "settings")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Settings</button>
-            <button onClick={() => setPanel(panel === "routines" ? null : "routines")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Routines</button>
-            <button onClick={() => setPanel(panel === "mission" ? null : "mission")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Mission</button>
-            <button onClick={() => setPanel(panel === "history" ? null : "history")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">History</button>
-            <button onClick={() => setPanel(panel === "recap" ? null : "recap")} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Progress</button>
-            <button onClick={() => setTeach(true)} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Teach Me</button>
-          </div>
-        )}
-        {isTutor && learning && <p className="text-[11px] text-emerald-300 mt-2">Learning Mode ON: the AI will give hints, not direct answers.</p>}
-
-        {isTutor && (
-          <div className="flex gap-2 mt-3 flex-wrap items-center">
-            {Object.keys(STYLES).map((s) => (
-              <button key={s} onClick={() => setStyle(s)} className={style === s ? "text-[11px] bg-violet-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>{s}</button>
-            ))}
-            <button onClick={() => setThinking(!thinking)} className={thinking ? "text-[11px] bg-amber-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Thinking {thinking ? "ON" : "OFF"}</button>
-            <button onClick={() => setIncognito(!incognito)} className={incognito ? "text-[11px] bg-zinc-600 px-3 py-1.5 rounded-full" : "text-[11px] bg-white/10 px-3 py-1.5 rounded-full"}>Incognito {incognito ? "ON" : "OFF"}</button>
-            <button onClick={() => downloadText("aether-chat.txt", messages.join("\n\n"))} className="text-[11px] bg-white/10 px-3 py-1.5 rounded-full">Export</button>
-            <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); } }} className="text-[11px] bg-red-600/20 text-red-300 px-3 py-1.5 rounded-full">New Chat</button>
-          </div>
-        )}
-
-        {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
-        {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
-        {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}
-        {isTutor && panel === "routines" && <div className="mt-3"><Routines mode="tutor" onPick={(t: string) => { setPanel(null); send(t); }} /></div>}
-        {isTutor && panel === "mission" && <div className="mt-3"><StudyMission galaxyId={id} student={student} studentClass={studentClass} /></div>}
-        {isTutor && panel === "history" && <div className="mt-3"><ChatHistory onLoad={(m: string[]) => setMessages(m)} /></div>}
-        {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
 
         {isTutor && teach && (
           <TeachMode steps={[

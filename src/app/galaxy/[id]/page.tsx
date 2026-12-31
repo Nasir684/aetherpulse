@@ -121,16 +121,16 @@ const PANEL_FEATURES = [
 function isNewTopic(text: string) {
   const t = text.trim().toLowerCase();
   const words = t.split(/\s+/).filter(Boolean);
-  if (words.length < 4) return false;
-  if (t.includes("?")) return true;
+  if (words.length < 3) return false;
+  if (t.includes("?") && words.length >= 4) return true;
   return /^(what|why|how|when|where|which|who|explain|teach|tell me|kya|kyun|kyu|kaise|kab|kahan|konsa|samjhao|batao|parhao|sikhao)\b/.test(t)
-    || /\b(kya hai|kya hota|samjhao|explain karo|mission shuru)\b/.test(t);
+    || /\b(kya hai|kya he|kya hota|samjhao|explain karo|mission shuru)\b/.test(t);
 }
 
 function detectLang(text: string) {
   const t = " " + text.trim().toLowerCase() + " ";
   if (/[\u0600-\u06FF]/.test(text)) return "Urdu script";
-  const roman = /\b(kya|kyun|kyu|kaise|kab|kahan|konsa|konsi|hai|hain|hota|hoti|mein|main|aur|batao|samjhao|parhao|sikhao|mujhe|mera|meri|aap|tum|yeh|woh|nahi|karna|karo|chahiye|wala|wali|bhi|toh|phir|abhi|aaj|kal|ghar|school)\b/;
+  const roman = /\b(kya|kyun|kyu|kaise|kab|kahan|konsa|konsi|hai|he|hain|hota|hoti|mein|main|aur|batao|samjhao|parhao|sikhao|mujhe|mera|meri|aap|tum|yeh|woh|nahi|karna|karo|chahiye|wala|wali|bhi|toh|phir|abhi|aaj|kal|ghar|school)\b/;
   if (roman.test(t)) return "Roman Urdu";
   return "simple English";
 }

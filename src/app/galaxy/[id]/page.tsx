@@ -41,7 +41,6 @@ import McqCard, { isMcq } from "@/components/McqCard";
 import FlashcardCard, { isFlash } from "@/components/FlashcardCard";
 import ScorePanel from "@/components/ScorePanel";
 import StreakBadge from "@/components/StreakBadge";
-import { touchStreak } from "@/lib/streak";
 import { canEdit } from "@/lib/sharedGalaxy";
 import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
@@ -119,6 +118,15 @@ const PANEL_FEATURES = [
   { id: "panel:local", label: "Local Model", icon: "💻" },
 ];
 
+function isNewTopic(text: string) {
+  const t = text.trim().toLowerCase();
+  const words = t.split(/\s+/).filter(Boolean);
+  if (words.length < 4) return false;
+  if (t.includes("?")) return true;
+  return /^(what|why|how|when|where|which|who|explain|teach|tell me|kya|kyun|kyu|kaise|kab|kahan|konsa|samjhao|batao|parhao|sikhao)\b/.test(t)
+    || /\b(kya hai|kya hota|samjhao|explain karo|mission shuru)\b/.test(t);
+}
+
 export default function GalaxyPage() {
   const params = useParams();
   const router = useRouter();
@@ -144,6 +152,7 @@ export default function GalaxyPage() {
   const [incognito] = useState(false);
   const [missionTick, setMissionTick] = useState(0);
   const autoSentRef = useRef(false);
+  const stageRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const p: any = { student, studentClass, topic, learning };
   const routinesDue = !isTutor && typeof window !== "undefined" && loadRoutines("pro").some(isDue);
@@ -221,7 +230,7 @@ export default function GalaxyPage() {
       return;
     }
     if (!incognito) learnInterestFromText(rawMsg);
-    if (isTutor) touchStreak();
+    if (isTutor && (imageToSend || isNewTopic(rawMsg))) stageRef.current = 0;
     setMessages((prev) => [...prev, "You: " + rawMsg]);
     setMsg("");
     setAttachedImage(null);
@@ -273,11 +282,11 @@ export default function GalaxyPage() {
         else if (isDeepResearch(rawMsg)) { mode = "deep-research"; userMsg = deepResearchPrompt(rawMsg); label = "Deep Research:\n"; }
       }
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
-      const aetherCount = messages.filter((m: string) => m.startsWith("Aether:")).length;
       const isMake = /\b(ppt|presentation|slides|image|picture|drawing|essay|mazmoon|kahani|story|poem|letter|application|table|timetable|notes|summary|flashcards|cards|mcq|test|quiz)\b/i.test(rawMsg);
-      const learningStage = !isTutor || !learning || isMake ? "" : aetherCount >= 3
-        ? "MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere."
-        : `LEARNING STAGE: This is guiding reply ${aetherCount + 1} of 3. Ask exactly one guiding question, do not give final definition yet.`;
+      const stage = stageRef.current;
+      const learningStage = !isTutor || !learning || isMake ? "" : stage >= 3
+        ? "MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions on THIS topic. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere."
+        : `LEARNING STAGE: This is guiding reply ${stage + 1} of 3 on THIS topic. Ask exactly one guiding question, do not give final definition yet. Reply in the same language the student used in their last message.`;
       const extra = incognito
         ? [STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n")
         : [loadGalaxyInstruction(id), interestsPrompt(), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", isTutor && imageToSend ? HOMEWORK_PHOTO_PROMPT : "", imageToSend ? "" : learningStage, STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
@@ -292,6 +301,7 @@ export default function GalaxyPage() {
       const data = await res.json();
       const reply = data.text || data.reply || data.answer || data.error || "No reply.";
       setMessages((prev) => [...prev, label + reply]);
+      if (isTutor && learning && !isMake) stageRef.current = stage + 1;
       if (isTutor && !incognito) autoSaveWeakTopic(rawMsg + " " + reply);
       if (!isTutor && isVoiceConversation(rawMsg)) speakText(reply);
       try { localStorage.removeItem(`aether_pending_image_${id}`); } catch {}
@@ -347,7 +357,7 @@ export default function GalaxyPage() {
           <Link href="/" className="text-sm text-white/50">Back</Link>
           {isTutor && <StreakBadge />}
           {isTutor && <button onClick={() => { const v = !learning; setLearning(v); try { localStorage.setItem("aether_learning", v ? "1" : "0"); } catch {} }} className={learning ? "ml-auto text-[11px] bg-emerald-600 px-3 py-1 rounded-full" : "ml-auto text-[11px] bg-white/10 px-3 py-1 rounded-full"}>Learning {learning ? "ON" : "OFF"}</button>}
-          <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); } }} className={(isTutor ? "" : "ml-auto ") + "text-[11px] bg-white/10 px-2 py-1 rounded-full"}>New Chat</button>
+          <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); stageRef.current = 0; } }} className={(isTutor ? "" : "ml-auto ") + "text-[11px] bg-white/10 px-2 py-1 rounded-full"}>New Chat</button>
           {!isTutor && !isBlackHoleGalaxy && <button onClick={deleteGalaxy} className="text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}
         </div>
         <h1 className="text-xl font-bold mt-2">{isBlackHoleGalaxy ? "🕳️ Black Hole - Truth Mode" : `Galaxy: ${id}`}</h1>

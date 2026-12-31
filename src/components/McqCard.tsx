@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { saveScore } from "@/lib/scoreStore";
 
 export function isMcq(text: string) {
   return text.includes("[MCQ]") && text.includes("[/MCQ]");
@@ -18,11 +19,18 @@ export function parseMcq(text: string) {
   return { title, qs };
 }
 
-export default function McqCard({ text }: { text: string }) {
+export default function McqCard({ text, onPractice }: { text: string; onPractice?: (t: string) => void }) {
   const { title, qs } = parseMcq(text);
   const [picked, setPicked] = useState<(number | null)[]>(qs.map(() => null));
+  const savedRef = useRef(false);
   const done = picked.every((p) => p !== null);
   const score = picked.filter((p, i) => p === qs[i].answer).length;
+  const weak = qs.filter((q, i) => picked[i] !== null && picked[i] !== q.answer).map((q) => q.q);
+
+  if (done && !savedRef.current) {
+    savedRef.current = true;
+    saveScore({ title, score, total: qs.length, weak, date: new Date().toISOString() });
+  }
 
   return (
     <div>
@@ -58,8 +66,15 @@ export default function McqCard({ text }: { text: string }) {
           <p className="text-sm text-white/70 mt-1">
             {score === qs.length ? "Perfect! Sab sahi!" : score >= qs.length / 2 ? "Bohat khoob! Thodi aur practice." : "Koi baat nahi, dobara try karo."}
           </p>
-          <button onClick={() => setPicked(qs.map(() => null))}
-            className="mt-3 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Dobara Khelo</button>
+          <p className="text-[11px] text-white/40 mt-1">Score save ho gaya</p>
+          <div className="flex gap-2 mt-3 justify-center flex-wrap">
+            <button onClick={() => { savedRef.current = false; setPicked(qs.map(() => null)); }}
+              className="bg-white/15 text-xs px-4 py-2 rounded-full">Dobara Khelo</button>
+            {weak.length > 0 && onPractice && (
+              <button onClick={() => onPractice("Mere ye sawal ghalat hue: " + weak.join(" ; ") + ". In par asan alfaz me samjhao aur phir inhi par 3 MCQ test do")}
+                className="bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Kamzor Sawal Practice Karo</button>
+            )}
+          </div>
         </div>
       )}
     </div>

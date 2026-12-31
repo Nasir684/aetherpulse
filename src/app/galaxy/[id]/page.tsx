@@ -64,6 +64,8 @@ import { isPpt, parsePpt, downloadPpt } from "@/lib/makePpt";
 import { isEssay, parseEssay, downloadEssayWord, downloadEssayPdf } from "@/lib/makeEssay";
 import { isTable, parseTable, downloadTableExcel } from "@/lib/makeTable";
 import { isNotes, parseNotes, downloadNotesPdf } from "@/lib/makeNotes";
+import { HOMEWORK_PHOTO_PROMPT } from "@/lib/homeworkPhoto";
+import { buildDailyMission, missionDoneToday, markMissionDone } from "@/lib/dailyMissionAuto";
 
 const FEATURES = [
   { id: "daily", label: "Daily Mission", icon: "🔥" },
@@ -136,6 +138,7 @@ export default function GalaxyPage() {
   const [style] = useState("Simple");
   const [thinking] = useState(false);
   const [incognito] = useState(false);
+  const [missionTick, setMissionTick] = useState(0);
   const autoSentRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const p: any = { student, studentClass, topic, learning };
@@ -272,7 +275,7 @@ export default function GalaxyPage() {
         : `LEARNING STAGE: This is guiding reply ${aetherCount + 1} of 3. Ask exactly one guiding question, do not give final definition yet.`;
       const extra = incognito
         ? [STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n")
-        : [loadGalaxyInstruction(id), interestsPrompt(), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", learningStage, STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
+        : [loadGalaxyInstruction(id), interestsPrompt(), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", isTutor && imageToSend ? HOMEWORK_PHOTO_PROMPT : "", imageToSend ? "" : learningStage, STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");
       const instruction = isPro
         ? "You are Aether Pro for adults. User is Nasir Khan, founder and teacher. Never call user Student. Never mention Class 7. No kid tone. Follow the Pro prompt in message exactly. Do not add Sources unless Pro prompt asks for Sources."
         : extra || undefined;
@@ -361,6 +364,15 @@ export default function GalaxyPage() {
         {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
         {panel && <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>}
 
+        {isTutor && missionTick >= 0 && !missionDoneToday() && (
+          <div className="mt-4 bg-violet-600/25 border border-violet-400/30 rounded-2xl p-4">
+            <p className="font-medium">{buildDailyMission().title}</p>
+            <p className="text-sm text-white/70 mt-1">{buildDailyMission().line}</p>
+            <button onClick={() => { markMissionDone(); setMissionTick(missionTick + 1); send(buildDailyMission().prompt); }}
+              className="mt-3 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Mission Shuru Karo</button>
+          </div>
+        )}
+
         <div className="space-y-2 min-h-[200px] mt-4">
           {messages.length === 0 && <p className="text-white/40 text-sm">{isBlackHoleGalaxy ? "Paste any claim, headline or decision. Black Hole will pressure it for truth." : "No messages yet. Ask anything, or say: Make PPT, Write essay, MCQ test do."}</p>}
           {messages.map((m, i) => (
@@ -419,7 +431,7 @@ export default function GalaxyPage() {
                   <button onClick={() => downloadTableExcel(m)} className="mt-3 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download Excel</button>
                 </div>
               ) : isMcq(m) ? (
-                <McqCard text={m} />
+                <McqCard text={m} onPractice={(t) => send(t)} />
               ) : isFlash(m) ? (
                 <FlashcardCard text={m} />
               ) : isNotes(m) ? (

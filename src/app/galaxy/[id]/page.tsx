@@ -349,23 +349,6 @@ export default function GalaxyPage() {
         <h1 className="text-xl font-bold mt-2">{isBlackHoleGalaxy ? "🕳️ Black Hole - Truth Mode" : `Galaxy: ${id}`}</h1>
         <p className="text-xs text-white/60">{isBlackHoleGalaxy ? "Every answer: claims, confidence, counter-view, unknown, next step." : `${student} | ${studentClass}`}</p>
 
-        {panel === "shared" && <div className="mt-3"><SharedGalaxyPanel galaxyId={id} /></div>}
-        {panel === "agents" && <div className="mt-3"><AgentNetworkPanel student={student} /></div>}
-        {panel === "interests" && <div className="mt-3"><InterestsPanel /></div>}
-        {panel === "voice" && <div className="mt-3"><RealtimeVoicePanel lastAnswer={lastAnswer} onSend={(t) => send(t)} /></div>}
-        {panel === "video" && <div className="mt-3"><SlideshowVideoPanel lastAnswer={lastAnswer} /></div>}
-        {panel === "github" && <div className="mt-3"><GithubPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
-        {panel === "links" && <div className="mt-3"><PublicLinkPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
-        {panel === "local" && <div className="mt-3"><LocalModelPanel /></div>}
-        {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
-        {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
-        {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}
-        {isTutor && panel === "routines" && <div className="mt-3"><Routines mode="tutor" onPick={(t: string) => { setPanel(null); send(t); }} /></div>}
-        {isTutor && panel === "mission" && <div className="mt-3"><StudyMission galaxyId={id} student={student} studentClass={studentClass} /></div>}
-        {isTutor && panel === "history" && <div className="mt-3"><ChatHistory onLoad={(m: string[]) => setMessages(m)} /></div>}
-        {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
-        {panel && panel !== "scores" && <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>}
-
         {isTutor && missionTick >= 0 && !missionDoneToday() && (
           <div className="mt-4 bg-violet-600/25 border border-violet-400/30 rounded-2xl p-4">
             <p className="font-medium">{buildDailyMission().title}</p>
@@ -460,9 +443,24 @@ export default function GalaxyPage() {
         </div>
         <div ref={bottomRef} />
 
-        {isTutor && panel === "scores" && (
+        {panel && (
           <div className="mt-3">
-            <ScorePanel onPractice={(t) => { setPanel(null); send(t); }} />
+            {panel === "shared" && <SharedGalaxyPanel galaxyId={id} />}
+            {panel === "agents" && <AgentNetworkPanel student={student} />}
+            {panel === "interests" && <InterestsPanel />}
+            {panel === "voice" && <RealtimeVoicePanel lastAnswer={lastAnswer} onSend={(t) => send(t)} />}
+            {panel === "video" && <SlideshowVideoPanel lastAnswer={lastAnswer} />}
+            {panel === "github" && <GithubPanel onSend={(t) => { setPanel(null); send(t); }} />}
+            {panel === "links" && <PublicLinkPanel onSend={(t) => { setPanel(null); send(t); }} />}
+            {panel === "local" && <LocalModelPanel />}
+            {isTutor && panel === "scores" && <ScorePanel onPractice={(t) => { setPanel(null); send(t); }} />}
+            {isTutor && panel === "artifacts" && <Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} />}
+            {isTutor && panel === "memory" && <MemoryScreen />}
+            {isTutor && panel === "settings" && <GalaxySettings galaxyId={id} />}
+            {isTutor && panel === "routines" && <Routines mode="tutor" onPick={(t: string) => { setPanel(null); send(t); }} />}
+            {isTutor && panel === "mission" && <StudyMission galaxyId={id} student={student} studentClass={studentClass} />}
+            {isTutor && panel === "history" && <ChatHistory onLoad={(m: string[]) => setMessages(m)} />}
+            {isTutor && panel === "recap" && <Recap />}
             <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>
           </div>
         )}

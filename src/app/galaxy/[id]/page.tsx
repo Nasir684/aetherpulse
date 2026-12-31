@@ -357,7 +357,6 @@ export default function GalaxyPage() {
         {panel === "github" && <div className="mt-3"><GithubPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "links" && <div className="mt-3"><PublicLinkPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "local" && <div className="mt-3"><LocalModelPanel /></div>}
-        {isTutor && panel === "scores" && <div className="mt-3"><ScorePanel onPractice={(t) => { setPanel(null); send(t); }} /></div>}
         {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
         {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
         {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}
@@ -365,7 +364,7 @@ export default function GalaxyPage() {
         {isTutor && panel === "mission" && <div className="mt-3"><StudyMission galaxyId={id} student={student} studentClass={studentClass} /></div>}
         {isTutor && panel === "history" && <div className="mt-3"><ChatHistory onLoad={(m: string[]) => setMessages(m)} /></div>}
         {isTutor && panel === "recap" && <div className="mt-3"><Recap /></div>}
-        {panel && <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>}
+        {panel && panel !== "scores" && <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>}
 
         {isTutor && missionTick >= 0 && !missionDoneToday() && (
           <div className="mt-4 bg-violet-600/25 border border-violet-400/30 rounded-2xl p-4">
@@ -460,6 +459,13 @@ export default function GalaxyPage() {
           {loading && <div className="bg-white/5 p-3 rounded-2xl text-sm text-white/50 mr-4">Thinking...</div>}
         </div>
         <div ref={bottomRef} />
+
+        {isTutor && panel === "scores" && (
+          <div className="mt-3">
+            <ScorePanel onPractice={(t) => { setPanel(null); send(t); }} />
+            <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>
+          </div>
+        )}
 
         {showCamera && (
           <div className="mt-4">

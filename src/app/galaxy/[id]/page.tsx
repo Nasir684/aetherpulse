@@ -169,7 +169,7 @@ export default function GalaxyPage() {
       bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
     }, 80);
     return () => clearTimeout(t);
-  }, [messages, loading, panel, activeFeature]);
+  }, [messages, loading]);
 
   const compressImage = (dataUrl: string, cb: (out: string) => void) => {
     const img = new Image();
@@ -357,7 +357,7 @@ export default function GalaxyPage() {
         {panel === "github" && <div className="mt-3"><GithubPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "links" && <div className="mt-3"><PublicLinkPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "local" && <div className="mt-3"><LocalModelPanel /></div>}
-        {isTutor && panel === "scores" && <div className="mt-3"><ScorePanel /></div>}
+        {isTutor && panel === "scores" && <div className="mt-3"><ScorePanel onPractice={(t) => { setPanel(null); send(t); }} /></div>}
         {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
         {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
         {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}

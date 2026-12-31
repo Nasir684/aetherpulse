@@ -40,6 +40,8 @@ import LocalModelPanel from "@/components/LocalModelPanel";
 import McqCard, { isMcq } from "@/components/McqCard";
 import FlashcardCard, { isFlash } from "@/components/FlashcardCard";
 import ScorePanel from "@/components/ScorePanel";
+import StreakBadge from "@/components/StreakBadge";
+import { touchStreak } from "@/lib/streak";
 import { canEdit } from "@/lib/sharedGalaxy";
 import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
@@ -219,6 +221,7 @@ export default function GalaxyPage() {
       return;
     }
     if (!incognito) learnInterestFromText(rawMsg);
+    if (isTutor) touchStreak();
     setMessages((prev) => [...prev, "You: " + rawMsg]);
     setMsg("");
     setAttachedImage(null);
@@ -342,6 +345,7 @@ export default function GalaxyPage() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
           <Link href="/" className="text-sm text-white/50">Back</Link>
+          {isTutor && <StreakBadge />}
           {isTutor && <button onClick={() => { const v = !learning; setLearning(v); try { localStorage.setItem("aether_learning", v ? "1" : "0"); } catch {} }} className={learning ? "ml-auto text-[11px] bg-emerald-600 px-3 py-1 rounded-full" : "ml-auto text-[11px] bg-white/10 px-3 py-1 rounded-full"}>Learning {learning ? "ON" : "OFF"}</button>}
           <button onClick={() => { if (confirm("Start new chat? Old chat will be cleared.")) { setMessages([]); clearChat(id); } }} className={(isTutor ? "" : "ml-auto ") + "text-[11px] bg-white/10 px-2 py-1 rounded-full"}>New Chat</button>
           {!isTutor && !isBlackHoleGalaxy && <button onClick={deleteGalaxy} className="text-[11px] bg-red-600/20 text-red-300 px-2 py-1 rounded-full">Delete Galaxy</button>}

@@ -1,11 +1,12 @@
-// src/components/Artifacts.tsx
 "use client";
 import { useState, useEffect } from "react";
 import { downloadText } from "@/lib/exportFile";
 
-type Artifact = { id: number; type: string; title: string; body: string; date: string };
+type Artifact = { id: number; type: string; title: string; body: string; date: string; galaxy?: string };
 
 export default function Artifacts(props: any) {
+  const galaxyId = props.galaxyId || "tutor";
+  const storageKey = "aether_artifacts_" + galaxyId;
   const [items, setItems] = useState<Artifact[]>([]);
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState<number | null>(null);
@@ -13,13 +14,16 @@ export default function Artifacts(props: any) {
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    try { setItems(JSON.parse(localStorage.getItem("aether_artifacts") || "[]")); } catch {}
-  }, []);
+    try {
+      const own = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      setItems(Array.isArray(own) ? own : []);
+    } catch { setItems([]); }
+  }, [storageKey]);
 
   const save = (list: Artifact[]) => {
     const capped = list.slice(0, 30);
     setItems(capped);
-    try { localStorage.setItem("aether_artifacts", JSON.stringify(capped)); } catch {}
+    try { localStorage.setItem(storageKey, JSON.stringify(capped)); } catch {}
   };
 
   const make = async (type: string) => {
@@ -41,13 +45,13 @@ export default function Artifacts(props: any) {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompts[type], prompt: prompts[type], galaxyId: props.galaxyId || "tutor", student: props.student, studentClass: props.studentClass, mode: "chat" }),
+        body: JSON.stringify({ message: prompts[type], prompt: prompts[type], galaxyId, student: props.student, studentClass: props.studentClass, mode: "chat" }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
       const body = data.text || data.reply || data.answer || "No reply.";
       const title = topic.trim() || source.replace(/\s+/g, " ").slice(0, 40);
-      save([{ id: Date.now(), type, title, body, date: new Date().toISOString() }, ...items]);
+      save([{ id: Date.now(), type, title, body, date: new Date().toISOString(), galaxy: galaxyId }, ...items]);
     } catch { alert("Could not make artifact. Check internet and try again."); }
     setBusy("");
   };

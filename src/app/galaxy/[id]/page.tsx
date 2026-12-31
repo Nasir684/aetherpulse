@@ -39,6 +39,7 @@ import PublicLinkPanel from "@/components/PublicLinkPanel";
 import LocalModelPanel from "@/components/LocalModelPanel";
 import McqCard, { isMcq } from "@/components/McqCard";
 import FlashcardCard, { isFlash } from "@/components/FlashcardCard";
+import ScorePanel from "@/components/ScorePanel";
 import { canEdit } from "@/lib/sharedGalaxy";
 import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
@@ -69,6 +70,7 @@ import { buildDailyMission, missionDoneToday, markMissionDone } from "@/lib/dail
 
 const FEATURES = [
   { id: "daily", label: "Daily Mission", icon: "🔥" },
+  { id: "panel:scores", label: "My Scores", icon: "🏆" },
   { id: "flashcards", label: "Flashcards", icon: "🃏" },
   { id: "mcq", label: "MCQ Exam", icon: "📝" },
   { id: "voice", label: "Voice Quiz", icon: "🎤" },
@@ -210,7 +212,7 @@ export default function GalaxyPage() {
     const textToSend = overrideText !== undefined ? overrideText : msg;
     const imageToSend = overrideImage !== undefined ? overrideImage : attachedImage;
     if ((!textToSend.trim() && !imageToSend) || loading) return;
-    const rawMsg = textToSend.trim() || "What is in this photo? Explain it and solve it if it is a question.";
+    const rawMsg = textToSend.trim() || "Photo bheji hai, ye sawal samjhao";
     if (!isTutor && !isBlackHoleGalaxy && !imageToSend && isBlackHole(rawMsg)) {
       try { localStorage.setItem("aether_pending_blackhole", rawMsg); } catch {}
       router.push("/galaxy/blackhole");
@@ -355,6 +357,7 @@ export default function GalaxyPage() {
         {panel === "github" && <div className="mt-3"><GithubPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "links" && <div className="mt-3"><PublicLinkPanel onSend={(t) => { setPanel(null); send(t); }} /></div>}
         {panel === "local" && <div className="mt-3"><LocalModelPanel /></div>}
+        {isTutor && panel === "scores" && <div className="mt-3"><ScorePanel /></div>}
         {isTutor && panel === "artifacts" && <div className="mt-3"><Artifacts galaxyId={id} student={student} studentClass={studentClass} lastAnswer={lastAnswer} /></div>}
         {isTutor && panel === "memory" && <div className="mt-3"><MemoryScreen /></div>}
         {isTutor && panel === "settings" && <div className="mt-3"><GalaxySettings galaxyId={id} /></div>}
@@ -444,7 +447,7 @@ export default function GalaxyPage() {
                   ))}
                   <button onClick={() => downloadNotesPdf(m)} className="mt-4 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download Notes PDF</button>
                 </div>
-              ) : m.replace(/\*\*/g, "").replace(/^You:\s*/, "")}
+              ) : m.replace(/\*\*/g, "").replace(/^(You|Aether):\s*/, "")}
               {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && !isPpt(m) && !isEssay(m) && !isTable(m) && !isMcq(m) && !isFlash(m) && !isNotes(m) && (
                 <div className="flex gap-2 mt-2 items-center flex-wrap">
                   <ReadAloudButton text={m} />

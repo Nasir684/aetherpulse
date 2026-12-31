@@ -1,35 +1,50 @@
 // src/lib/streak.ts
-const KEY = "aether_streak";
-
-type StreakData = { count: number; lastDay: string; best: number };
-
-function todayStr(d = new Date()) {
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function localDate(d: Date) {
+  const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return x.toISOString().slice(0, 10);
 }
 
-function load(): StreakData {
+function activityDays(): Record<string, any> {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (raw && typeof raw.count === "number") return raw;
-  } catch {}
-  return { count: 0, lastDay: "", best: 0 };
+    const data = JSON.parse(localStorage.getItem("aether_activity") || "{}");
+    return data && typeof data === "object" ? data : {};
+  } catch {
+    return {};
+  }
 }
 
-export function getStreak(): StreakData & { activeToday: boolean } {
-  const s = load();
-  const today = todayStr();
-  const yesterday = todayStr(new Date(Date.now() - 86400000));
-  const alive = s.lastDay === today || s.lastDay === yesterday;
-  return { ...s, count: alive ? s.count : 0, activeToday: s.lastDay === today };
+export function getStreak(): { count: number; best: number; activeToday: boolean } {
+  const data = activityDays();
+  const today = localDate(new Date());
+
+  let count = 0;
+  const d = new Date();
+  if (!data[localDate(d)]) d.setDate(d.getDate() - 1);
+  while (data[localDate(d)]) {
+    count++;
+    d.setDate(d.getDate() - 1);
+  }
+
+  const days = Object.keys(data).sort();
+  let best = 0;
+  let run = 0;
+  let prev = "";
+  for (const day of days) {
+    if (prev) {
+      const diff = Math.round(
+        (new Date(day + "T00:00:00").getTime() - new Date(prev + "T00:00:00").getTime()) / 86400000
+      );
+      run = diff === 1 ? run + 1 : 1;
+    } else {
+      run = 1;
+    }
+    if (run > best) best = run;
+    prev = day;
+  }
+
+  return { count, best, activeToday: !!data[today] };
 }
 
-export function touchStreak(): StreakData & { activeToday: boolean } {
-  const s = load();
-  const today = todayStr();
-  const yesterday = todayStr(new Date(Date.now() - 86400000));
-  if (s.lastDay === today) return { ...s, activeToday: true };
-  const count = s.lastDay === yesterday ? s.count + 1 : 1;
-  const next: StreakData = { count, lastDay: today, best: Math.max(s.best || 0, count) };
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
-  return { ...next, activeToday: true };
+export function touchStreak() {
+  return getStreak();
 }

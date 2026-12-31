@@ -127,6 +127,14 @@ function isNewTopic(text: string) {
     || /\b(kya hai|kya hota|samjhao|explain karo|mission shuru)\b/.test(t);
 }
 
+function detectLang(text: string) {
+  const t = " " + text.trim().toLowerCase() + " ";
+  if (/[\u0600-\u06FF]/.test(text)) return "Urdu script";
+  const roman = /\b(kya|kyun|kyu|kaise|kab|kahan|konsa|konsi|hai|hain|hota|hoti|mein|main|aur|batao|samjhao|parhao|sikhao|mujhe|mera|meri|aap|tum|yeh|woh|nahi|karna|karo|chahiye|wala|wali|bhi|toh|phir|abhi|aaj|kal|ghar|school)\b/;
+  if (roman.test(t)) return "Roman Urdu";
+  return "simple English";
+}
+
 export default function GalaxyPage() {
   const params = useParams();
   const router = useRouter();
@@ -284,9 +292,11 @@ export default function GalaxyPage() {
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
       const isMake = /\b(ppt|presentation|slides|image|picture|drawing|essay|mazmoon|kahani|story|poem|letter|application|table|timetable|notes|summary|flashcards|cards|mcq|test|quiz)\b/i.test(rawMsg);
       const stage = stageRef.current;
+      const lang = detectLang(rawMsg);
+      const langRule = `LANGUAGE: Reply ONLY in ${lang}. Every word. Ignore language of old chat and memory.`;
       const learningStage = !isTutor || !learning || isMake ? "" : stage >= 3
-        ? "MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions on THIS topic. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere."
-        : `LEARNING STAGE: This is guiding reply ${stage + 1} of 3 on THIS topic. Ask exactly one guiding question, do not give final definition yet. Reply in the same language the student used in their last message.`;
+        ? `MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions on THIS topic. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere. ${langRule}`
+        : `LEARNING STAGE: This is guiding reply ${stage + 1} of 3 on THIS topic. Ask exactly one guiding question, do not give final definition yet. ${langRule}`;
       const extra = incognito
         ? [STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n")
         : [loadGalaxyInstruction(id), interestsPrompt(), isTutor ? loadMemoryText() : "", isTutor && learning ? LEARNING_PROMPT : "", isTutor && imageToSend ? HOMEWORK_PHOTO_PROMPT : "", STYLES[style], thinking ? THINKING_PROMPT : ""].filter(Boolean).join("\n");

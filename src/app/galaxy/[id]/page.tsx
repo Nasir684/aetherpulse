@@ -37,6 +37,8 @@ import SlideshowVideoPanel from "@/components/SlideshowVideoPanel";
 import GithubPanel from "@/components/GithubPanel";
 import PublicLinkPanel from "@/components/PublicLinkPanel";
 import LocalModelPanel from "@/components/LocalModelPanel";
+import McqCard, { isMcq } from "@/components/McqCard";
+import FlashcardCard, { isFlash } from "@/components/FlashcardCard";
 import { canEdit } from "@/lib/sharedGalaxy";
 import { interestsPrompt, learnInterestFromText } from "@/lib/interestsControl";
 import { LEARNING_PROMPT } from "@/lib/learningMode";
@@ -61,6 +63,7 @@ import { isImageEdit, imageEditPrompt, editImage } from "@/lib/imageEditPro";
 import { isPpt, parsePpt, downloadPpt } from "@/lib/makePpt";
 import { isEssay, parseEssay, downloadEssayWord, downloadEssayPdf } from "@/lib/makeEssay";
 import { isTable, parseTable, downloadTableExcel } from "@/lib/makeTable";
+import { isNotes, parseNotes, downloadNotesPdf } from "@/lib/makeNotes";
 
 const FEATURES = [
   { id: "daily", label: "Daily Mission", icon: "🔥" },
@@ -263,7 +266,7 @@ export default function GalaxyPage() {
       }
       const isPro = mode.startsWith("pro-") || ["black-hole", "coding", "creator-pro", "deep-research"].includes(mode);
       const aetherCount = messages.filter((m: string) => m.startsWith("Aether:")).length;
-      const isMake = /\b(ppt|presentation|slides|image|picture|drawing|essay|mazmoon|kahani|story|poem|letter|application|table|timetable|notes|summary|flashcards|mcq)\b/i.test(rawMsg);
+      const isMake = /\b(ppt|presentation|slides|image|picture|drawing|essay|mazmoon|kahani|story|poem|letter|application|table|timetable|notes|summary|flashcards|cards|mcq|test|quiz)\b/i.test(rawMsg);
       const learningStage = !isTutor || !learning || isMake ? "" : aetherCount >= 3
         ? "MANDATORY CONCLUSION NOW. You have already asked 3 guiding questions. Do NOT ask any question in this reply. Praise the student, give the final definition of the original concept from history, connect it to the student's examples, end with one recap line. No question mark anywhere."
         : `LEARNING STAGE: This is guiding reply ${aetherCount + 1} of 3. Ask exactly one guiding question, do not give final definition yet.`;
@@ -359,7 +362,7 @@ export default function GalaxyPage() {
         {panel && <button onClick={() => setPanel(null)} className="text-[11px] bg-white/10 px-3 py-1 rounded-full mt-2">Close</button>}
 
         <div className="space-y-2 min-h-[200px] mt-4">
-          {messages.length === 0 && <p className="text-white/40 text-sm">{isBlackHoleGalaxy ? "Paste any claim, headline or decision. Black Hole will pressure it for truth." : "No messages yet. Ask anything, or say: Make PPT, Write essay, Make table."}</p>}
+          {messages.length === 0 && <p className="text-white/40 text-sm">{isBlackHoleGalaxy ? "Paste any claim, headline or decision. Black Hole will pressure it for truth." : "No messages yet. Ask anything, or say: Make PPT, Write essay, MCQ test do."}</p>}
           {messages.map((m, i) => (
             <div key={i} className={m.startsWith("You:") ? "bg-violet-600 p-3 rounded-2xl rounded-br-md text-sm whitespace-pre-wrap ml-10" : "bg-white/10 p-3 rounded-2xl rounded-bl-md text-sm whitespace-pre-wrap mr-4"}>
               {m.startsWith("Image: ") ? (
@@ -415,8 +418,22 @@ export default function GalaxyPage() {
                   </div>
                   <button onClick={() => downloadTableExcel(m)} className="mt-3 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download Excel</button>
                 </div>
+              ) : isMcq(m) ? (
+                <McqCard text={m} />
+              ) : isFlash(m) ? (
+                <FlashcardCard text={m} />
+              ) : isNotes(m) ? (
+                <div>
+                  <p className="font-medium text-base">{parseNotes(m).title}</p>
+                  {parseNotes(m).lines.map((l, li) => l.heading ? (
+                    <p key={li} className="mt-4 font-medium text-violet-300">{l.text}</p>
+                  ) : (
+                    <p key={li} className="mt-1 text-white/85">• {l.text}</p>
+                  ))}
+                  <button onClick={() => downloadNotesPdf(m)} className="mt-4 bg-white text-black text-xs font-medium px-4 py-2 rounded-full">Download Notes PDF</button>
+                </div>
               ) : m.replace(/\*\*/g, "").replace(/^You:\s*/, "")}
-              {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && !isPpt(m) && !isEssay(m) && !isTable(m) && (
+              {(m.startsWith("Aether:") || m.startsWith("Black Hole:")) && !isPpt(m) && !isEssay(m) && !isTable(m) && !isMcq(m) && !isFlash(m) && !isNotes(m) && (
                 <div className="flex gap-2 mt-2 items-center flex-wrap">
                   <ReadAloudButton text={m} />
                   <MessageActions text={m} />

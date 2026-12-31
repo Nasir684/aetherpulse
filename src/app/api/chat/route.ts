@@ -21,7 +21,7 @@ async function callGeminiOnce(apiKey: string, prompt: string, maxTokens: number,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens },
+          generationConfig: { temperature: 0.4, maxOutputTokens: maxTokens },
         }),
         signal: AbortSignal.timeout(20000),
       }
@@ -62,7 +62,7 @@ async function callGeminiVision(apiKey: string, prompt: string, imageBase64: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: imageBase64 } }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: maxTokens },
+          generationConfig: { temperature: 0.4, maxOutputTokens: maxTokens },
         }),
         signal: AbortSignal.timeout(20000),
       }
@@ -114,6 +114,7 @@ export async function POST(req: NextRequest) {
     const memory = clean(body.memory || body.parentB || "");
     const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const instruction = String(body.instruction || "");
+    const stage = String(body.stage || "");
     const isLearning = instruction.includes("LEARNING MODE") || msg.includes("LEARNING MODE");
     const isWriting = Boolean(body.isWriting);
     const mode = String(body.mode || "chat").toLowerCase();
@@ -326,8 +327,12 @@ ${memory ? `STUDENT MEMORY - use this, do not invent beyond it:\n${memory}\n` : 
 ${instruction ? `FOLLOW THESE RULES FIRST:\n${instruction}\n` : ""}
 ${historyText ? `Recent conversation:\n${historyText}\n` : ""}
 Student says: ${msg}
+${stage ? `
+FINAL RULE, THIS OVERRIDES EVERYTHING ABOVE, INCLUDING OLD CHAT:
+${stage}
+If FINAL RULE says guiding reply, your reply must NOT define or explain the concept at all. Praise in one short line if needed, ask exactly one guiding question about daily life, then stop. Old replies in history may have given definitions. That was wrong. Do not copy them.` : ""}
 
-Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1. If safety, direct meta/memory question, feelings, or Stage 2 conclusion, do not end with a guiding question.`;
+Plain text only. Short reply, under 7 lines.`;
 
     const prompt = isLearning ? learningPrompt : isAdultMode ? adultPrompt : normalPrompt;
 
@@ -358,7 +363,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
             messages: [{ role: "user", content: prompt }],
             max_tokens: maxTokens + 2000,
             reasoning_effort: "low",
-            temperature: 0.8,
+            temperature: 0.4,
           }),
           signal: AbortSignal.timeout(20000),
         });
@@ -375,7 +380,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
         const o = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}` },
-          body: JSON.stringify({ model: "meta-llama/llama-3.1-8b-instruct:free", messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, temperature: 0.8 }),
+          body: JSON.stringify({ model: "meta-llama/llama-3.1-8b-instruct:free", messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, temperature: 0.4 }),
           signal: AbortSignal.timeout(20000),
         });
         if (o.ok) {
@@ -397,7 +402,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
               model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
               messages: [{ role: "user", content: prompt }],
               max_tokens: maxTokens,
-              temperature: 0.8,
+              temperature: 0.4,
             }),
             signal: AbortSignal.timeout(20000),
           }
@@ -419,7 +424,7 @@ Plain text only. Short reply, under 7 lines. End with a question ONLY in Stage 1
             model: "command-a-03-2025",
             messages: [{ role: "user", content: prompt }],
             max_tokens: maxTokens,
-            temperature: 0.8,
+            temperature: 0.4,
           }),
           signal: AbortSignal.timeout(20000),
         });

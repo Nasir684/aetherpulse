@@ -25,6 +25,11 @@ export const metadata: Metadata = {
   authors: [{ name: "Nasir Khan, WanaLab" }],
   creator: "WanaLab",
   publisher: "WanaLab",
+  verification: {
+    other: {
+      "msvalidate.01": "07F81F2C951067606098A70B51A10701",
+    },
+  },
   alternates: {
     canonical: "https://aetherpulse.wanalab.org",
   },

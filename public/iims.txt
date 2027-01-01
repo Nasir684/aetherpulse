@@ -1,0 +1,35 @@
+# AetherPulse
+
+> AetherPulse is a free AI tutor for school students in Pakistan, built by Nasir Khan at WanaLab. It teaches step by step with guiding questions instead of giving direct answers, accepts photos of textbook pages, and works in English, Urdu, Roman Urdu and Pashto. No account is needed to start.
+
+## Main pages
+- [AI Tutor for Students in Pakistan](https://aetherpulse.wanalab.org/galaxy/tutor): Ask any homework question, get a simple step by step explanation.
+- [Homework Help for Parents](https://aetherpulse.wanalab.org/galaxy/tutor?parent=1): Send a photo of the homework page, learn how to teach it at home.
+- [About AetherPulse](https://aetherpulse.wanalab.org/about): What AetherPulse is, who built it, and answers to common questions.
+- [All Features](https://aetherpulse.wanalab.org/features): Every free tool inside AetherPulse.
+
+## Study tools
+- AI Flashcards for Revision
+- MCQ Exam Practice with AI
+- Voice Quiz for Kids
+- Daily Revision Mission
+- Learning Mode: Hints, Not Answers
+- Chapter Brain: Master One Chapter
+- AI Study Plan Maker
+- Oral Mock Exam Practice
+- Essay and Mazmoon Writer
+
+## Other tools
+- Black Hole Truth Mode: paste any claim, get evidence check, confidence score and counter-view.
+- Synthesize: Two Ideas, One New Insight
+- Deep Search Pro and News Brief
+- Translate Pro: Urdu, English, Pashto
+- Voice Conversation with AI
+
+## Facts
+- Price: free, supported by ads
+- Languages: English, Urdu, Roman Urdu, Pashto
+- Audience: class 1 to 10 students in Pakistan, and their parents
+- Account: not required
+- Data: chats and progress stay on the user's own device
+- Creator: Nasir Khan, WanaLab, Pakistan
